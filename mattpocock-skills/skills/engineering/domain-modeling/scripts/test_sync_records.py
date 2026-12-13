@@ -167,14 +167,19 @@ def check_replacing(base: Path, remote: Path, seed: Path, rows: list[str]) -> No
     (replacer / "docs/adr/0007-new.md").write_text(ADR + "one")
     run(replacer, "git", "add", "-A")
     run(replacer, "git", "commit", "-q", "-m", "back to the first wording")
-    assert not hook("stop", replacer).stdout and on_main(seed, "docs/adr/0007-new.md") == ADR + "one", "a deliberate change back is yours, committed or not"
+    (replacer / "docs/adr/0008-beside.md").write_text(ADR)
+    notice = json.loads(hook("stop", replacer).stdout)["systemMessage"]
+    assert "0007-new.md" in notice and on_main(seed, "docs/adr/0007-new.md") == ADR + "two", (
+        "an older text may be git's doing, so main's stands and the user is told"
+    )
+    assert on_main(seed, "docs/adr/0008-beside.md") == ADR, "and the turn's other records still go"
+    assert "0007-new.md" in hook("prompt", replacer).stdout and (replacer / "docs/adr/0007-new.md").read_text() == ADR + "two"
 
     for text in ("two", "one"):
-        assert not hook("prompt", replacer).stdout
         (replacer / "docs/adr/0007-new.md").write_text(ADR + text)
-        notice = hook("stop", replacer).stdout
-    assert "0007-new.md" in json.loads(notice)["systemMessage"], "going back to the branch's own copy may be git's doing, so it is reported"
-    assert on_main(seed, "docs/adr/0007-new.md") == ADR + "two"
+        run(replacer, "git", "add", "-A")
+        run(replacer, "git", "commit", "-q", "-m", text)
+    assert not hook("stop", replacer).stdout and on_main(seed, "docs/adr/0007-new.md") == ADR + "one", "a branch that has held main's text goes back on purpose"
 
     run(replacer, "git", "checkout", "-q", "-b", "side", "HEAD~1")
     (replacer / "docs/adr/0007-new.md").write_text(ADR + "side")
@@ -231,7 +236,7 @@ def main() -> None:
     assert "check failed" not in hook("prompt", ben).stdout, "and only once"
     assert edit(ben, reg, register("D1", "D2 ben", "D3 alex", "D4 ben")).returncode == 0, "the fix goes through"
     assert on_main(seed, reg) == register("D1", "D2 ben", "D3 alex", "D4 ben")
-    assert not (ben / ".git/records-base/stop-failure.json").exists(), "a push that works clears the failure, so a later one is reported afresh"
+    assert not (ben / ".git/records-base/stop-message.json").exists(), "a push that works clears the failure, so a later one is reported afresh"
 
     assert hook("prompt", alex).returncode == 0
     (alex / reg).write_text(register("D1", "D2 ben", "D3 alex", "D4 ben", "D5 alex"))
