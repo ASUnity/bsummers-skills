@@ -50,6 +50,30 @@ Two folders need one more step each:
 - `video-digest/`: `uv` and `ffmpeg` on the path. `uv run` builds its Python environment on first use
   (see `video-digest/references/install.md`).
 
+### Ponytail
+
+[Ponytail](https://github.com/DietrichGebert/ponytail) keeps code changes small. It is a separate
+plugin, installed beside this repository and never copied into it:
+
+```
+claude plugin marketplace add DietrichGebert/ponytail
+claude plugin install ponytail@ponytail
+```
+
+Then turn on its automatic updates, which are off by default: in Claude Code, run `/plugin`, open the
+Marketplaces tab, choose `ponytail` and enable auto-update.
+
+### Skills also in the Claude account
+
+`anti-ai-slop-writing` and `grilling` are also uploaded to the account, for Claude Desktop. Claude Code
+downloads account plugins too, so switch off its second copies:
+
+```
+claude plugin disable anti-ai-slop-writing@synced
+claude plugin disable grilling@synced
+```
+
+The account copies do not follow this repository: upload a new one after changing either skill.
 
 ## Use the same checkout in Pi
 

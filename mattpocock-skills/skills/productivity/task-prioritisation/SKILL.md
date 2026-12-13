@@ -1,6 +1,6 @@
 ---
 name: task-prioritisation
-description: Build the task prioritisation table, one local page listing every open tracker issue and every issue completed in the last week, with status and priority coloured red, amber and green and columns that sort, filter and resize like a spreadsheet. Use when the user asks to refresh, build or open the task prioritisation table, says their review on it is done, before a prioritisation or triage session, or for a weekly roundup of what each person is working on, what they finished and what comes next.
+description: Build the task prioritisation table, one local page of every open tracker issue and every issue completed in the last week. Use when the user asks for the table, says their review on it is done, is about to prioritise or triage, or wants a weekly roundup of who is working on what.
 ---
 
 # Task prioritisation

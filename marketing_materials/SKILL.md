@@ -1,6 +1,6 @@
 ---
 name: marketing-materials
-description: "Document design system for creating branded presentations, one-pagers, pitch decks, and professional marketing materials. Use this skill whenever creating ANY client-facing document — including slide decks (.pptx), one-pagers, pitch materials, PDFs, HTML documents, or Gamma presentations. Also trigger when the user mentions 'deck', 'one-pager', 'pitch', 'brand guidelines', 'Sumplexity deck', 'Sumplexity one-pager', 'CLC pitch', or asks to create client-facing or marketing documents. This skill defines the narrative structure, layout patterns, and quality gates — it works alongside output-format skills (pptx, pdf, etc.). Brand-specific identity (colours, fonts, tone, audiences) lives in brand/brand_guidelines.md. Always read this skill FIRST for design direction, then read the brand guidelines and the relevant output-format skill for technical execution."
+description: "Design system for branded decks, one-pagers, pitches and other client-facing documents, for Sumplexity or a client. Use whenever one is being created or redesigned, in any format (PowerPoint, PDF, HTML, Gamma), or the user mentions brand guidelines. Load it before the skill for the file format."
 ---
 
 # Document Design System

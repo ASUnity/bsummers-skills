@@ -1,13 +1,9 @@
 ---
 name: video-digest
 description: >-
-  Digest recorded meetings and videos into a detailed, timestamped evidence map that combines the
-  transcript with what appeared on screen, then let the user decide what to do with the findings.
-  Use whenever the user supplies a Teams recording or transcript, a local video or meeting folder,
-  or a video URL; asks for detailed meeting notes, minutes, decisions, actions, requirements or a
-  screen walkthrough; wants information extracted from a recording; or wants a video turned into
-  tracker work, project changes, research, a skill or an agent. Use even when they ask only to
-  summarise a meeting, because spoken words alone can miss material information shown on screen.
+  Digest a recorded meeting or video into a timestamped evidence map of what was said and what was
+  shown on screen. Use whenever the user supplies a recording, a meeting folder or a video URL and
+  wants notes, a summary, a screen walkthrough, or anything extracted or built from it.
 ---
 
 # Video Digest

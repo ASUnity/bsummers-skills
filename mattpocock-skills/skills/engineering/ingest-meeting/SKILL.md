@@ -1,6 +1,6 @@
 ---
 name: ingest-meeting
-description: Turn a meeting transcript into the project's records. It saves a dated meeting note in `docs/meetings/`, extracts every candidate decision, term, ADR, ticket and open question with a verbatim quote and timestamp, checks each against the glossary, the ADRs, the DDR register and the tracker, then settles them with the user in a grilling, conflicts first, before writing anything. Use it whenever the user supplies or pastes a meeting transcript, call notes, Teams or Zoom captions, or a digest of a recorded meeting and wants decisions, actions, tickets, ADRs, DDRs or glossary terms out of it, or says "process this meeting", "ingest this call", "what came out of this meeting" or "write up the meeting". Use it after a video digest when its findings should become project records.
+description: Turn a meeting transcript into the project's records, a dated note plus the decisions, terms and tickets the user accepts in a grilling. Use when the user supplies a transcript, captions or call notes and wants decisions, actions or records out of them, or when a video digest's findings should become project records.
 ---
 
 # Ingest meeting
