@@ -11,6 +11,7 @@ every session, in every project.
 | `anti-ai-slop-writing/` | the writing standard for anything a person reads as a finished piece |
 | `maintain-mattpocock-fork/` | how to edit `mattpocock-skills/` and take Matt Pocock's updates into it |
 | `video-digest/` | turn a recorded meeting or video into a timestamped evidence map of what was said and shown |
+| `llm-as-judge/` | judge, label or score many items with one tightly scoped Claude sub-agent per item, run as a workflow |
 | `marketing_materials/` | the design system for branded decks, one-pagers and documents |
 | `ui-dev/` | a plugin, not a single skill: fifteen skills and a hook for designing and building interfaces. It has its own README. |
 | `mattpocock-skills/` | a plugin: Matt Pocock's engineering skills (grilling, implement, to-tickets, triage, tdd and the rest) with Benedict's changes, including the rewind skills `prepare-rewind` and `carry-on-rewind` |
