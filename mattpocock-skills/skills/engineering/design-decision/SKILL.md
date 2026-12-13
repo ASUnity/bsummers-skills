@@ -1,6 +1,6 @@
 ---
 name: design-decision
-description: "Record a decision below the ADR bar as a DDR (design decision record), one row in the project's decision register, before it is built. Use when a choice between approaches is settled in conversation, in any grilling or in a review round, or the user says \"record that\", \"DDR\" or \"add it to the register\"."
+description: "Record a decision below the ADR bar, settled or still proposed, as a DDR (design decision record), one row in the project's decision register, before it is built. Use when a choice between approaches is settled in conversation, in any grilling or in a review round, or the user says \"record that\", \"DDR\" or \"add it to the register\"."
 ---
 
 # Design decision
@@ -137,9 +137,8 @@ user rather than silently changing them.
 
 ## 4. Number and write
 
-Read the register immediately before writing; preserve newer decisions from other sessions. The next
-number is the highest existing id plus one. Append the row at the end of the file, columns in the
-order given in DDR-FORMAT.md, **every field double-quoted**.
+Number the row as DDR-FORMAT.md's "Numbering" says; preserve newer decisions from other sessions.
+Append it at the end of the file, columns in the order given there, **every field double-quoted**.
 
 A proposed row names its proposer and proposal date. Record acceptance or rejection with its date when
 it happens. The records check runs from the sync hook when the turn ends and stops a bad row

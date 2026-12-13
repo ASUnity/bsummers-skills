@@ -44,6 +44,6 @@ Run typechecking regularly and the full test suite once at the end. If a new ope
 
 Once done, commit your work to the current branch.
 
-Then call the Skill tool with "code-review" to review the work. Commit any fixes on top.
+Then call the Skill tool with "code-review" to review the work, with the commit the build started from as its fixed point. Commit any fixes on top, then run the validator again.
 
 Then show the user what was built. Once they confirm it meets the intent, have the tester promote the holdouts, and commit them.

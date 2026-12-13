@@ -33,13 +33,13 @@ Only include these when they add genuine value. Most ADRs won't need them.
 
 ## When a decision changes
 
-The code says _what_ the app does, and stays the source of truth for it. An ADR adds _why_. When the code moves on from an ADR, write a new ADR for the new decision, list the old approach in its Considered Options ("we did this, and dropped it, because..."), name the old ADR in its front matter (`supersedes: ADR-0105`, semicolon-separated if several), and delete the old ADR. Git keeps it. Point any `adrs` cell that named the old ADR at the new one. An ADR that fails the bar below becomes a DDR, which names it in `supersedes` the same way.
+The code says _what_ the app does, and stays the source of truth for it. An ADR adds _why_. When the code moves on from an ADR, write a new ADR for the new decision, list the old approach in its Considered Options ("we did this, and dropped it, because..."), name the old ADR in its front matter (`supersedes: ADR-0105`, semicolon-separated if several), and delete the old ADR. Git keeps it. Point any `adrs` cell that named the old ADR at the new one. An ADR that fails the bar below becomes a DDR, which names it in `supersedes` the same way; clear the `adrs` cells that named it.
 
 The sync hook deletes a record from `main` only when an accepted record names it, so write `supersedes` and the deletion in the same turn.
 
 ## Numbering
 
-Scan `docs/adr/` for the highest existing number and increment by one.
+Take the highest number among the files in `docs/adr/` and every `ADR-NNNN` named in a `supersedes`, in the register and the ADRs alike, and add one, so a deleted ADR's number is never reused.
 
 ## When to offer an ADR
 

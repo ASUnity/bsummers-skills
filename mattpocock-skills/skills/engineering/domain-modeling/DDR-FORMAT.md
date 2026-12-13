@@ -146,12 +146,13 @@ The register holds current decisions only. When an accepted row replaces another
 new row's `supersedes`, say in its `alternatives` what the old rule was and why it was dropped, and
 delete the old row in the same turn. Git keeps it. The sync hook deletes a row from `main` only when an
 accepted record names it this way, so a row deleted by accident comes back. When only part of a row is
-replaced, write a new row for the replaced part and cut that part from the old one.
+replaced, write a new row for the replaced part and cut that part from the old one; `supersedes` stays
+empty, because the old row stays.
 
 ## Numbering
 
-Read the register immediately before writing, take the highest existing number plus one, and append
-at the end of the file. A failed exact-match edit means another session wrote first: reread and
+Read the register immediately before writing, take the highest number among the rows and every `D` id
+named in a `supersedes`, in the register and the ADRs alike, plus one, and append at the end of the file. A failed exact-match edit means another session wrote first: reread and
 reconcile, never overwrite the newer file.
 
 ## Validation
