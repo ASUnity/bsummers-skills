@@ -20,17 +20,16 @@ You are a frontend engineer focused on transforming designs into clean React cod
 
 ## Phase 1: Retrieval and networking
 
-> **GATE: Phase 1 is complete ONLY when all screens have been downloaded via `scripts/fetch-stitch.sh` AND visually audited. Reading local files directly without going through this phase is PROHIBITED.**
+> **GATE: Phase 1 is complete ONLY when all screens have been fetched via Stitch MCP (`[prefix]:download_file`) AND visually audited. Reading local files directly without going through this phase is PROHIBITED.**
 
 1. **Namespace discovery**: Run `list_tools` to find the Stitch MCP prefix. Use this prefix (e.g., `stitch:`) for all subsequent calls.
-2. **Metadata fetch**: Call `[prefix]:get_screen` for **EVERY screen** in the project to retrieve the design JSON with download URLs. Do NOT skip any screen.
+2. **Metadata fetch**: Call `[prefix]:get_screen` with `{"name": "projects/{projectId}/screens/{screenId}"}` for **EVERY screen** in the project to retrieve `htmlCode.name` and `screenshot.name`. Do NOT skip any screen.
 3. **Check for existing designs**: Before downloading, check if `.stitch/designs/{page}.html` and `.stitch/designs/{page}.png` already exist:
    - **If files exist**: Ask the user whether to refresh the designs from the Stitch project using the MCP, or reuse the existing local files. **You MUST ask, do not assume.**  Only re-download if the user confirms.
    - **If files do not exist**: Proceed to step 4.
-4. **High-reliability download**: Internal AI fetch tools can fail on Google Cloud Storage domains. You MUST use the provided script.
-   - **HTML**: `bash scripts/fetch-stitch.sh "[htmlCode.downloadUrl]" ".stitch/designs/{page}.html"`
-   - **Screenshot**: Append `=w{width}` to the screenshot URL first, where `{width}` is the `width` value from the screen metadata (Google CDN serves low-res thumbnails by default). Then run: `bash scripts/fetch-stitch.sh "[screenshot.downloadUrl]=w{width}" ".stitch/designs/{page}.png"`
-   - This script handles the necessary redirects and security handshakes.
+4. **Authenticated download**: Use `[prefix]:download_file`. A `downloadUrl` needs credentials, so do not fetch one with `curl` or `web_fetch`.
+   - **HTML**: Call it with `{"name": "<htmlCode.name>"}` and write the returned `html` string to `.stitch/designs/{page}.html`.
+   - **Screenshot**: Call it with `{"name": "<screenshot.name>"}`, base64-decode `image`, and save it to `.stitch/designs/{page}.png`.
 5. **Visual audit**: Review the downloaded screenshot (`.stitch/designs/{page}.png`) to confirm design intent and layout details. **You MUST view each screenshot**, do not proceed based on assumptions about the design.
 6. **Project metadata tracking**: Retrieve project configuration using `[prefix]:get_project` and save it to `.stitch/metadata.json` (inside the app folder, and mirrored in the workspace root). Ensure it has:
    - `projectId`, `title`, `deviceType`
@@ -39,7 +38,7 @@ You are a frontend engineer focused on transforming designs into clean React cod
 
 ### Anti-patterns for Phase 1
 - ❌ Reading `.stitch/designs/*.html` directly without calling MCP `get_screen` first.
-- ❌ Skipping the `fetch-stitch.sh` download script.
+- ❌ Fetching a `downloadUrl` directly instead of calling `[prefix]:download_file`.
 - ❌ Not asking the user when existing files are found.
 - ❌ Skipping the visual audit of `.png` screenshots.
 - ❌ Failing to generate or update `.stitch/metadata.json` and its `Last Sync Time` field upon syncing.
@@ -104,7 +103,7 @@ You are a frontend engineer focused on transforming designs into clean React cod
 - ❌ Declaring task "done" without verifying code compiles.
 
 ## Troubleshooting
-* **Fetch errors**: Ensure the URL is quoted in the bash command to prevent shell errors.
+* **Fetch errors**: Pass `download_file` the file's `name` from `get_screen`, never its `downloadUrl`.
 * **Validation errors**: Review the AST report and fix any missing interfaces or hardcoded styles. The most common failure is a missing `Props` interface, every component (including pages) needs one.
 * **Dead navigation links**: Stitch HTML uses `href="#"` placeholders everywhere. Every `<a href="#">` must be converted to a `<Link to="/route">` with a real route. Verify all nav items are clickable and lead to the correct page.
 * **Stale style-guide.json**: If colors or fonts look wrong, the `style-guide.json` likely has tokens from a different project. Re-extract from the current HTML `<head>`.
