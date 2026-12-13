@@ -19,7 +19,27 @@ def register(*rows: str) -> str:
         number, statement = row.split(" ", 1) if " " in row else (row, "seed")
         statement, _, replaced = statement.partition(" replaces ")
         status = "BAD" if statement == "BAD" else "accepted"
-        cells = [number, status, "system", "delivery", "testing", "", "should", "low", "no", "no", "2026-10-17", statement, "", "the other way", "", "", replaced, "", ""]
+        cells = [
+            number,
+            status,
+            "system",
+            "delivery",
+            "testing",
+            "",
+            "should",
+            "low",
+            "no",
+            "no",
+            "2026-10-17",
+            statement,
+            "",
+            "the other way",
+            "",
+            "",
+            replaced,
+            "",
+            "",
+        ]
         lines.append(",".join(f'"{cell}"' for cell in cells) + "\n")
     return HEADER + "".join(lines)
 
@@ -102,6 +122,40 @@ def check_replacing(base: Path, remote: Path, seed: Path, rows: list[str]) -> No
     (idle / "docs/adr/0006-z.md").write_text(ADR.replace("sub_area: technology", "sub_area: technology\nsupersedes: ADR-0005"))
     assert hook("stop", idle).returncode == 0 and on_main(seed, "docs/adr/0006-z.md"), "an ADR names what it replaces in its front matter"
     assert not (seed / new_adr).exists()
+
+    current = on_main(seed, reg)
+    first = run(seed, "git", "rev-list", "--max-parents=0", "HEAD").stdout.strip()
+    lagging = clone(base, remote, "lagging")
+    run(lagging, "git", "checkout", "-q", "-b", "lagging", first)
+    (lagging / reg).write_text(register(*[row.replace("D21 committed", "D21 late") for row in rows]))
+    (lagging / old_adr).parent.mkdir(parents=True)
+    (lagging / old_adr).write_text(ADR)
+    run(lagging, "git", "add", "-A")
+    run(lagging, "git", "commit", "-q", "-m", "records as main held them earlier")
+    count = commit_count(seed)
+    for event in ("prompt", "stop"):
+        assert not hook(event, lagging).stdout
+    assert commit_count(seed) == count, "a branch carrying main's older records neither restores nor reverts any"
+    assert (lagging / reg).read_text() == current and not (lagging / old_adr).exists()
+
+    (replacer / "docs/adr/0007-new.md").write_text(ADR)
+    (replacer / reg).write_text(current + register("D21 twice").removeprefix(HEADER))
+    assert "D21 twice" in json.loads(hook("stop", replacer).stdout)["systemMessage"]
+    (replacer / reg).write_text(current)
+    assert hook("stop", replacer).returncode == 0 and on_main(seed, "docs/adr/0007-new.md") == ADR, "a failed run leaves nothing behind to hide a new ADR"
+
+    assert hook("prompt", replacer).returncode == 0
+    undone = register(*rows, "D31 undo replaces D30")
+    (seed / reg).write_text(undone)
+    run(seed, "git", "commit", "-qam", "the replacement is undone on main")
+    run(seed, "git", "push", "-q")
+    for event in ("stop", "prompt", "stop"):
+        assert not hook(event, replacer).stdout
+    assert on_main(seed, reg) == undone == (replacer / reg).read_text(), "a checkout still holding the old successor deletes nothing"
+
+    (replacer / "docs/adr/0007-new.md").rename(replacer / "docs/adr/0007-renamed.md")
+    assert not hook("stop", replacer).stdout and on_main(seed, "docs/adr/0007-renamed.md") == ADR
+    assert not (seed / "docs/adr/0007-new.md").exists(), "a renamed ADR keeps its number and one file"
 
 
 def main() -> None:
@@ -221,7 +275,9 @@ def main() -> None:
     run(late, "git", "checkout", "-q", "-b", "late", first)
     (late / reg).write_text(register("D1", "D21 late"))
     run(late, "git", "commit", "-qam", "a decision made while the hook was off")
-    assert hook("prompt", late).returncode == 0 and (late / reg).read_text() == register("D1", "D21 late"), "switching the hook on keeps a committed row main lacks"
+    assert hook("prompt", late).returncode == 0 and (late / reg).read_text() == register("D1", "D21 late"), (
+        "switching the hook on keeps a committed row main lacks"
+    )
     assert hook("stop", late).returncode == 0
     assert on_main(seed, reg) == register(*latest, "D20 old", "D21 late"), "and pushes it"
 
@@ -249,7 +305,9 @@ def main() -> None:
 
     run(ben, "git", "remote", "set-url", "origin", str(base / "missing.git"))
     result = hook("prompt", ben)
-    assert result.returncode == 0 and "fetch" in result.stdout and "investigate" in result.stdout, "a failed refresh tells the agent and lets the prompt through"
+    assert result.returncode == 0 and "fetch" in result.stdout and "investigate" in result.stdout, (
+        "a failed refresh tells the agent and lets the prompt through"
+    )
     run(ben, "git", "remote", "set-url", "origin", str(remote))
 
     lock = ben / ".git/worktrees/records-sync/index.lock"

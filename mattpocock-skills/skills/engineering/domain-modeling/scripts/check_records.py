@@ -68,6 +68,11 @@ def ids(cell: str) -> list[str]:
     return [value.strip() for value in cell.split(";") if value.strip()]
 
 
+def adr_id(path: Path) -> str:
+    """An ADR file's id, such as ADR-0012."""
+    return f"ADR-{path.name[:4]}"
+
+
 def check_tags(where: str, area: str, sub_area: str, project: list[str], project_taxonomy: dict) -> list[str]:
     """Errors in one record's area, sub-area and project taxonomy entries."""
     errors = []
@@ -137,26 +142,26 @@ def check_register(rows: list[dict[str, str]], project_taxonomy: dict, adr_ids: 
     return errors, warnings
 
 
-def front_matter(path: Path) -> dict[str, str]:
+def front_matter(name: str, text: str) -> dict[str, str]:
     """The key: value lines between an ADR's opening --- lines."""
-    text = path.read_text(encoding="utf-8")
     if not text.startswith("---\n"):
         return {}
-    block = text[4 : text.index("\n---", 4)]
-    pairs = (line.split(":", 1) for line in block.splitlines() if ":" in line)
+    end = text.find("\n---", 4)
+    if end == -1:
+        raise ValueError(f"{name}: the front matter has no closing --- line")
+    pairs = (line.split(":", 1) for line in text[4:end].splitlines() if ":" in line)
     return {key.strip(): value.strip() for key, value in pairs}
 
 
-def adr_files(folder: Path) -> dict[str, Path]:
-    """Each ADR file by its id, such as ADR-0012."""
-    return {f"ADR-{path.name[:4]}": path for path in sorted(folder.glob("[0-9][0-9][0-9][0-9]-*.md"))}
-
-
-def check_adrs(adrs: dict[str, Path], project_taxonomy: dict, row_ids: set[str]) -> list[str]:
-    """Errors in the ADRs' front matter."""
+def check_adrs(paths: list[Path], project_taxonomy: dict, row_ids: set[str]) -> list[str]:
+    """Errors in the ADRs' numbers and front matter."""
     errors = []
-    for path in adrs.values():
-        meta = front_matter(path)
+    adr_ids = {adr_id(path) for path in paths}
+    for first, second in zip(paths, paths[1:]):
+        if adr_id(first) == adr_id(second):
+            errors.append(f"{first.name} and {second.name} share a number; renumber the newer one")
+    for path in paths:
+        meta = front_matter(path.name, path.read_text(encoding="utf-8"))
         where = path.name
         if not meta:
             errors.append(f"{where}: no front matter")
@@ -166,7 +171,7 @@ def check_adrs(adrs: dict[str, Path], project_taxonomy: dict, row_ids: set[str])
             errors.append(f"{where}: {status}; {REPLACED}")
         elif status not in ADR_STATUSES:
             errors.append(f"{where}: status is {status!r}, not proposed, accepted or deprecated")
-        errors += check_supersedes(where, status, ids(meta.get("supersedes", "")), row_ids | set(adrs))
+        errors += check_supersedes(where, status, ids(meta.get("supersedes", "")), row_ids | adr_ids)
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", meta.get("date", "")):
             errors.append(f"{where}: date is {meta.get('date')!r}, not an ISO date")
         for column in TAGS:
@@ -189,8 +194,8 @@ def main() -> None:
             sys.exit(f"register columns are {reader.fieldnames}, expected {COLUMNS}")
         rows = list(reader)
 
-    adrs = adr_files(adr_folder)
-    errors, warnings = check_register(rows, project_taxonomy, set(adrs))
+    adrs = sorted(adr_folder.glob("[0-9][0-9][0-9][0-9]-*.md"))
+    errors, warnings = check_register(rows, project_taxonomy, {adr_id(path) for path in adrs})
     errors += check_adrs(adrs, project_taxonomy, {row["id"] for row in rows})
     for warning in warnings:
         print(f"warning: {warning}")
