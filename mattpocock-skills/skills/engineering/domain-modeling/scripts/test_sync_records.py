@@ -183,10 +183,14 @@ def check_replacing(base: Path, remote: Path, seed: Path, rows: list[str]) -> No
     assert not hook("stop", replacer).stdout and on_main(seed, "docs/adr/0007-new.md") == ADR + "one", "a branch that has merged main's text may go back"
 
     toggled = clone(base, remote, "toggled")
-    run(toggled, "git", "checkout", "-q", "second-wording")
+    first_one = run(seed, "git", "log", "--format=%H", "--", "docs/adr/0007-new.md").stdout.split()[-2]
+    assert run(toggled, "git", "checkout", "-q", "-b", "toggled", first_one).returncode == 0
+    assert (toggled / "docs/adr/0007-new.md").read_text() == ADR + "one", "the branch starts where main first held this wording"
+    (toggled / "docs/adr/0007-new.md").write_text(ADR + "two")
+    assert run(toggled, "git", "commit", "-qam", "main's second wording, as the hook gave it").returncode == 0
     for event in ("prompt", "stop"):
         hook(event, toggled)
-    assert on_main(seed, "docs/adr/0007-new.md") == ADR + "one", "a wording main has left twice is not brought back by a branch that still has it"
+    assert on_main(seed, "docs/adr/0007-new.md") == ADR + "one", "a branch still holding the wording main has left does not bring it back"
 
     run(replacer, "git", "checkout", "-q", "-b", "side", "HEAD~1")
     (replacer / "docs/adr/0007-new.md").write_text(ADR + "side")
