@@ -24,7 +24,7 @@ plugin, which Claude Code loads from here in the same way and lists as `<name>@s
 Every command in this file runs as written in bash (Linux and macOS) and in PowerShell (Windows).
 
 ```
-git clone https://github.com/sumdog-millionaire/claude-skills.git "$HOME/.claude/skills"
+git clone https://github.com/sumdog-millionaire/bsummers-skills.git "$HOME/.claude/skills"
 ```
 
 If `~/.claude/skills` already exists, back it up and install in place; this replaces only the folders
@@ -33,7 +33,7 @@ this repository holds:
 ```
 cd "$HOME/.claude/skills"
 git init -b main
-git remote add origin https://github.com/sumdog-millionaire/claude-skills.git
+git remote add origin https://github.com/sumdog-millionaire/bsummers-skills.git
 git fetch origin
 git checkout -f -B main --track origin/main
 ```

@@ -5,7 +5,7 @@ and native surfaces handled by the skills beside the design skill. One design sk
 by what the visitor is there to do, hands motion to Emil Kowalski's skills, drives Google Stitch
 through its MCP server, and runs the Impeccable detector quietly after every edit.
 
-This folder is the source. It is part of the skills repository (`sumdog-millionaire/claude-skills`),
+This folder is the source. It is part of the skills repository (`sumdog-millionaire/bsummers-skills`),
 which is cloned in place at `~/.claude/skills/`, and Claude Code loads this folder as a plugin on
 every session, hooks included. Edit here, then commit and push from `~/.claude/skills/`.
 
