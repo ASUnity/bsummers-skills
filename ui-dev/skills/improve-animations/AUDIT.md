@@ -47,7 +47,7 @@ Hunt for: `ease-in` anywhere, bare `ease`/`linear` on entrances (Sonner-style to
 
 ## 3. Physicality & origin
 
-- **Never `scale(0)`**, nothing in the real world appears from nothing. Target: `scale(0.9 - 0.97)` + `opacity: 0`.
+- **Never `scale(0)`**, nothing in the real world appears from nothing. Target: a `scale()` of 0.9 to 0.97 + `opacity: 0`.
 - **Popovers/dropdowns/tooltips scale from their trigger**, not center:
   ```css
   .popover { transform-origin: var(--transform-origin); } /* Base UI */

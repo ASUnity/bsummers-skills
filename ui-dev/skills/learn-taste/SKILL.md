@@ -90,13 +90,13 @@ Check candidate?
     ├── Is DESIGN.md's section for this aspect over ~40 lines, AND relevant to only some tasks
     │   (motion rules don't matter when building a settings form)?
     │   └── Yes → move the whole section into a project skill and leave a one-line pointer in DESIGN.md
-    └── Default → DESIGN.md at the repo root, under the matching section:
+    └── Default → docs/DESIGN.md, under the matching section:
         Surfaces · Color · Typography · Spacing & layout · Motion · Interaction · Copy
 ```
 
-Create DESIGN.md or the section if it's missing.
+DESIGN.md here always means `docs/DESIGN.md`, the file `ui-dev` and the style checker read; one at the repo root would hide it. Create the section if it's missing. If there is no file, `ui-dev`'s `references/design-file.md` has its format.
 
-**Make sure it gets read.** A DESIGN.md that no agent loads changes nothing. If neither CLAUDE.md nor AGENTS.md points to it, propose adding this line to whichever one the project uses: `Before building or changing UI, read DESIGN.md.`
+**Make sure it gets read.** A DESIGN.md that no agent loads changes nothing. If neither CLAUDE.md nor AGENTS.md points to it, propose adding this line to whichever one the project uses: `Before building or changing UI, read docs/DESIGN.md.`
 
 Entry format:
 

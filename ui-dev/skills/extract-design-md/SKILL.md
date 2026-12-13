@@ -267,7 +267,8 @@ Synthesize the extraction into actionable prompts for Stitch:
 
 Write the file in Google's open DESIGN.md format, at `docs/DESIGN.md`, the one place the `ui-dev` skill
 and the style checker look for it. `ui-dev`'s `references/design-file.md` has the format in full; the
-example at [examples/DESIGN.md](examples/DESIGN.md) is a filled one.
+example at [examples/DESIGN.md](examples/DESIGN.md) is a filled one. If `docs/DESIGN.md` already exists,
+leave it as it is, report where the code differs from it, and ask.
 
 The file starts with the block of exact values (`name`, and `colors` with at least `primary`), because
 that block is what every tool reads and a file without it sets nothing. Then the format's sections, with

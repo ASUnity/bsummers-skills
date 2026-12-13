@@ -1,6 +1,6 @@
 ---
 name: ui-dev
-description: Design and build interfaces. Use for ANY change to what a person sees on screen, however small, from a whole page to one tooltip, and for any complaint about how a screen looks; for brand or brand-folder work; and for any mention of Stitch. Load it before reading the code, even when nobody says the word design. Hands motion to animate on the web and animate-expo on React Native.
+description: Design and build interfaces. Use for ANY change to what a person sees on screen, however small, from a whole page to one tooltip, and for any complaint about how a screen looks; for brand or brand-folder work; and for any mention of Stitch, including getting a screen into it. Load it before reading the code, even when nobody says the word design. Hands motion to animate on the web and animate-expo on React Native.
 ---
 
 # ui-dev
@@ -47,7 +47,8 @@ only the mode file and redesign.md. Otherwise load what the task needs:
 | generated images or video, hero backgrounds, sequence scroll | [generated-media.md](references/generated-media.md) |
 
 **Motion is written by `animate`** on the web and `animate-expo` on React Native, which own every
-constant, curve and duration and the decision whether a thing animates at all; `apple-design`
+constant, curve and duration and the decision whether a thing animates at all, except where the design
+file's Motion section sets them; `apple-design`
 supplies the reasoning and physics when the brief asks for that feel; `pick-ui-library` chooses a
 component when a task needs one rather than an animation. A surface gets one authored moment of
 motion.
@@ -66,7 +67,8 @@ text are preserved. The signs of generated website copy are in persuade.md.
 `upload-to-stitch` posts images and HTML to Stitch, `extract-design-md` reads a DESIGN.md out of
 existing source, `react-components` turns a Stitch screen into React. When calling them, this
 workflow's two gates are the only approval points, and the project's DESIGN.md is `docs/DESIGN.md`
-wherever a companion names `.stitch/DESIGN.md`.
+wherever a companion names `.stitch/DESIGN.md`. `react-components` converts only the approved screens,
+takes its tokens from that file, and builds only the requested themes.
 
 **Words for the person.** This skill has working words of its own, and they stay in these files. To the
 person, say the thing in plain words, the way someone with no design training would say it:
@@ -169,7 +171,7 @@ Infer all three from the read and show them; the user changes them in conversati
 - **State**: local state for isolated UI; global state only to avoid deep prop drilling.
 - **Icons**: approved brand icons, then the project's existing family; Phosphor, HugeIcons, Radix, Tabler and Lucide are options when none exists. One family, one stroke width, drawn icons.
 - **Emoji**: only when the brief asks for a chat-style or playful voice, and then sparingly.
-- **Layout mechanics**: standard breakpoints (640, 768, 1024, 1280, 1536). `min-h-[100dvh]` for full-height sections, since `h-screen` jumps when a phone's address bar moves. CSS Grid over flex percentage arithmetic. `min-width: 0` on flex and grid children that must shrink below their content.
+- **Layout mechanics**: standard breakpoints (640, 768, 1024, 1280, 1536). `min-h-[100dvh]` for full-height sections and `100svh` for a hero, since `h-screen` jumps when a phone's address bar moves. CSS Grid over flex percentage arithmetic. `min-width: 0` on flex and grid children that must shrink below their content.
 - **Dependencies**: check `package.json` before importing anything. If the package is missing, give the install command first.
 
 ## 4. Directives for every surface
@@ -180,7 +182,7 @@ Any pane a person can resize fills its space and follows the divider when it mov
 column, which is any read surface and any document opened to be read inside an app, is capped with
 its holder at 65 to 75 characters, never the column alone inside a holder that fills. A marketing
 page may use a page container. When it is unclear which case applies, ask. `overflow-wrap` is
-`break-word`, never `anywhere`.
+`break-word`, and `anywhere` only on emails, URLs and ids.
 
 ### Typography
 

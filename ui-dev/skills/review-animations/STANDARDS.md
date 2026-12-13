@@ -50,7 +50,7 @@ Find curves at [easing.dev](https://easing.dev/) or [easings.co](https://easings
 
 ## Physicality
 
-- **Never `scale(0)`.** Start from `scale(0.9 - 0.97)` + `opacity: 0`. Nothing in the real world appears from nothing.
+- **Never `scale(0)`.** Start from a `scale()` of 0.9 to 0.97 + `opacity: 0`. Nothing in the real world appears from nothing.
 - **Origin-aware popovers.** Scale from the trigger, not center:
   ```css
   .popover { transform-origin: var(--transform-origin); } /* Base UI */

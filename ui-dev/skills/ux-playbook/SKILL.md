@@ -1,6 +1,6 @@
 ---
 name: ux-playbook
-description: UX rules for how screens behave, by situation (loading, errors, forms, empty states, buttons, long menus), each with its evidence. Use for a UX review of a component, flow or whole phase, or a question like "where does the error go" or "should this button be disabled". Inside design and build work, ui-dev loads it.
+description: UX rules for how screens behave, by situation (loading, errors, forms, empty states, buttons, long menus), each with its evidence. Use for a UX review of a component, flow or whole phase, or a question like "where does the error go" or "is this menu too long". Inside design and build work, ui-dev loads it.
 ---
 
 # UX playbook

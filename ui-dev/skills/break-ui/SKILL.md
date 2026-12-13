@@ -95,9 +95,9 @@ Each of these appears in the screenshot. The cause in the right column is almost
 | Badge wraps onto two lines | Badge allowed to shrink | `white-space: nowrap; flex-shrink: 0` on the badge, and decide what yields instead |
 | Avatar centered against a three-line name looks adrift | `align-items: center` on rows of varying height | Top-align (`align-items: flex-start`) once text can wrap |
 | Last row cut off at a hard edge mid-glyph | Fixed-height container with no fade or scroll affordance | Visible scrollbar or a fade mask, and ensure `overflow` is intended |
-| Long word breaks mid-word in a heading | `word-break: break-all` | `overflow-wrap: anywhere` breaks only when it has to |
+| Long word breaks mid-word in a heading | `word-break: break-all` | `overflow-wrap: break-word` breaks only when it has to |
 | Wrong initials (`"CI"` for "… Montgomery III", `"�"` for an emoji-first name) | `.split(' ')[0][0]` style code | Initials from grapheme clusters (`Intl.Segmenter`), first + last word skipping suffixes (Jr, Sr, II, III), fallback icon |
-| Orphaned `-` or empty line where the role was | Placeholder rendered for a missing optional field | Omit the line, or reserve its height intentionally |
+| Orphaned dash or empty line where the role was | Placeholder rendered for a missing optional field | Omit the line, or reserve its height intentionally |
 | "1 members", "0 member" | Hardcoded plural | `Intl.PluralRules`, or separate strings per count |
 | Numbers jitter when they update, columns misalign | Proportional figures | `font-variant-numeric: tabular-nums` |
 | `1284`, `1,284.000000001`, `NaN`, `undefined` | Raw number rendered | `Intl.NumberFormat` with the user's locale; guard null |
@@ -141,7 +141,7 @@ One row per break, worst first. Severity: **Broken** (content unreadable, action
 | 1 | Broken | `email` | `bartholomew.fitzgerald@northwind-industries-holdings.example.com` | Pushes the ••• menu off the row; menu unreachable at 400px | `min-width: 0` on text column, `overflow-wrap: anywhere` on email, `flex-shrink: 0` on menu |
 | 2 | Ugly | avatar | name with long email | Avatar squishes to a 28×56 pill | `flex-shrink: 0` on avatar |
 | 3 | Ugly | `count` | 1 | "1 members" | `Intl.PluralRules` |
-| 4 | Fragile | `name` | missing | No max length in schema or form | Add a limit in both, matching |
+| 4 | Fragile | `name` | none | No max length in schema or form | Add a limit in both, matching |
 
 Every row has `file:line` for the fix location in the Fix cell or directly below the table.
 

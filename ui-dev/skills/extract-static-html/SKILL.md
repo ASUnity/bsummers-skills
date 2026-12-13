@@ -86,11 +86,11 @@ Launches headless Chrome, captures the fully rendered DOM, and produces a self-c
 | `--output` | *(required)* | Output file path |
 | `--wait` | `1000` | Extra wait (ms) after network idle. Increase for lazy-loading apps. |
 | `--viewport` | `1280x800` | Viewport size as `WIDTHxHEIGHT` |
-| `--html-class` |, | Class(es) for `<html>` element (e.g., `dark`) |
+| `--html-class` | none | Class(es) for `<html>` element (e.g., `dark`) |
 | `--remove-fixed` | `false` | Remove fixed/sticky elements (cookie banners, chat widgets) |
 | `--full-height` | `false` | Resize viewport to full scroll height |
-| `--title` |, | Override page title (set to the route path, e.g. `/dashboard` or `/settings/profile`) |
-| `--auth-script` |, | Path to a JS/TS module that exports a default `async (page) => void` function for authentication |
+| `--title` | none | Override page title (set to the route path, e.g. `/dashboard` or `/settings/profile`) |
+| `--auth-script` | none | Path to a JS/TS module that exports a default `async (page) => void` function for authentication |
 | `--inline-canvas` | `false` | Convert `<canvas>` elements (ECharts, Chart.js, D3) to base64 `<img>` tags |
 | `--allow-cross-origin-frames` | `false` | Also merge cross-origin `<iframe>` content into the snapshot. Off by default because the parent page's scripts can read merged content; only enable for trusted pages. |
 

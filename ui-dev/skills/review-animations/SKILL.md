@@ -26,7 +26,7 @@ Every animation in the diff is measured against these. A violation is a finding.
 
 4. **Sub-300ms UI.** UI animations stay under 300ms. Modals, drawers, sheets, and toasts are the documented exceptions; anything else slower on a UI element needs justification or it's a finding. Per-element budgets live in [STANDARDS.md](STANDARDS.md).
 
-5. **Origin & physical correctness.** Popovers/dropdowns/tooltips scale from their trigger (`transform-origin`), not center. Never animate from `scale(0)`, start from `scale(0.9 - 0.97)` + opacity (Modals are exempt, they stay centered.)
+5. **Origin & physical correctness.** Popovers/dropdowns/tooltips scale from their trigger (`transform-origin`), not center. Never animate from `scale(0)`, start from a `scale()` of 0.9 to 0.97 + opacity (Modals are exempt, they stay centered.)
 
 6. **Interruptibility.** Rapidly-triggered or gesture-driven motion (toasts, toggles, drags) must be interruptible, CSS transitions or springs that retarget from current state, not keyframes that restart from zero.
 
