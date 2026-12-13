@@ -90,8 +90,8 @@ Walk the agreed plan and mark each part:
   thing. If the diffs suggest one, check it properly.
 
 If the commits genuinely do not tell you what state something is in, send the harness's read-only
-exploring subagent to look rather than reading half the repo into this context: keeping this
-context small is the entire point of the rewind.
+exploring subagent, with a fresh context window, to look rather than reading half the repo into this
+context: keeping this context small is the entire point of the rewind.
 
 ## 4. Then carry on
 

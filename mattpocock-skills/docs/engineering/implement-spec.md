@@ -31,7 +31,7 @@ Everything lands on one branch. Each implementer:
 
 The orchestrator runs the holdout loop around each implementer, because a subagent cannot launch agents of its own. It launches the `tester` for a ticket before its implementer, the `validator` when the implementer reports done, and the tester again when an implementer asks for a seam change. A ticket merges only on a green validation. After three red reports, or a disputed test, the run stops and brings you the evidence. At the end you check the result against the intent, and only then are the holdouts promoted into the project's tests.
 
-The tracker decides whether a pull request exists at all. If your tracker closes work through PRs, or you ask for one, the skill opens a draft PR after the first merge and marks it ready at the end. Otherwise the run stops on the integration branch with every ticket resolved the way your tracker closes work, which works fully offline against a local markdown tracker.
+The tracker decides whether a pull request exists at all. If your tracker closes work through PRs, or you ask for one, the skill opens a draft PR after the first merge. At the end it rewrites the PR body, comments the code review's reports on the PR and marks it ready. Otherwise the run stops on the integration branch with every ticket resolved the way your tracker closes work, which works fully offline against a local markdown tracker.
 
 Implementers talk to the orchestrator through [context pointers](https://www.aihero.dev/ai-coding-dictionary/context-pointer) (the spec, the ticket, shared exploration notes, earlier commits) rather than pasted summaries. This keeps each subagent's prompt small and leaves room in the orchestrator's window for the graph.
 

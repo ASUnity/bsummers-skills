@@ -94,6 +94,14 @@ npx skills@latest add mattpocock/skills -a <agent>  # cursor, opencode, devin, w
 
 When the installer asks which skills to take, include `setup-matt-pocock-skills`. To update, run `npx skills@latest update`, and re-run `add` to pick up new skills.
 
+To install one skill exactly as it was at a commit, pin the installer and use the full SHA:
+
+```bash
+npx skills@1.10.1 add https://github.com/mattpocock/skills/tree/<full-sha>/skills/engineering/domain-modeling --copy
+```
+
+`skills-lock.json` records the commit it came from.
+
 </details>
 
 ### 2. Run `/setup-matt-pocock-skills`
@@ -231,7 +239,7 @@ Skills I use daily for code work.
 - **[prototype](./skills/engineering/prototype/SKILL.md)**: Build a throwaway prototype to answer a design question, either a single shareable HTML file for state/logic questions, or several radically different UI variations toggleable from one route.
 - **[diagnosing-bugs](./skills/engineering/diagnosing-bugs/SKILL.md)**: Disciplined diagnosis loop for hard bugs and performance regressions: build a feedback loop that goes red on this bug → minimise → hypothesise → instrument → fix → regression-test.
 - **[research](./skills/engineering/research/SKILL.md)**: Investigate a question against high-trust primary sources and capture the findings as a cited Markdown file in the repo, run as a background agent.
-- **[implement](./skills/engineering/implement/SKILL.md)**: Carry a tracker issue, or the next free ticket in a scope, to done, driving `/tdd` at pre-agreed seams and closing out with `/code-review` before committing. Another skill can hand it an issue to build.
+- **[implement](./skills/engineering/implement/SKILL.md)**: Carry a tracker issue, or the next free ticket in a scope, to done, driving `/tdd` at pre-agreed seams, committing, and closing out with `/code-review`. Another skill can hand it an issue to build.
 - **[tdd](./skills/engineering/tdd/SKILL.md)**: Test-driven development with a red-green-refactor loop. Builds features or fixes bugs one vertical slice at a time, against holdout tests a separate agent writes and the builder never sees.
 - **[domain-modeling](./skills/engineering/domain-modeling/SKILL.md)**: Actively build and sharpen a project's domain model: challenge terms against the glossary, stress-test with edge-case scenarios, update `GLOSSARY.md` and ADRs inline, and route decisions below the ADR bar to DDRs.
 - **[design-decision](./skills/engineering/design-decision/SKILL.md)**: Record every choice below the ADR bar where several approaches were possible and one is locked, as a DDR (design decision record): a numbered, dated, statused row in `docs/ddr/register.csv`, tagged by layer, area, sub-area and project part, weighted by priority and risk, written before the edit that implements it, with any undecided row naming the tracker issue that settles it.

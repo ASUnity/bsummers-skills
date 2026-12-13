@@ -1,6 +1,6 @@
 ## What it does
 
-`implement` builds work that has already been decided. You point it at a [ticket](https://www.aihero.dev/ai-coding-dictionary/ticket), a [spec](https://www.aihero.dev/ai-coding-dictionary/spec), or the plan you just agreed in the conversation, and it writes the code, drives [tdd](https://aihero.dev/skills-tdd) at the seams, typechecks as it goes, runs [code-review](https://aihero.dev/skills-code-review) at the end, and commits to the current branch.
+`implement` builds work that has already been decided. You point it at a [ticket](https://www.aihero.dev/ai-coding-dictionary/ticket), a [spec](https://www.aihero.dev/ai-coding-dictionary/spec), or the plan you just agreed in the conversation, and it writes the code, drives [tdd](https://aihero.dev/skills-tdd) at the seams, typechecks as it goes, commits to the current branch, and runs [code-review](https://aihero.dev/skills-code-review) on the result.
 
 It never redesigns the plan, and it never fills a gap with a guess. It loads [grilling](https://aihero.dev/skills-grilling), explains the ticket back to you, and asks every point the ticket, the records and the code leave open, a whole round at a time and as many rounds as the answers open, before it writes any code. Whatever was settled upstream is the input, and the skill's whole job is to turn that into a commit. That is what separates it from typing "build this" at a fresh [agent](https://www.aihero.dev/ai-coding-dictionary/agent), which often redesigns the work while it builds it, or quietly decides whatever the ticket left open.
 
@@ -31,12 +31,12 @@ If the tickets came from [to-tickets](https://aihero.dev/skills-to-tickets), [se
 
 A run has four parts, in order:
 
-1. **Load the context.** It loads [grilling](https://aihero.dev/skills-grilling), [domain-modeling](https://aihero.dev/skills-domain-modeling) and [design-decision](https://aihero.dev/skills-design-decision), fetches the ticket (or the frontier of the scope you named), reads every ADR and DDR the ticket cites or touches, and finds the existing code to reuse.
+1. **Load the context.** It loads [grilling](https://aihero.dev/skills-grilling), [domain-modeling](https://aihero.dev/skills-domain-modeling) and [design-decision](https://aihero.dev/skills-design-decision), fetches the ticket (or the frontier of the scope you named) and its spec, if it has one, reads every ADR and DDR the ticket cites or touches, and finds the existing code to reuse.
 2. **Explain, then grill.** It explains the ticket in plain terms, with each binding ADR and DDR in one line, then lists every choice the build needs that nothing settles yet and asks the whole list in one round. When the answers open more, it researches and asks again, a full round each time, aiming at facts that will hold for the whole session. When nothing is open, it says the ticket is detailed enough to build as written, and why. Each answer is recorded, usually as a DDR, before the edit that builds it.
 3. **Set the rewind point.** It states it in the agent's last message before the build starts, on a line opening `**Rewind point.**` that [prepare-rewind](https://aihero.dev/skills-prepare-rewind) finds in the session log, so you can rewind to your message that follows it and carry on with a lighter context ([prepare-rewind](https://aihero.dev/skills-prepare-rewind) before the rewind, [carry-on-rewind](https://aihero.dev/skills-carry-on-rewind) after it), and splits the build into parts that each end in a commit. When the session already has a rewind point, set by you or by the skill that called it, it keeps that one if it clearly still holds and builds in one part; when it is unclear, it asks you whether to keep it or set a new one.
-4. **Build.** It drives [tdd](https://aihero.dev/skills-tdd)'s holdout loop at the agreed seams: the `tester` agent writes tests the builder never sees, the builder works to their `seams.md`, and the `validator` agent runs them. It typechecks as it goes, runs the full suite once at the end and runs [code-review](https://aihero.dev/skills-code-review). Once you confirm the result meets the intent, the tester promotes the holdouts into the project's tests, and it commits to the current branch. You can opt out of holdouts for a ticket in the grilling round.
+4. **Build.** It drives [tdd](https://aihero.dev/skills-tdd)'s holdout loop at the agreed seams: the `tester` agent writes tests the builder never sees, the builder works to their `seams.md`, and the `validator` agent runs them. It typechecks as it goes, runs the full suite once at the end and commits to the current branch. Then it runs [code-review](https://aihero.dev/skills-code-review) and commits any fixes on top. Once you confirm the result meets the intent, the tester promotes the holdouts into the project's tests, and it commits those. You can opt out of holdouts for a ticket in the grilling round.
 
-One run covers one ticket. The tickets [to-tickets](https://aihero.dev/skills-to-tickets) produces are tracer-bullet vertical slices sized to fit a single fresh [context window](https://www.aihero.dev/ai-coding-dictionary/context-window), so the intended rhythm is: clear context, implement one ticket, commit, clear again. Each ticket is self-contained, so you can discard the previous ticket's context.
+One run covers one ticket. The tickets [to-tickets](https://aihero.dev/skills-to-tickets) produces are tracer-bullet vertical slices sized to fit a single fresh [context window](https://www.aihero.dev/ai-coding-dictionary/context-window), so the intended rhythm is: clear context, implement one ticket, commit, clear again. Each run needs only its ticket and the spec, so you can discard the previous ticket's context.
 
 ## Pre-agreed seams
 
@@ -48,7 +48,7 @@ The "pre-agreed" part matters. The agreement happens either upstream in the spec
 
 **It finished, but my ticket is still open and the acceptance criteria are still unchecked.**
 
-Correct, and expected. `implement` has no completion step. It ends at the commit and never touches the work item. This is the same on GitHub Issues and on the local markdown tracker, so it is not a tracker integration problem. It also does not act on the findings `code-review` produced, and does not tick the `- [ ]` boxes on the originating issue. Close the ticket and reconcile the criteria yourself. This matters most on a dependency chain, because `to-tickets` defines the frontier as tickets whose blockers are all closed. If nothing gets closed, nothing ever becomes visibly unblocked.
+Correct, and expected. `implement` has no completion step. It ends at the commit and never touches the work item. This is the same on GitHub Issues and on the local markdown tracker, so it is not a tracker integration problem. It also does not tick the `- [ ]` boxes on the originating issue. Close the ticket and reconcile the criteria yourself. This matters most on a dependency chain, because `to-tickets` defines the frontier as tickets whose blockers are all closed. If nothing gets closed, nothing ever becomes visibly unblocked.
 
 **Can I point it at all my tickets at once, or run several in parallel?**
 
@@ -58,11 +58,9 @@ Not with `/implement`: one invocation, one ticket. For a whole spec in one run, 
 
 Not built in. It commits straight to the current branch. Several people find this too eager, because the code lands before they can verify it works. There is no configuration flag and no PR mode. People override it in the invocation ("commit to a branch and open a PR") or by editing their local copy of the skill. When the agent does write the PR, [pr](https://aihero.dev/skills-pr) shapes its body.
 
-**`code-review` says it cannot see my changes.**
+**Can I keep the review out of the run?**
 
-`code-review` reviews `git diff <fixed-point>...HEAD`, which excludes staged and working-tree changes. `implement` runs it before committing, so unless an interim commit already exists there is nothing in that diff to review. Multiple people have reported this and it is unfixed on both sides. Commit first, then review against the point you branched from.
-
-Separately, some people do not want the review inside the run at all, because an agent reviewing the code it just wrote is biased toward its own solution. Running [code-review](https://aihero.dev/skills-code-review) in a fresh session against a fixed point is a valid alternative. The same bias is why that skill runs its two axes in separate sub-agents.
+Yes. Some people do not want it there, because an agent reviewing the code it just wrote is biased toward its own solution. Running [code-review](https://aihero.dev/skills-code-review) in a fresh session against a fixed point is a valid alternative. The same bias is why that skill runs its two axes in separate sub-agents.
 
 **One ticket burned 150k tokens. Am I using it wrong?**
 
@@ -70,7 +68,7 @@ Probably not. The ticket is more likely too big. A run does codebase exploration
 
 **`/implement #2` in a fresh session worked on something completely unrelated.**
 
-The agent resolved `#2` against another numbered list in context, such as a todo file or checklist, rather than the configured tracker. `implement` now fetches a passed reference from the issue tracker and states its title before starting, and asks when the reference is ambiguous. Check that title matches the ticket you meant; passing the issue URL or `owner/repo#2` removes the ambiguity entirely.
+The agent resolved `#2` against another numbered list in context, such as a todo file or checklist, rather than the configured tracker. `implement` now fetches a passed reference (and its spec, if any) from the issue tracker, states the ticket's title before starting, and asks when the reference is ambiguous. Check that title matches the ticket you meant; passing the issue URL or `owner/repo#2` removes the ambiguity entirely.
 
 ## It's working if
 

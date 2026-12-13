@@ -9,7 +9,7 @@ Carry a tracker issue, or the next free ticket in a scope, to done.
 
 First, before anything else, call the Skill tool three times, for "grilling", "domain-modeling" and "design-decision". Every question to the user follows `grilling`'s format.
 
-If the user, or the skill that called this one, passes a ticket reference, fetch it from the issue tracker with its comments and blocking links, and state its title. If the user passes a scope instead (a label, a milestone, a parent issue), take its **frontier**: the open ticket in that scope whose blockers are all done, because the order of work lives in the tracker's blocking links and nowhere else. If the reference is ambiguous, or the frontier holds more than one ticket or none, ask.
+If the user, or the skill that called this one, passes a ticket reference, fetch it (and its spec, if any) from the issue tracker with its comments and blocking links, and state its title. If the user passes a scope instead (a label, a milestone, a parent issue), take its **frontier**: the open ticket in that scope whose blockers are all done, because the order of work lives in the tracker's blocking links and nowhere else. If the reference is ambiguous, or the frontier holds more than one ticket or none, ask.
 
 The glossary, ADR folder and design decision register sit at their defaults (`GLOSSARY.md`, `docs/adr/`, `docs/ddr/register.csv`) unless the project's `docs/agents/domain.md` names another place. Read every ADR and DDR the ticket cites, plus those whose nouns (module, element, data field) the ticket touches. Find the existing code to reuse or extend, with `file:line`.
 
@@ -42,6 +42,8 @@ Call the Skill tool with "tdd" and run its holdout loop at the seams agreed in s
 
 Run typechecking regularly and the full test suite once at the end. If a new open point appears mid-build, stop and ask.
 
-Once done, call the Skill tool with "code-review" to review the work. Then show the user what was built; once they confirm it meets the intent, have the tester promote the holdouts.
+Once done, commit your work to the current branch.
 
-Commit your work to the current branch.
+Then call the Skill tool with "code-review" to review the work. Commit any fixes on top.
+
+Then show the user what was built. Once they confirm it meets the intent, have the tester promote the holdouts, and commit them.

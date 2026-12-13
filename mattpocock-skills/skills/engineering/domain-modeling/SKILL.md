@@ -33,7 +33,7 @@ When a hook fails, its message names the failure. A failed turn-start refresh ne
 
 ## File structure
 
-Most repos have a single context:
+Most repos have a single [bounded context](https://martinfowler.com/bliki/BoundedContext.html), in the DDD sense:
 
 ```
 /

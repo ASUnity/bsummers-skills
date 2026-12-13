@@ -31,7 +31,8 @@ paths, and real ticket identifiers, and make each hit generic.
 
 Read upstream's guides first and follow them in everything you write. They live in the fork itself:
 
-- `mattpocock-skills/CLAUDE.md`: buckets, what a promoted skill must have, no em dashes.
+- `mattpocock-skills/AGENTS.md`: buckets, what a promoted skill must have, no em dashes, and a fresh
+  context window for every subagent a skill starts.
 - `mattpocock-skills/.agents/writing-docs.md`: the docs page template and its "Done when" list.
 - `mattpocock-skills/.agents/invocation.md`: user-invoked versus model-invoked, and how one skill
   calls another.
