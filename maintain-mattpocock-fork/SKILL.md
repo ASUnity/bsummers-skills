@@ -122,6 +122,8 @@ drift:
   `sync_records.py` and its test, and `hooks/hooks.json`, which keep a project's records on `main`.
 - **Required ADR front matter** (`status`, `date`, `area`, `sub_area`, `project_taxonomy`) in
   `ADR-FORMAT.md`, which the check reads.
+- **A replaced ADR or DDR is deleted** once its successor names it in `supersedes`. Upstream deletes
+  the ADR too, without naming it.
 - **`domain-modeling` loads first** in any project and reads the glossary and records before code
   (its description, its "Read first" section, and the matching passage in `.agents/invocation.md`).
 - **The rewritten `implement` skill**: carry a tracker issue, or the next free ticket in a scope, to

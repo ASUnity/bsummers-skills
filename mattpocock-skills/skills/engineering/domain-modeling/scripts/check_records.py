@@ -18,28 +18,49 @@ AREA_OF = {sub: area for area, spec in TAXONOMY.items() for sub in spec["sub_are
 # Decisions dated from here must name their alternatives; earlier rows were kept as written
 NEW_ROWS_FROM = "2026-10-17"
 
-COLUMNS = "id status layer area sub_area project_taxonomy priority risk built_prototype built_production decided statement why alternatives tracker_issue settled_by supersedes superseded_by adrs".split()
+COLUMNS = [
+    "id",
+    "status",
+    "layer",
+    "area",
+    "sub_area",
+    "project_taxonomy",
+    "priority",
+    "risk",
+    "built_prototype",
+    "built_production",
+    "decided",
+    "statement",
+    "why",
+    "alternatives",
+    "tracker_issue",
+    "settled_by",
+    "supersedes",
+    "superseded_by",
+    "adrs",
+]
 
-BUILT = "yes partial no".split()
+BUILT = ["yes", "partial", "no"]
 UNDECIDED = {"proposed", "in-research", "deferred"}
 TAGS = {"area", "sub_area"}
 
 ID = r"D\d+"
-STATUSES = "proposed in-research accepted rejected deferred superseded".split()
-REQUIRED = "status layer area sub_area priority risk built_prototype built_production decided statement".split()
+ADR_ID = r"ADR-\d{4}"
+STATUSES = ["proposed", "in-research", "accepted", "rejected", "deferred"]
+REQUIRED = ["status", "layer", "area", "sub_area", "priority", "risk", "built_prototype", "built_production", "decided", "statement"]
 
 VOCABULARY = {
-    "layer": "frontend backend data infra architecture content system".split(),
+    "layer": ["frontend", "backend", "data", "infra", "architecture", "content", "system"],
     "area": list(TAXONOMY),
     "sub_area": list(AREA_OF),
-    "priority": "must should could".split(),
-    "risk": "high medium low".split(),
+    "priority": ["must", "should", "could"],
+    "risk": ["high", "medium", "low"],
     "built_prototype": BUILT,
     "built_production": BUILT,
 }
-# A superseded ADR names every successor by number: "superseded by 0340", "superseded by 0105 and 0106"
-ADR_STATUS = r"proposed|accepted|deprecated|superseded by \d{4}((, \d{4})* and \d{4})?"
+ADR_STATUSES = ["proposed", "accepted", "deprecated"]
 STATEMENT_LIMIT = 600
+REPLACED = "a replaced record is deleted: name it in its successor's supersedes, then delete it"
 
 
 def ids(cell: str) -> list[str]:
@@ -58,11 +79,23 @@ def check_tags(where: str, area: str, sub_area: str, project: list[str], project
     return errors
 
 
-def check_register(rows: list[dict[str, str]], project_taxonomy: dict, adr_numbers: set[str]) -> tuple[list[str], list[str]]:
+def check_supersedes(where: str, status: str, replaced: list[str], present: set[str]) -> list[str]:
+    """Errors in the records one record says it replaces: only an accepted record replaces another, and the old one must be gone."""
+    errors = []
+    if replaced and status != "accepted":
+        errors.append(f"{where}: supersedes is filled but status is {status!r}; only an accepted record replaces another")
+    for reference in replaced:
+        if not re.fullmatch(f"{ID}|{ADR_ID}", reference):
+            errors.append(f"{where}: supersedes names {reference!r}, not a DDR (D12) or an ADR (ADR-0012)")
+        if reference in present:
+            errors.append(f"{where}: supersedes names {reference}, which is still there; {REPLACED}")
+    return errors
+
+
+def check_register(rows: list[dict[str, str]], project_taxonomy: dict, adr_ids: set[str]) -> tuple[list[str], list[str]]:
     """Return the register's errors and warnings."""
     errors, warnings = [], []
     known = {row["id"] for row in rows}
-    by_id = {row["id"]: row for row in rows}
     if len(known) != len(rows):
         errors.append(f"{len(rows) - len(known)} duplicate id(s)")
 
@@ -72,7 +105,9 @@ def check_register(rows: list[dict[str, str]], project_taxonomy: dict, adr_numbe
 
         if not re.fullmatch(ID, this):
             errors.append(f"{this!r}: not a valid id")
-        if row["status"] not in STATUSES:
+        if row["status"] == "superseded" or row["superseded_by"]:
+            errors.append(f"{this}: superseded; {REPLACED}")
+        elif row["status"] not in STATUSES:
             errors.append(f"{this}: status is {row['status']!r}, not an allowed value")
         for column in REQUIRED:
             if not row[column]:
@@ -86,25 +121,18 @@ def check_register(rows: list[dict[str, str]], project_taxonomy: dict, adr_numbe
 
         if new and not row["alternatives"]:
             errors.append(f"{this}: alternatives is empty; a decision names the approaches it chose between")
-        if (row["status"] == "superseded") != bool(row["superseded_by"]):
-            errors.append(f"{this}: status is {row['status']} but superseded_by is {row['superseded_by']!r}")
         if row["status"] in UNDECIDED and not row["settled_by"]:
             errors.append(f"{this}: {row['status']} with nothing named to settle it")
 
-        for column in ("supersedes", "superseded_by", "settled_by"):
-            for reference in ids(row[column]):
-                # settled_by may name a tracker issue, which is not a row in this file
-                if re.fullmatch(r"[A-Z]+-\d+|#?\d+", reference):
-                    continue
-                if reference not in known:
-                    errors.append(f"{this}: {column} names {reference}, which is not in the register")
-        for successor in ids(row["superseded_by"]):
-            if successor in by_id and this not in ids(by_id[successor]["supersedes"]):
-                errors.append(f"{this}: superseded_by names {successor}, which does not list it in supersedes")
+        errors += check_supersedes(this, row["status"], ids(row["supersedes"]), known | adr_ids)
+        for reference in ids(row["settled_by"]):
+            # A tracker issue is not a row in this file
+            if not re.fullmatch(r"[A-Z]+-\d+|#?\d+", reference) and reference not in known:
+                errors.append(f"{this}: settled_by names {reference}, which is not in the register")
         for adr in ids(row["adrs"]):
-            if not re.fullmatch(r"ADR-\d{4}", adr) or adr[4:] not in adr_numbers:
+            if adr not in adr_ids:
                 errors.append(f"{this}: adrs names {adr}, which is not an ADR in the folder")
-        if len(row["statement"]) > STATEMENT_LIMIT and row["status"] != "superseded":
+        if len(row["statement"]) > STATEMENT_LIMIT:
             warnings.append(f"{this}: statement is {len(row['statement'])} characters; probably several rows sharing one id")
     return errors, warnings
 
@@ -114,22 +142,31 @@ def front_matter(path: Path) -> dict[str, str]:
     text = path.read_text(encoding="utf-8")
     if not text.startswith("---\n"):
         return {}
-    block = text[4:text.index("\n---", 4)]
-    return dict(line.split(":", 1) for line in block.splitlines() if ":" in line)
+    block = text[4 : text.index("\n---", 4)]
+    pairs = (line.split(":", 1) for line in block.splitlines() if ":" in line)
+    return {key.strip(): value.strip() for key, value in pairs}
 
 
-def check_adrs(folder: Path, project_taxonomy: dict) -> list[str]:
+def adr_files(folder: Path) -> dict[str, Path]:
+    """Each ADR file by its id, such as ADR-0012."""
+    return {f"ADR-{path.name[:4]}": path for path in sorted(folder.glob("[0-9][0-9][0-9][0-9]-*.md"))}
+
+
+def check_adrs(adrs: dict[str, Path], project_taxonomy: dict, row_ids: set[str]) -> list[str]:
     """Errors in the ADRs' front matter."""
     errors = []
-    for path in sorted(folder.glob("[0-9][0-9][0-9][0-9]-*.md")):
-        meta = {key.strip(): value.strip() for key, value in front_matter(path).items()}
+    for path in adrs.values():
+        meta = front_matter(path)
         where = path.name
         if not meta:
             errors.append(f"{where}: no front matter")
             continue
         status = meta.get("status", "")
-        if not re.fullmatch(ADR_STATUS, status):
-            errors.append(f"{where}: status is {status!r}, not proposed, accepted, deprecated or superseded by NNNN")
+        if status.startswith("superseded"):
+            errors.append(f"{where}: {status}; {REPLACED}")
+        elif status not in ADR_STATUSES:
+            errors.append(f"{where}: status is {status!r}, not proposed, accepted or deprecated")
+        errors += check_supersedes(where, status, ids(meta.get("supersedes", "")), row_ids | set(adrs))
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", meta.get("date", "")):
             errors.append(f"{where}: date is {meta.get('date')!r}, not an ISO date")
         for column in TAGS:
@@ -152,17 +189,17 @@ def main() -> None:
             sys.exit(f"register columns are {reader.fieldnames}, expected {COLUMNS}")
         rows = list(reader)
 
-    adr_numbers = {path.name[:4] for path in adr_folder.glob("[0-9][0-9][0-9][0-9]-*.md")}
-    errors, warnings = check_register(rows, project_taxonomy, adr_numbers)
-    errors += check_adrs(adr_folder, project_taxonomy)
+    adrs = adr_files(adr_folder)
+    errors, warnings = check_register(rows, project_taxonomy, set(adrs))
+    errors += check_adrs(adrs, project_taxonomy, {row["id"] for row in rows})
     for warning in warnings:
         print(f"warning: {warning}")
     if errors:
-        print(f"\n{len(errors)} error(s) in {len(rows)} rows and {len(adr_numbers)} ADRs:")
+        print(f"\n{len(errors)} error(s) in {len(rows)} rows and {len(adrs)} ADRs:")
         for error in errors:
             print(f"  {error}")
         sys.exit(1)
-    print(f"{len(rows)} rows and {len(adr_numbers)} ADRs valid, {len(warnings)} warning(s)")
+    print(f"{len(rows)} rows and {len(adrs)} ADRs valid, {len(warnings)} warning(s)")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,8 @@ The plugin's hooks/hooks.json runs these in every project:
     Stop                sync_records.py stop
 A project opts in with docs/agents/records.json on origin/main, naming its record paths, register and ADR folder; other folders are left alone.
 Records refresh at the start of each turn and push in one commit at its end. Only your own changes reach main: a new register row is
-appended, a changed row or file replaces main's only while main still holds the copy you started from, and nothing is ever deleted.
+appended, a changed row or file replaces main's only while main still holds the copy you started from, and a row or ADR is deleted only
+when an accepted record names it in supersedes. A record main has dropped is dropped here too, never pushed back.
 Each reads the hook's JSON on stdin. A failed refresh tells the agent and lets the prompt through. A failed push never stops the turn:
 it is shown to the user once, stays silent while the same failure repeats, and is passed to the agent once at the next prompt.
 """
@@ -16,6 +17,8 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+
+from check_records import adr_files, front_matter, ids
 
 CONFIG = "docs/agents/records.json"
 HELP = Path(__file__).resolve().parents[1] / "SKILL.md"
@@ -101,8 +104,24 @@ def unparse(header: list[str], by_id: dict[str, list[str]]) -> bytes:
     return out.getvalue().encode("utf-8")
 
 
-def merge_register(local: bytes, shared: bytes | None, given: bytes | None, main: bytes | None) -> tuple[bytes | None, list[str]]:
-    """Main's register with your new rows appended and your changed rows applied, and the ids main changed under you."""
+def replaced(root: Path, config: dict) -> set[str]:
+    """The ids your accepted records name in supersedes: the only records you may delete from main."""
+    cells = []
+    register = read(root / config["register"])
+    if register is not None:
+        cells += [row["supersedes"] for row in csv.DictReader(io.StringIO(register.decode("utf-8"))) if row["status"] == "accepted"]
+    for path in adr_files(root / config["adrs"]).values():
+        try:
+            meta = front_matter(path)
+        except ValueError as error:
+            raise SyncError(f"{path.name}: the front matter has no closing --- line.") from error
+        if meta.get("status") == "accepted":
+            cells.append(meta.get("supersedes", ""))
+    return {record for cell in cells for record in ids(cell)}
+
+
+def merge_register(local: bytes, shared: bytes | None, given: bytes | None, main: bytes | None, gone: set[str]) -> tuple[bytes | None, list[str]]:
+    """Main's register with your new rows appended, changed rows applied and replaced rows deleted, and the ids main changed under you."""
     if main is None:
         return local, []
     mine = parse(local)[1]
@@ -114,49 +133,64 @@ def merge_register(local: bytes, shared: bytes | None, given: bytes | None, main
     merged = dict(theirs)
     clashes = []
     for row_id, cells in mine.items():
-        if row_id not in theirs:
-            # A new id is always added: adding never loses a decision.
-            merged[row_id] = cells
-            continue
         before = [rows.get(row_id) for rows in started]
+        if row_id not in theirs:
+            if not any(before):
+                merged[row_id] = cells
+            elif cells not in before:
+                clashes.append(row_id)
+            # Otherwise main deleted the row and you left it alone, so it stays deleted.
+            continue
         if cells == theirs[row_id] or cells in before:
             continue
         if theirs[row_id] in before:
             merged[row_id] = cells
         else:
             clashes.append(row_id)
+    for row_id in sorted(gone & (theirs.keys() - mine.keys())):
+        if theirs[row_id] in [rows.get(row_id) for rows in started]:
+            del merged[row_id]
+        else:
+            clashes.append(row_id)
     return unparse(header, merged), clashes
 
 
-def merge_file(rel: Path, local: bytes, shared: bytes | None, given: bytes | None, main: bytes | None) -> tuple[bytes | None, list[str]]:
-    """Your copy of a whole record file when you changed it and main still holds the copy you started from."""
-    if local in (shared, given):
+def merge_file(rel: Path, local: bytes | None, shared: bytes | None, given: bytes | None, main: bytes | None) -> tuple[bytes | None, list[str]]:
+    """Your copy of a whole record file, None when you deleted it, if you changed it and main still holds the copy you started from."""
+    before = [copy for copy in (shared, given) if copy is not None]
+    if local in before:
         return main, []
-    if main is None or main in (shared, given):
+    if main in before or (main is None and not before):
         return local, []
     return main, [rel.as_posix()]
 
 
-def merged(root: Path, sync: Path, base: Path, rel: Path, register: str) -> tuple[bytes | None, list[str]]:
-    """What main should hold for one record file once your changes are in, and anything main changed under you."""
+def merged(root: Path, sync: Path, base: Path, rel: Path, config: dict, gone: set[str]) -> tuple[bytes | None, list[str]]:
+    """What main should hold for one record file once your changes are in, None for no file, and anything main changed under you."""
     local, main = read(root / rel), read(sync / rel)
-    if local is None or local == main:
+    replaced_adr = rel.parent == Path(config["adrs"]) and f"ADR-{rel.name[:4]}" in gone
+    # A missing file is your change only when it is an ADR you replaced.
+    if local == main or (local is None and not replaced_adr):
         return main, []
     shared, given = committed(root, rel), read(base / rel)
-    if rel.as_posix() == register:
-        return merge_register(local, shared, given, main)
+    if rel.as_posix() == config["register"]:
+        return merge_register(local, shared, given, main, gone)
     return merge_file(rel, local, shared, given, main)
 
 
 def refresh(root: Path, sync: Path, base: Path, config: dict) -> None:
-    """Copy main's version of every record file you have not changed into the working copy, and keep it as the copy you were given."""
-    for rel in record_files(sync, config["paths"]):
+    """Bring every record file you have not changed to main's version in the working copy, and keep it as the copy you were given."""
+    gone = replaced(root, config)
+    for rel in sorted({file for checkout in (root, sync, base) for file in record_files(checkout, config["paths"])}):
         main = read(sync / rel)
-        result, clashes = merged(root, sync, base, rel, config["register"])
+        result, clashes = merged(root, sync, base, rel, config, gone)
         # A file holding changes main lacks waits for the push.
         if clashes or result != main:
             continue
         for target in (root / rel, base / rel):
+            if main is None:
+                target.unlink(missing_ok=True)
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes((sync / rel).read_bytes())
 
@@ -186,16 +220,21 @@ def pull(root: Path, sync: Path, base: Path, config: dict) -> None:
 def push(root: Path, sync: Path, base: Path, config: dict) -> None:
     """Merge your record changes into main in one commit; a push refused because main moved is merged again once."""
     ensure_sync(root, sync)
+    gone = replaced(root, config)
     for attempt in (1, 2):
         changed, clashes = [], []
         files = sorted(set(record_files(root, config["paths"])) | set(record_files(sync, config["paths"])))
         for rel in files:
-            result, found = merged(root, sync, base, rel, config["register"])
+            result, found = merged(root, sync, base, rel, config, gone)
             clashes += found
-            if result is not None and result != read(sync / rel):
-                (sync / rel).parent.mkdir(parents=True, exist_ok=True)
-                (sync / rel).write_bytes(result)
-                changed.append(rel)
+            if result == read(sync / rel):
+                continue
+            changed.append(rel)
+            if result is None:
+                (sync / rel).unlink()
+                continue
+            (sync / rel).parent.mkdir(parents=True, exist_ok=True)
+            (sync / rel).write_bytes(result)
         if clashes:
             discard(sync, config["paths"])
             raise SyncError(f"main changed {', '.join(clashes)} after you started from it, so nothing was pushed.")
@@ -233,7 +272,7 @@ def tell_agent_of_stop_failure(base: Path) -> None:
 
 
 def fail(event: str, error: Exception, base: Path | None) -> None:
-    message = f"Decision-record sync failed ({event}): {error}\nWhat to do: {HELP}, section \"Keep the records on main\"."
+    message = f'Decision-record sync failed ({event}): {error}\nWhat to do: {HELP}, section "Keep the records on main".'
     if event == "prompt":
         # A prompt hook's stdout on exit 0 reaches the agent as context and lets the user's prompt through.
         print(message + "\nThe user's prompt was not blocked. Tell the user, investigate the cause, and edit no record until the sync works.")

@@ -22,7 +22,7 @@ project_taxonomy: billing
 
 That's it. An ADR can be a single paragraph. The value is in recording *that* a decision was made and *why*, not in filling out sections.
 
-The front matter is required, because the records check reads it. `status` is `proposed`, `accepted`, `deprecated` or `superseded by NNNN`, naming every successor by number (`superseded by 0105 and 0106`). A bare `superseded` fails the check. `area`, `sub_area` and `project_taxonomy` are the same tags a register row carries ([DDR-FORMAT.md](./DDR-FORMAT.md), "Tags"); `project_taxonomy` is semicolon-separated and may be left out when the ADR touches no part in particular.
+The front matter is required, because the records check reads it. `status` is `proposed`, `accepted` or `deprecated`. `area`, `sub_area` and `project_taxonomy` are the same tags a register row carries ([DDR-FORMAT.md](./DDR-FORMAT.md), "Tags"); `project_taxonomy` is semicolon-separated and may be left out when the ADR touches no part in particular.
 
 ## Optional sections
 
@@ -33,7 +33,9 @@ Only include these when they add genuine value. Most ADRs won't need them.
 
 ## When a decision changes
 
-The code says _what_ the app does, and stays the source of truth for it. An ADR adds _why_. When the code moves on from an ADR, write a new ADR for the new decision, list the old approach in its Considered Options ("we did this, and dropped it, because..."), and delete the old ADR. Git keeps it. Also delete any ADR that fails the bar below.
+The code says _what_ the app does, and stays the source of truth for it. An ADR adds _why_. When the code moves on from an ADR, write a new ADR for the new decision, list the old approach in its Considered Options ("we did this, and dropped it, because..."), name the old ADR in its front matter (`supersedes: ADR-0105`, semicolon-separated if several), and delete the old ADR. Git keeps it. Point any `adrs` cell that named the old ADR at the new one. An ADR that fails the bar below becomes a DDR, which names it in `supersedes` the same way.
+
+The sync hook deletes a record from `main` only when an accepted record names it, so write `supersedes` and the deletion in the same turn.
 
 ## Numbering
 

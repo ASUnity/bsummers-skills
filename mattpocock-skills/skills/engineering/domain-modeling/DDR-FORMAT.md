@@ -34,7 +34,7 @@ quote or a newline can never shift the columns.
 | Column | Values and shape |
 |---|---|
 | `id` | `D1`, `D2`, … unique and never reused, kept across status changes |
-| `status` | `proposed`, `in-research`, `accepted`, `rejected`, `deferred`, `superseded` |
+| `status` | `proposed`, `in-research`, `accepted`, `rejected`, `deferred` |
 | `layer` | Where the code that realises the rule lives, one value from the layer list |
 | `area` | One of the eight areas in [taxonomy.json](./taxonomy.json) |
 | `sub_area` | One sub-area of that area, from the same file |
@@ -49,8 +49,8 @@ quote or a newline can never shift the columns.
 | `alternatives` | The other approaches seriously considered, and why each lost. Required |
 | `tracker_issue` | Where the discussion happened, by identifier (`ENG-134`); semicolon-separated if several |
 | `settled_by` | The tracker issue that will settle a `proposed`, `in-research` or `deferred` row. Empty on settled rows |
-| `supersedes` | Semicolon-separated ids this row replaces |
-| `superseded_by` | The one id that replaced this row |
+| `supersedes` | Semicolon-separated ids of the deleted records this row replaced (`D62;ADR-0007`). Only an accepted row has any |
+| `superseded_by` | Always empty: a replaced row is deleted |
 | `adrs` | Related ADRs, semicolon-separated (`ADR-0007;ADR-0008`) |
 
 Semicolons separate list values, so a list reads clearly in a cell and splits in one call.
@@ -136,17 +136,17 @@ File paths do not go in the register; they rot.
 | `accepted` | An agreed rule, including one not yet built or tested |
 | `rejected` | Declined; keep the reason so it is not proposed again without new evidence |
 | `deferred` | The decision itself is postponed, not merely its implementation |
-| `superseded` | Replaced by the successor named in `superseded_by` |
 
 A `proposed`, `in-research` or `deferred` row names the tracker issue that will settle it in
 `settled_by`, and that issue names the DDR back.
 
 ## Supersession
 
-Keep the old row's id, set its `status` to `superseded` and its `superseded_by` to the new id; the new
-row lists the old one in `supersedes`. Leave the old `statement` as written. Do not strike text through
-or fold "superseded by" wording into the prose. When only part of a row is replaced, write a new row
-for the replaced part rather than retiring the whole one.
+The register holds current decisions only. When an accepted row replaces another, list the old id in the
+new row's `supersedes`, say in its `alternatives` what the old rule was and why it was dropped, and
+delete the old row in the same turn. Git keeps it. The sync hook deletes a row from `main` only when an
+accepted record names it this way, so a row deleted by accident comes back. When only part of a row is
+replaced, write a new row for the replaced part and cut that part from the old one.
 
 ## Numbering
 
@@ -166,6 +166,6 @@ python <skill>/scripts/check_records.py docs/ddr/register.csv docs/adr
 
 It fails on: wrong columns, a duplicate id, a value outside a vocabulary or the taxonomy, a sub-area
 under the wrong area, an unknown project taxonomy part, a required column left empty (including
-`alternatives` on a new decision), a supersession or settling reference pointing at nothing, an `adrs`
-entry naming no ADR, a malformed date, and ADR front matter that breaks the same rules. It warns on a
-`statement` over 600 characters, which is usually several rules sharing one id.
+`alternatives` on a new decision), a superseded record still present, a settling reference pointing at
+nothing, an `adrs` entry naming no ADR, a malformed date, and ADR front matter that breaks the same
+rules. It warns on a `statement` over 600 characters, which is usually several rules sharing one id.

@@ -25,10 +25,10 @@ It runs underneath a grilling more often than on its own. [grill-with-docs](http
 
 ## How a row is kept honest
 
-- **Status** is explicit on every row: `proposed`, `in-research`, `accepted`, `rejected`, `deferred` or `superseded`. Only the user's word promotes a proposal; a built experiment does not.
+- **Status** is explicit on every row: `proposed`, `in-research`, `accepted`, `rejected` or `deferred`. Only the user's word promotes a proposal; a built experiment does not.
 - **Built** is two columns, one for the prototype and one for production. An agent may write `partial` at the implementing edit; only the user writes `yes`, after checking the result.
 - **An undecided row names the tracker issue that will settle it**, and the issue names the row back.
-- **Supersession is data**: the old row keeps its words and points at its successor.
+- **Only current decisions stay.** A replaced row is deleted. Its successor names it in `supersedes` and says why it was dropped, and git keeps the old words. Rejected rows stay, so nobody proposes them again without new evidence.
 - **The records check** (`domain-modeling/scripts/check_records.py`) refuses a malformed row or ADR. In a project with `docs/agents/records.json` on `main`, the plugin's hooks run it and keep the records on `main` for every branch.
 
 ## It's working if

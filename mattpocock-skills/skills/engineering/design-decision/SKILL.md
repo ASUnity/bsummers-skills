@@ -1,7 +1,6 @@
 ---
 name: design-decision
-description: >-
-  Record proposed, in-research and accepted decisions that fall below the ADR bar as DDRs (design decision records): numbered, dated, statused rows tagged by layer, area, sub-area, project part, priority and risk in the project's design decision register, a filterable CSV, before implementation, for prototype and production alike. Use this whenever a choice is settled in conversation where there were several ways to approach it, such as how something acts, layout, motion, colour, copy placement, disclosure behaviour, a module boundary, a coding style, a package, a logging or data-handling rule, and whenever the user says "record that", "design note", "make that a decision", "D-row", "DDR", "add it to the register", "put this in for prod", or closes a grilling question with a choice. Run it beside domain-modeling in every grilling; also use it when a review round (users, stakeholders, the product owner) produces accepted changes that need writing down before they are built.
+description: "Record a decision below the ADR bar as a DDR (design decision record), one row in the project's decision register, before it is built. Use when a choice between approaches is settled in conversation, in any grilling or in a review round, or the user says \"record that\", \"DDR\" or \"add it to the register\"."
 ---
 
 # Design decision
@@ -71,7 +70,6 @@ If the project has no register or no tracker set up, ask the user before writing
 | `accepted` | The user has agreed the rule; it may still be unimplemented, blocked or untested |
 | `rejected` | The user declined it; retain the reason so it is not proposed again without new evidence |
 | `deferred` | The user explicitly postponed the decision, not merely its implementation |
-| `superseded` | A later accepted row replaces it; `superseded_by` names that row |
 
 Promote a proposal only on explicit acceptance, recording who accepted it and when. Preserve its id.
 Implementation, silence, a meeting suggestion or a recommendation inside an issue cannot promote it.
@@ -123,16 +121,15 @@ source to fill a cell.
 - **`tracker_issue`**, where the discussion happened, by identifier.
 - **`settled_by`**, for every `proposed`, `in-research` or `deferred` row: the tracker issue that will
   settle it. If none exists one is created (step 5) before the row is written.
-- **`supersedes`**, **`superseded_by`** and **`adrs`**, ids only.
+- **`supersedes`** and **`adrs`**, ids only. Leave **`superseded_by`** empty.
 
 ## 3. Check the register first
 
 Filter the register for the nouns in the rule and for its area and project part. Three outcomes:
 
 - **Already recorded**: say so, cite the id, write nothing.
-- **Accepted replacement conflicts with a row**: supersede it. A proposal does not replace an accepted
-  rule. Set the old row's `status` to `superseded` and its `superseded_by` to the new id, leave its
-  `statement` as written, and list it in the new row's `supersedes`.
+- **Accepted replacement conflicts with a row**: write the new row and delete the old one, as
+  DDR-FORMAT.md's "Supersession" says. A proposal does not replace an accepted rule.
 - **New**: write it.
 
 Also check the project's `CLAUDE.md` and ADR folder. Flag an unresolved conflict with those to the
@@ -165,8 +162,8 @@ no id: code comments never cite a DDR, an ADR or a tracker issue.
 
 ## 6. Report
 
-Report the id(s) with each described in plain words, its status, tags, priority and risk, and what was
-superseded. Never report a row by its id alone.
+Report the id(s) with each described in plain words, its status, tags, priority and risk, and what it
+replaced. Never report a row by its id alone.
 
 **Example**
 
@@ -179,12 +176,12 @@ Row written (line wrapped here; it is one line in the file):
 "D99","accepted","frontend","presentation","layout","checkout","should","medium","partial","no",
 "2026-03-16","The pinned section heading sits at the header's bottom edge, level with its sibling
 heading, with a solid background from the header to the docked card top; a released card passes
-behind it and is not seen again.","Cards had reappeared above the label through a 16px gap.","A fade
-beneath the heading was tried and rejected as fogging.","ENG-134","","D62","",""
+behind it and is not seen again.","Cards had reappeared above the label through a 16px gap.","D62 put a
+fade beneath the heading; dropped because it fogged the cards.","ENG-134","","D62","",""
 ```
 
 Report: "D99, the pinned section heading sits solid at the header's edge: accepted, presentation /
-layout, checkout, should / medium, built partial in the prototype; supersedes D62, the earlier fade."
+layout, checkout, should / medium, built partial in the prototype; replaces D62, the earlier fade, now deleted."
 
 ## What this skill does not do
 
