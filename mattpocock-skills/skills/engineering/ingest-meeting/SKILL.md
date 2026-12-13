@@ -1,6 +1,6 @@
 ---
 name: ingest-meeting
-description: Turn a meeting transcript into the project's records, a dated note plus the decisions, terms and tickets the user accepts in a grilling. Use when the user supplies a transcript, captions or call notes and wants decisions, actions or records out of them, or when a video digest's findings should become project records.
+description: Turn a meeting transcript into the project's records, a dated note plus the ADRs, DDRs, terms and tickets the user accepts, checked against what is already recorded. Use when the user supplies a transcript, captions or call notes and wants decisions, actions or records out of them, or when a video digest's findings should become project records.
 ---
 
 # Ingest meeting

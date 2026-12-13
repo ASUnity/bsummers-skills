@@ -26,16 +26,29 @@ exception commands a finding names (`hooks ignore-value`, `hooks ignore-rule`, `
 `npx -p @google/design.md designmd lint docs/DESIGN.md` after any change to it; `diff` against the
 previous version when a direction changes. An error is a blocker.
 
+## Phone and accessibility checks in the source
+
+The code for these can be read without a browser, so every delivery reports them; how they behave is
+a browser check.
+
+- **Page**: `lang` is set, headings step down one level at a time, a skip link comes first, no `tabindex` is above 0, and visible text holds no unfilled token, bracketed gap or stray markdown.
+- **Names**: every control has an accessible name, from a visible label before an `aria-label`; a menu button carries `aria-expanded`; decorative images have empty alt, informative ones a description.
+- **Fields**: text is 16px or more on a phone, or iOS zooms the page; `type`, `autocomplete` and `inputmode` match what is asked; pasting works; each error is tied to its field by `aria-describedby` and `aria-invalid`; a form says it was sent only once the server has answered.
+- **Touch targets**: 44 by 44 CSS pixels. WCAG 2.2 AA's floor is 24 by 24, or the spacing to match, with links inside running text exempt.
+- **Fixed bars**: a sticky header or phone bar leaves room for the content and the focused control beneath it (`scroll-padding`, `env(safe-area-inset-bottom)`).
+- **Colour** never carries a state alone; a word, icon or shape says it too.
+- **Movement** that starts by itself and lasts over five seconds, a marquee or video included, can be paused.
+
 ## Browser evidence
 
 Use a real browser against the running build. Test a narrow phone, a larger phone, a tablet and a
-desktop (375, 430, 768 and 1280 CSS pixels are starting points), plus a short landscape viewport
-and the widths around each layout change. Compare screenshots with the approved screens.
+desktop (375, 430, 768 and 1280 CSS pixels are starting points), 320 for sideways scrolling, a short
+landscape viewport and the widths around each layout change. Compare screenshots with the approved screens.
 
 - Required content, facts, navigation and primary tasks are correct. Exercise long text and realistic item counts, and run `ux-playbook`'s cold test: an empty database, then one request forced to fail at a time, with the rest of the screen still working.
 - Every device type preserves the approved direction; touch does not rely on hover. No accidental overflow or clipped text; zoom and reflow work, not only the named breakpoints.
-- Keyboard order, visible focus, native semantics and accessible names work. Visible labels over aria-labels; decorative images have empty alt, informative ones a description. Dialog focus enters, stays, closes with the expected controls and returns.
-- Contrast: 4.5:1 for text, 3:1 for large text (24px regular, about 18.7px bold), controls, focus indicators and text over imagery. Touch targets 44 by 44 CSS pixels where practical. Report the criteria actually tested.
+- Keyboard order and visible focus work. Dialog focus enters, stays, closes with the expected controls and returns.
+- Contrast meets SKILL.md's figures, text over imagery included. Report the criteria actually tested.
 - Reduced motion is tested: fewer and gentler, no compulsory delay, no scroll trap, nothing unreachable. Test reversing and interrupting motion, resizing, a failed animation, slow and broken images.
 - Only the requested themes exist, and each works.
 - Images reserve their space and off-screen assets load without delaying the main image. Console errors, network failures and build output are inspected.
@@ -53,7 +66,7 @@ stay visible.
 - Fonts suit the brand or were chosen with a stated reason; loaded fonts are the design file's, never a Stitch render's stand-in; licences permit use.
 - Every state the state pass named is built, and each `ux-playbook` entry it drew on passes its "How to build it" list.
 - Motion: one authored moment; every animation justified in one sentence; `animate`'s rules met; scroll storytelling built to motion.md's skeletons where used.
-- The mode file's tells and triage order, where it carries them.
+- The mode file's tells, copy signs, photograph rules and triage order, where it carries them.
 - Approved assets took priority; placeholders are labelled; no placeholder image service in a deliverable.
 - Responsive geometry keeps the approved concept, content and functionality, including touch.
 - Performance measured and limitations recorded; the detector's final scan clean or its findings disclosed.

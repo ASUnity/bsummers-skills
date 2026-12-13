@@ -7,9 +7,9 @@ satisfy a cap.
 ## The first viewport
 
 The first viewport must leave one describable idea, not a mood. Show the subject doing its job, with
-demonstration data authored at full fidelity and labelled synthetic. Commercial and factual claims
-stay uninventable: prices, customers, benchmarks, capabilities the product does not have.
+demonstration data authored at full fidelity and labelled synthetic.
 
+- When most visitors will not know the brand, the headline or the line under it says what is sold, and to whom or where.
 - The hero carries the purpose and the next action, findable at once. A compact hero often fits the first viewport; an approved scroll narrative may span several.
 - Plan font size and image size together. Most heroes sit at `text-4xl md:text-5xl lg:text-6xl`; the largest sizes only when the headline is three to five words. A four-line headline is a font-size error.
 - Hero top padding stops at about 6rem at desktop; more, and the content floats halfway down the viewport. Breathing room comes from type scale or asset size.
@@ -39,7 +39,7 @@ to a menu. Height at most 80px, usually 64 to 72.
 
 ## Calls to action
 
-- Button text fits on one line at desktop: shorten the label (three words at most for a primary) or widen the button.
+- Button text says what the visitor gets ("Compare plans"), where "Learn more", "Discover" and "Explore" fit any button. It fits on one line at desktop: shorten the label (three words at most for a primary) or widen the button.
 - One label per intent on a page. "Get in touch", "Contact us" and "Let's talk" are one intent; pick one and use it in the nav, the hero and the footer alike.
 
 ## Colour
@@ -58,6 +58,14 @@ pop.
 - A "trusted by" wall uses real logos: Simple Icons (`https://cdn.simpleicons.org/{slug}/{hex}`) or devicon for tech marks. An invented brand gets an invented mark, a monogram or a simple glyph as inline SVG in the page's style, never a styled text wordmark. Logos only, no category labels under them; the brand name lives in the alt text.
 - A product preview is a real screenshot, a generated image, or a real component rendered in the page. Otherwise editorial photography, or no preview.
 - A hand-rolled decorative SVG is for a brief that asks for it, or a single simple geometric mark.
+
+## Photographs
+
+- Only the client's own photographs show the client's premises, products, staff or customers. A stock or generated picture may show a material, a process or a setting; where the page needs the real thing, the slot is a labelled placeholder and delivery names the shot to take.
+- Open every stock or generated picture at full size before using it. It shows the subject itself rather than mood (fog, foliage, a sky), and carries no other business's name or logo, no landmark from somewhere else, and no face a visitor would take for staff or a customer.
+- Each picture appears once on a page, counting a crop or mirror of it as the same picture.
+- Alt text describes what this picture shows, written fresh rather than taken from the file's title. Check the phone crop for the subject and for any words set over it.
+- A credit the licence requires goes in one footer line or on a credits page.
 
 ## Quotes and testimonials
 
@@ -79,6 +87,21 @@ In addition to the body's list; rewrite the element rather than soften it.
 - A mono-caps decoration strip at the hero's foot (`BRAND. MOTION. SPATIAL.`); a small paragraph floating in the top-right corner of a section header.
 - Hairlines above and below every row of a long list; comparison bars with a filled background track.
 - Locale, city, time or weather strips, unless the studio is genuinely distributed or the brand is a place; scroll cues of any kind.
+
+## The signs of generated website copy
+
+`anti-ai-slop-writing` governs the sentences; these show across a whole page, and one alone proves
+little. The usual cause is a missing fact, so the cure is a fact from the source or a shorter page.
+Copy the client supplied and wording the brand voice calls for stand as they are.
+
+- **Invented detail**: a price, customer, benchmark or capability the product does not have; a batch number, a founding story, a reply time, an address or opening hours nobody supplied. A section with no true material goes, and delivery lists what the client must supply.
+- **Formula headings**: two fragments ("Twelve rooms. Three ways to stay."), paired numbers ("Four projects, four problems"), a run of negatives ("No forms. No calls."). One on a page at most.
+- **Self-praise**: honest, calm, quiet, thoughtful, genuinely, simply. State the fact that would lead a reader to say it.
+- **The house voice**: warm, wry and faintly literary for every client, with the brand's name punned on in each section and a sign-off in the footer ("Made in Rotterdam, fired at 1,260 degrees"). If the copy would suit a business in another trade, it is not yet this client's.
+- **Even sections**: the same claim, short paragraph and row of cards each time, every card the same length. Length follows what there is to say, so four features make four cards and one quotation stands alone.
+- **The page describing itself**: "Below you'll find", "This section shows". Also "Most popular" on the middle plan without sales to support it.
+- **Stock small print under a tuned hero**: form errors, the sent message, the 404 page and the cookie notice are written for this client too.
+- **Facts that disagree**: a price, an opening time or an address reads the same everywhere it appears, and the copyright year is the current one.
 
 ## Experience
 

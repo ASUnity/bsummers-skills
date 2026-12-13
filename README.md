@@ -13,7 +13,7 @@ every session, in every project.
 | `video-digest/` | turn a recorded meeting or video into a timestamped evidence map of what was said and shown |
 | `llm-as-judge/` | judge, label or score many items with one tightly scoped Claude sub-agent per item, run as a workflow |
 | `marketing_materials/` | the design system for branded decks, one-pagers and documents |
-| `ui-dev/` | a plugin, not a single skill: fifteen skills and a hook for designing and building interfaces. It has its own README. |
+| `ui-dev/` | a plugin, not a single skill: skills and a hook for designing and building interfaces. It has its own README. |
 | `mattpocock-skills/` | a plugin: Matt Pocock's engineering skills (grilling, implement, to-tickets, triage, tdd and the rest) with Benedict's changes, including the rewind skills `prepare-rewind` and `carry-on-rewind` |
 
 A folder with a `SKILL.md` at its top is one skill. A folder with `.claude-plugin/plugin.json` is a
@@ -46,7 +46,8 @@ skill to the repository, add a `!/<folder>/` line for it.
 
 Two folders need one more step each:
 
-- `ui-dev/`: `npm ci --omit=dev`, and a Stitch API key in `ui-dev/.env` (see its README).
+- `ui-dev/`: `npm ci --omit=dev`, again after a pull that changes its `package.json`, and a Stitch API
+  key in `ui-dev/.env` (see its README).
 - `video-digest/`: `uv` and `ffmpeg` on the path. `uv run` builds its Python environment on first use
   (see `video-digest/references/install.md`).
 

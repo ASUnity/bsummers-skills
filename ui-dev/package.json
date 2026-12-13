@@ -24,6 +24,16 @@
       "./skills/prototype",
       "./skills/apple-design",
       "./skills/write-swift",
+      "./skills/animation-performance",
+      "./skills/break-ui",
+      "./skills/choreograph",
+      "./skills/fix-layout-shift",
+      "./skills/gestures",
+      "./skills/interrupt-ui",
+      "./skills/learn-taste",
+      "./skills/mobile-native",
+      "./skills/remove-animations",
+      "./skills/ask-emil",
       "./skills/extract-design-md",
       "./skills/extract-static-html",
       "./skills/react-components",
@@ -38,7 +48,7 @@
     "impeccable": "node scripts/impeccable.ts"
   },
   "dependencies": {
-    "impeccable": "4.1.0"
+    "impeccable": "4.13.11"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*"

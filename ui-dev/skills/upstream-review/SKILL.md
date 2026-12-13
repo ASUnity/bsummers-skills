@@ -15,7 +15,7 @@ For each entry, clone the repository shallowly into a temporary folder outside t
 (`git clone --depth 200` is enough to reach the reviewed commit; deepen if it is not there), and
 resolve the default branch rather than assuming its name. Record the fetched head commit and date.
 
-Diff `sourcePath` and every `alsoWatch` path between `reviewedCommit` and the head. Read each changed
+Diff `sourcePath` between `reviewedCommit` and the head. Read each changed
 section in context, including removed text and changed code examples. Check the licence file for
 changes too.
 

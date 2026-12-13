@@ -43,6 +43,9 @@ export function invokeImpeccable(args: string[], input: string, cwd: string): Pr
         IMPECCABLE_PROVIDER_ID: "source",
         IMPECCABLE_HOOK_HARNESS: "claude",
         IMPECCABLE_HOOK_QUIET: "1",
+        // Design files stay on this machine, even when someone is signed in to Impeccable.
+        DO_NOT_TRACK: "1",
+        IMPECCABLE_NO_ENGINE_CONSOLIDATION: "1",
       },
     }, (error, stdout, stderr): void => {
       if (error && (typeof error.code !== "number" || error.killed)) {

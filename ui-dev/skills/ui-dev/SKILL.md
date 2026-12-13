@@ -1,6 +1,6 @@
 ---
 name: ui-dev
-description: Design and build any interface from brief to verified build, a marketing page, a web app, a docs site, a portfolio, and the phone surface beside them. Reads the brief, picks the mode the visitor is in, works from the brand folder, renders the direction in Google Stitch through its MCP server for the user to iterate, then implements the approved screens, inspecting designs through Stitch's individual-screen screenshots and exported HTML. Use this skill for ANY change to what a person sees on screen, however small, a page, screen, component, layout, list row, tooltip, dropdown, dashboard, settings page, landing page, docs page; anything called dated, cluttered, generic, cleaner, more modern, more polished, better looking or better animated; any brand or brand-folder work; and any mention of Stitch, including how to get a screen into it or use it. Load it before reading the code, even when the user never says the word design. Hands interface motion to animate on the web and animate-expo on React Native.
+description: Design and build interfaces. Use for ANY change to what a person sees on screen, however small, from a whole page to one tooltip, and for any complaint about how a screen looks; for brand or brand-folder work; and for any mention of Stitch. Load it before reading the code, even when nobody says the word design. Hands motion to animate on the web and animate-expo on React Native.
 ---
 
 # ui-dev
@@ -8,7 +8,7 @@ description: Design and build any interface from brief to verified build, a mark
 Brand rules and approved project choices beat every aesthetic rule here, and the absence of a rule
 is creative freedom. Accessibility, security and factual accuracy are requirements throughout.
 
-## Inspection method — Benedict's standing instruction
+## Inspection method: Benedict's standing instruction
 
 Use Stitch MCP to retrieve each individual screen's screenshot and HTML. Download those exports,
 view the screen-only image, and inspect the HTML/CSS for fonts, sizes, spacing, colours, assets and
@@ -60,7 +60,7 @@ where it enters the route.
 
 **Prose is written or revised with `anti-ai-slop-writing`**, with the brand's voice and market
 conventions taking precedence over its default tone. Supplied facts, quotations and protected
-text are preserved.
+text are preserved. The signs of generated website copy are in persuade.md.
 
 **Companions** in this plugin: `extract-static-html` captures a running screen as one HTML file,
 `upload-to-stitch` posts images and HTML to Stitch, `extract-design-md` reads a DESIGN.md out of
@@ -188,7 +188,7 @@ page may use a page container. When it is unclear which case applies, ask. `over
 - **Guidance on what to reach for**: Cabinet Grotesk, Satoshi, Söhne or Schibsted Grotesk for a modern sans; for a serif that fits an editorial or heritage brief, Tiempos, GT Sectra, Canela, Domaine or EB Garamond, named for this brand. Operate and read surfaces may use a familiar sans, including the system stack. The detector reports Inter and Geist as overused; when a brand names one, or an operate or read surface chose one on purpose, record the exception with that reason.
 - **Rules on what not to default to**: Fraunces, Playfair Display, Cormorant, Lora, Crimson, Newsreader, Syne, Space Grotesk, Space Mono, IBM Plex, Inter as display type, DM Sans, DM Serif, Outfit, Plus Jakarta Sans, Instrument Sans and Instrument Serif. Choose a serif only when the brand names one, or the brief is editorial, luxury or heritage and you can say why this serif fits this brand.
 - **Emphasis inside a headline** is italic or bold of the same family.
-- **Display type**: tracking floor -0.04em, balanced headings, obvious steps of scale and weight. Italic display type with descenders needs line height of at least 1.1 and a little reserve below, or the descender clips.
+- **Display type**: tracking floor -0.04em, `text-wrap: balance` on headings (`pretty` on body text), obvious steps of scale and weight. Italic display type with descenders needs line height of at least 1.1 and a little reserve below, or the descender clips.
 - **Body**: 16px is the ordinary floor; line height tuned to measure; prose stays readable and zoomable; numerals tabular where they align data.
 
 ### Colour
@@ -226,8 +226,9 @@ other, and the brand colour stays recognisable in both.
 
 Approved assets first: supplied brand artwork, real product imagery, source-system assets. Licensed
 or generated assets second, with subject, rights and provenance checked. Otherwise leave a clearly
-labelled placeholder slot and say at the end which placements need real images. A text-led design
-or a tool may need no images at all. Images reserve their layout space; off-screen ones load lazily.
+labelled placeholder slot and say at the end which placements need real images. Any page with
+photographs takes persuade.md's photograph rules. A text-led design or a tool may need no images at
+all. Images reserve their layout space; off-screen ones load lazily.
 
 ## 5. The quality floor
 
@@ -250,9 +251,9 @@ item no brief earns back is a kicker or eyebrow above a heading.
 - Neon or outer glows; oversaturated accents; gradient text on large headings; custom cursors.
 - Oversized headlines that shout instead of controlling hierarchy with weight and colour.
 - Three equal feature cards; the hero-metric template (big number, small label, supporting stats, accent) as a page's story, where an operate surface's row of real figures is data and fine.
-- Section numbers (01 / 02 / 03) unless the sequence carries information; "LABEL // YEAR" formatting; a coloured left or right border above 1px on cards, list items or callouts, unless the colour carries state such as an alert's severity; hard offset shadows outside a genuinely neobrutalist world.
+- Section numbers (01 / 02 / 03) unless the sequence carries information; "LABEL // YEAR" formatting; a coloured bar down one side of a card, list item or callout, whether drawn as a border, inset shadow or pseudo-element (use a full border, a tint or a leading icon), unless the colour carries state such as an alert's severity; hard offset shadows outside a genuinely neobrutalist world.
 - Micro-UI clutter: dots, pills, tags and badges scattered to look busy; a coloured status dot that carries no state.
 - Sparklines, progress rings and soft-shadowed rectangles standing in for content; monospace as a costume for "technical" rather than for code, data or measurement.
-- Generic names ("John Doe"), egg avatars, startup-slop brand names ("Acme", "Nexus"), filler verbs ("Elevate", "Seamless", "Unleash"), and a placeholder image service in a deliverable.
+- The stock cast in sample data: people ("John Doe", "Priya", "Marcus", "Okafor"), companies ("Acme", "Nexus", "Northwind", "Lumen", "Kestrel") and egg avatars; a placeholder image service in a deliverable.
 - Div-built fake screenshots of a product; hand-rolled decorative SVG illustrations; a component library shipped in its default state.
 - A modal for a task that needs neither interruption nor protected focus.

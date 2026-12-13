@@ -1,6 +1,6 @@
 ---
 name: ux-playbook
-description: A playbook of UX rules for building screens, each with the rule, why it holds, how to build it, what the evidence says and where it is contested. Organised by the situation a builder is in (a loading state, an error message, a form, an empty list, a button, a long menu) and cross-indexed by the named law behind it (Jakob's, Hick's, Tesler's, progressive disclosure, graceful degradation). Inside design and build work, ui-dev loads it at the brief, the Stitch hand-over, the state pass and verification. Reach for it directly for a UX review, a phase-end UX sweep, reviewing a single component, form, dashboard, checkout or onboarding flow, or a question like "how should this load", "where does the error go", "should this button be disabled" or "is this menu too long", even when the request never says UX.
+description: UX rules for how screens behave, by situation (loading, errors, forms, empty states, buttons, long menus), each with its evidence. Use for a UX review of a component, flow or whole phase, or a question like "where does the error go" or "should this button be disabled". Inside design and build work, ui-dev loads it.
 ---
 
 # UX playbook

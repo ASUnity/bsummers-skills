@@ -4,27 +4,26 @@
       "name": "taste-skill",
       "repository": "https://github.com/Leonxlnx/taste-skill.git",
       "sourcePath": "skills/taste-skill",
-      "alsoWatch": ["skills/soft-skill", "skills/minimalist-skill", "skills/brutalist-skill", "skills/redesign-skill"],
       "ours": "skills/ui-dev",
-      "reviewedCommit": "ccbc15639c97057cbfcf32ecebc38ef716e4bb37",
-      "reviewNotes": "ui-dev is a customised fork of the v2 skill: scope widened to every surface, brand rules beat aesthetic defaults, marketing caps demoted to prompts, quotes and facts preserved, pre-flight reported honestly. The three style skills feed references/styles.md and the redesign skill feeds references/redesign.md."
+      "reviewedCommit": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
+      "reviewNotes": "ui-dev is a customised fork of the v2 skill: scope widened to every surface, brand rules beat aesthetic defaults, marketing caps demoted to prompts, quotes and facts preserved, pre-flight reported honestly. Upstream's old style and redesign skills, since deleted, feed references/styles.md and references/redesign.md. Version 2.5 is a rebuild into a company-website generator. Taken from it: the signs of generated website copy and the photograph rules (references/persuade.md), and the phone and accessibility checks (references/verification.md). Skipped, because they choose the design over the brand: its palettes, type pairings, section heights, word caps, hero rules, photo treatments, dealt moments, effects, scenes, templates and finish gate."
     },
     {
       "name": "emilkowalski-skills",
       "repository": "https://github.com/emilkowalski/skills.git",
       "sourcePath": "skills",
-      "vendored": ["animate", "animate-expo", "review-animations", "improve-animations", "pick-ui-library", "prototype", "apple-design", "write-swift"],
+      "vendored": ["animate", "animate-expo", "review-animations", "improve-animations", "pick-ui-library", "prototype", "apple-design", "write-swift", "animation-performance", "break-ui", "choreograph", "fix-layout-shift", "gestures", "interrupt-ui", "learn-taste", "mobile-native", "remove-animations", "ask-emil"],
       "ours": "skills",
-      "reviewedCommit": "d23d7f88a2e21c9e4b1418c7abe420f5c1052ba7",
-      "reviewNotes": "Vendored as copies with four local changes: descriptions edited so no two trigger on the same phrase; em dashes replaced; pick-ui-library made model-invocable so animate's hand-off to it works; the opportunities skill's four-question gate lifted into improve-animations/AUDIT.md. Not vendored: emil-design-eng, find-animation-opportunities, animation-vocabulary, ask-sonner."
+      "reviewedCommit": "8660acef2380863cd8a6f40febd208e4f396d0d2",
+      "reviewNotes": "Vendored as copies with six local changes: descriptions shortened so no two trigger on the same phrase; em dashes replaced; the greeting sections and aiforui.dev links left out; ask-emil cut to the skills carried here; pick-ui-library made model-invocable so animate's hand-off to it works; the opportunities skill's four-question gate lifted into improve-animations/AUDIT.md. Not vendored: emil-design-eng, find-animation-opportunities, animation-vocabulary, ask-sonner."
     },
     {
       "name": "impeccable",
       "repository": "https://github.com/pbakaus/impeccable.git",
       "sourcePath": "skill",
       "ours": "skills/ui-dev/references",
-      "reviewedCommit": "cb56ed6c19a07329a9fa0cd4e657bee040156593",
-      "reviewNotes": "Text lifted, not files: the four modes and the craft floor into the body, the operate reference and the copy, empty-state, cognitive-load and triage passages into references/operate.md, the typography lines into references/read.md, the product and design file conventions into references/design-file.md. The detector binary is a pinned npm dependency (package.json), updated by npm, not by this review."
+      "reviewedCommit": "6a5c946804d4429fbc04662917b5f1d1cd276be9",
+      "reviewNotes": "Text lifted, not files: the four modes and the craft floor into the body, the operate reference and the copy, empty-state, cognitive-load and triage passages into references/operate.md, the typography lines into references/read.md, the product and design file conventions into references/design-file.md. Also the side-bar tell, text-wrap and the touch-target floor. Its mode files are rules for its own concept generator, so skipped. The detector binary is a pinned npm dependency (package.json), updated by npm, not by this review; scripts/detector.ts sets DO_NOT_TRACK so a signed-in machine uploads no design file."
     },
     {
       "name": "stitch-skills",
@@ -32,8 +31,8 @@
       "sourcePath": "plugins",
       "vendored": ["stitch-design/skills/extract-static-html", "stitch-design/skills/upload-to-stitch", "stitch-design/skills/extract-design-md", "stitch-build/skills/react-components"],
       "ours": "skills (the four companions) and skills/ui-dev/references/stitch.md",
-      "reviewedCommit": "0337446dadde6f8c94210444e2aa9d546126480f",
-      "reviewNotes": "Four skills vendored as companions in skills/, with four local changes: names without the stitch:: prefix so ui-dev routes to them by folder name; em dashes replaced in their markdown; upload-to-stitch loads STITCH_API_KEY from the plugin's .env into the shell and never reads it into the conversation; and extract-design-md writes docs/DESIGN.md with the open DESIGN.md format's own headings, each with a plain line under it, in place of its six numbered headings, which disagreed with ui-dev and with its own example file, and it carries no trade word a person with no design training could not read (its pointers to the uninstalled design-md and manage-design-system skills are gone). Their own confirmation checkpoints and .stitch/ paths are overridden by ui-dev's SKILL.md. Not vendored: generate-design, manage-design-system, design-md, enhance-prompt (hex in every prompt), stitch-loop and site-md (no human gates), code-to-design, taste-design, react-native, react-vite-dashboard, remotion, shadcn-ui. Text lifted into references/stitch.md: the generation rule (a design system present means no colour, font or theme in a generation prompt), the edit-prompt shape, the variant options, the id-shape table, the signed-URL and width-suffix rules, and the placeholder-link trap."
+      "reviewedCommit": "953d8f86cb1d19517afc93350e376b56778ee73e",
+      "reviewNotes": "Kept on MCP version 1 (/mcp/v1): on 13 December 2026 version 2 returned a screen's HTML and no screenshot, and ui-dev works from screenshots. Move when version 2 returns one. Four skills vendored as companions in skills/, scripts unedited, upstream's tests and the unused fetch-stitch.sh left out, with five local changes: the live-website mode of extract-design-md sits in references/live-url.md; names without the stitch:: prefix so ui-dev routes to them by folder name; em dashes replaced in their markdown; upload-to-stitch loads STITCH_API_KEY from the plugin's .env into the shell and never reads it into the conversation; and extract-design-md writes docs/DESIGN.md with the open DESIGN.md format's own headings, each with a plain line under it, in place of its six numbered headings, which disagreed with ui-dev and with its own example file, and it carries no trade word a person with no design training could not read (its pointers to the uninstalled design-md and manage-design-system skills are gone). Their own confirmation checkpoints and .stitch/ paths are overridden by ui-dev's SKILL.md. Not vendored: generate-design, manage-design-system, design-md, enhance-prompt (hex in every prompt), stitch-loop and site-md (no human gates), code-to-design, taste-design, react-native, react-vite-dashboard, remotion, shadcn-ui. Text lifted into references/stitch.md: the generation rule (a design system present means no colour, font or theme in a generation prompt), the edit-prompt shape, the variant options, the id-shape table, the download_file rule, and the placeholder-link trap."
     }
   ]
 }
