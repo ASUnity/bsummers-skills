@@ -5,7 +5,7 @@ description: Gesture-driven web UI that tracks the finger 1:1 and stays interrup
 
 # Gesture-Driven UI
 
-How to build gestures that feel physical. A gesture is direct manipulation: while the finger is down, the UI is the finger; the moment it lifts, physics takes over. Every rule below follows from that split.
+How to build gestures that feel physical. A gesture is direct manipulation: while the finger is down, the UI is the finger; the moment it lifts, physics takes over. Every rule below follows from that split. The curves and timings here are defaults: the Motion section of the project's `docs/DESIGN.md` and the codebase's existing tokens come first.
 
 ## First decision: build it, or use a solution that exists?
 

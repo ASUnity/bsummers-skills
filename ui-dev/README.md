@@ -83,5 +83,5 @@ replaced wholesale; vendored copies keep their local edits.
 ## Attribution
 
 Taste by Leonxlnx (MIT, `LICENSE`), Emil Kowalski's skills (MIT), Impeccable by Paul Bakaus
-(Apache 2.0, used as a pinned executable), and Google's Stitch skills (Apache 2.0). Commits reviewed
-are in `upstream.json`.
+(Apache 2.0, used as a pinned executable), and Google's Stitch skills (Apache 2.0). The last three
+licences are in `licenses/`. Commits reviewed and changes made are in `upstream.json`.

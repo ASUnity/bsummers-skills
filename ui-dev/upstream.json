@@ -15,7 +15,7 @@
       "vendored": ["animate", "animate-expo", "review-animations", "improve-animations", "pick-ui-library", "prototype", "apple-design", "write-swift", "animation-performance", "break-ui", "choreograph", "fix-layout-shift", "gestures", "interrupt-ui", "learn-taste", "mobile-native", "remove-animations", "ask-emil"],
       "ours": "skills",
       "reviewedCommit": "8660acef2380863cd8a6f40febd208e4f396d0d2",
-      "reviewNotes": "Vendored as copies with six local changes: descriptions shortened so no two trigger on the same phrase; em dashes replaced; the greeting sections and aiforui.dev links left out; ask-emil cut to the skills carried here; pick-ui-library made model-invocable so animate's hand-off to it works; the opportunities skill's four-question gate lifted into improve-animations/AUDIT.md. Not vendored: emil-design-eng, find-animation-opportunities, animation-vocabulary, ask-sonner."
+      "reviewNotes": "Vendored as copies with seven local changes: animate, choreograph and gestures put the project's docs/DESIGN.md Motion section before their own timings; descriptions shortened so no two trigger on the same phrase; em dashes replaced; the greeting sections and aiforui.dev links left out; ask-emil cut to the skills carried here; pick-ui-library made model-invocable so animate's hand-off to it works; the opportunities skill's four-question gate lifted into improve-animations/AUDIT.md. Not vendored: emil-design-eng, find-animation-opportunities, animation-vocabulary, ask-sonner."
     },
     {
       "name": "impeccable",

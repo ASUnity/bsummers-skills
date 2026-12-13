@@ -74,7 +74,8 @@ claude plugin disable anti-ai-slop-writing@synced
 claude plugin disable grilling@synced
 ```
 
-The account copies do not follow this repository: upload a new one after changing either skill.
+The account copies do not follow this repository: upload a new one after changing either skill. An
+upload is a ZIP of a plugin folder: `.claude-plugin/plugin.json` and `skills/<name>/SKILL.md`.
 
 ## Use the same checkout in Pi
 
@@ -100,6 +101,16 @@ git push
 ```
 
 On another machine, `git pull` in `~/.claude/skills/` brings the change in.
+
+The first pull after 13 December 2026 needs four more steps:
+
+1. Use Claude Code 2.1.277 or later, which reads `AGENTS.md`.
+2. Run `npm ci --omit=dev` in `ui-dev/`, and register Stitch again at its `/v1` address (see
+   `ui-dev/README.md`).
+3. Install Ponytail and switch off the account's second copies, as above.
+4. Everyone who shares a project's decision records pulls on the same day, since an older copy puts
+   deleted records back. Then, once per project, ask the agent to clean up its superseded records: no
+   record edit reaches `main` until they are gone.
 
 On a machine that cannot push to this repository (a work account, for example), fork it on GitHub,
 clone the fork to `~/.claude/skills/`, push there, and open a pull request back to this repository.

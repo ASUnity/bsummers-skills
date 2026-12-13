@@ -5,7 +5,7 @@ description: Choreograph elements that move together so a group reads as one mot
 
 # Choreographing Motion
 
-This skill handles the relationships *between* animations: order, overlap, timing and stillness. A single animation's easing, duration and origin belong to `animate`. Whether something should animate at all is the first decision in `animate`, and `remove-animations` takes motion out. Once two or more things move in response to the same event, the decisions here apply.
+This skill handles the relationships *between* animations: order, overlap, timing and stillness. A single animation's easing, duration and origin belong to `animate`. Whether something should animate at all is the first decision in `animate`, and `remove-animations` takes motion out. Once two or more things move in response to the same event, the decisions here apply. The timings here are defaults: the Motion section of the project's `docs/DESIGN.md` and the codebase's existing tokens come first.
 
 ## Operating Posture
 
