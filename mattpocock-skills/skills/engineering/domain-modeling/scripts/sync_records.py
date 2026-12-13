@@ -15,9 +15,9 @@ it is shown to the user once, stays silent while the same failure repeats, and i
 import csv
 import io
 import json
+import sqlite3
 import subprocess
 import sys
-import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -30,11 +30,13 @@ HELP = Path(__file__).resolve().parents[1] / "SKILL.md"
 CHECK = Path(__file__).with_name("check_records.py")
 # The last failed push, kept beside the copies the hook gave this checkout, so a repeat is not reported again
 STOP_FAILURE = "stop-failure.json"
-# Longer than the 120 seconds hooks.json allows a hook, so an older lock belongs to a killed run
-STALE_LOCK_SECONDS = 180
+# The branch and commit this checkout was on at the last refresh, kept beside the same copies
+REFRESHED_AT = "refreshed-at"
+# Within the 60 seconds hooks.json allows the prompt hook
 LOCK_WAIT_SECONDS = 30
 
 Record = TypeVar("Record", bytes, list[str])
+Copies = tuple[Record | None, Record | None, Record | None, Record | None]
 
 
 class SyncError(Exception):
@@ -92,6 +94,24 @@ def committed(root: Path, commit: str, rel: Path) -> bytes | None:
     return result.stdout.replace(b"\r\n", b"\n")
 
 
+def blob_id(root: Path, text: bytes) -> str:
+    """The name git gives this content, whatever the line endings of the file it came from."""
+    result = subprocess.run(["git", "hash-object", "--stdin"], cwd=root, input=text, capture_output=True)
+    if result.returncode:
+        raise SyncError(f"git hash-object failed in {root}:\n{result.stderr.decode('utf-8', 'replace').strip()}")
+    return result.stdout.decode("ascii").strip()
+
+
+def turn_start(root: Path, base: Path) -> str | None:
+    """The commit this branch was on at the last refresh, or None when the checkout has moved to another line of work since."""
+    path = base / REFRESHED_AT
+    if not path.is_file():
+        return None
+    branch, commit = path.read_text(encoding="utf-8").split()
+    grown = subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=root, capture_output=True).returncode == 0
+    return commit if grown and branch == git(root, "rev-parse", "--abbrev-ref", "HEAD") else None
+
+
 def parse(text: bytes) -> tuple[list[str], dict[str, list[str]]]:
     """The register's header and its rows by id; an id held twice or a row of the wrong length stops the sync."""
     records = [cells for cells in csv.reader(io.StringIO(text.decode("utf-8"))) if cells]
@@ -115,49 +135,51 @@ def unparse(*rows: list[str]) -> bytes:
 
 
 def settle(
-    mine: Record | None, theirs: Record | None, before: list[Record | None], head: Record | None, deleted: bool, held: Callable[[Record | None], bool]
+    mine: Record | None, theirs: Record | None, copies: Copies, moved: bool, deleted: bool, held: Callable[[Record | None], bool]
 ) -> tuple[Record | None, bool]:
-    """What main should hold for one row or file, None for nothing, and whether main changed it under you.
+    """What main should hold for one row or file, None for nothing, and whether you must settle it with main first.
 
-    `before` is the copies you may have started from and `head` your branch's own. `deleted` says a missing record is
+    `copies` is the record at the merge-base with main, at the last refresh, at the branch's commit then, and at HEAD.
+    `moved` says the checkout changed to another line of work since that refresh. `deleted` says a missing record is
     your change. `held` asks main's history whether it ever held this text, or the record at all when given None.
     """
-    started_from_theirs = theirs is not None and theirs in before
+    shared, given, start, head = copies
+    started_from_theirs = theirs is not None and theirs in (shared, given)
     if mine == theirs:
         return theirs, False
     if mine is None:
         if not deleted:
             return theirs, False
         return (None, False) if started_from_theirs else (theirs, True)
-    if mine in before:
+    if mine == given or (moved and mine == shared):
         return theirs, False
     if theirs is None:
         if not held(None):
             return mine, False
-        # Main deleted it: an old copy stays deleted, and an edit of yours is reported.
-        return None, not held(mine)
-    if mine == head and held(mine):
-        # Your branch still carries an older text of main's, which is not a change of yours.
-        return theirs, False
+        # Main deleted it. A branch you moved to may carry an old copy; any other copy here is one you put back or edited.
+        return None, not (moved and held(mine))
+    if mine == head == start and held(mine):
+        # An older text of main's: carried by a branch you moved to, or put back here by you or by git, which looks the same.
+        return theirs, not moved
     return (mine, False) if started_from_theirs else (theirs, True)
 
 
-def merge_register(root: Path, rel: Path, local: bytes, main: bytes, started: list[bytes | None], gone: set[str]) -> tuple[bytes, list[str]]:
-    """Main's register with your row changes in, and the ids main changed under you."""
+def merge_register(root: Path, rel: Path, local: bytes, main: bytes, copies: Copies, moved: bool, gone: set[str]) -> tuple[bytes, list[str]]:
+    """Main's register with your row changes in, and the ids you must settle with main first."""
     header, theirs = parse(main)
     if unparse(header, *theirs.values()) != main:
         raise SyncError("the register on main does not quote every field one row per line, so rows cannot be merged into it.")
     mine = parse(local)[1]
-    *before, head = [parse(copy)[1] if copy is not None else {} for copy in started]
+    tables = [parse(copy)[1] if copy is not None else {} for copy in copies]
     merged, clashes = [], []
     for row_id in [*theirs, *(new for new in mine if new not in theirs)]:
 
         def held(cells: list[str] | None, row_id: str = row_id) -> bool:
             text = f'"{row_id}","' if cells is None else unparse(cells).decode("utf-8")
-            return bool(git(root, "log", "-1", "--format=%h", f"-S\n{text}", "origin/main", "--", rel.as_posix()))
+            return bool(git(root, "log", "-1", "--format=%h", "--full-history", f"-S\n{text}", "origin/main", "--", rel.as_posix()))
 
-        copies = [rows.get(row_id) for rows in before]
-        cells, clash = settle(mine.get(row_id), theirs.get(row_id), copies, head.get(row_id), row_id in gone, held)
+        shared, given, start, head = (table.get(row_id) for table in tables)
+        cells, clash = settle(mine.get(row_id), theirs.get(row_id), (shared, given, start, head), moved, row_id in gone, held)
         if cells is not None:
             merged.append(cells)
         if clash:
@@ -165,24 +187,25 @@ def merge_register(root: Path, rel: Path, local: bytes, main: bytes, started: li
     return unparse(header, *merged), clashes
 
 
-def merge(root: Path, sync: Path, base: Path, rel: Path, config: dict, gone: set[str]) -> tuple[bytes | None, list[str]]:
-    """What main should hold for one record file once your changes are in, None for no file, and anything main changed under you."""
+def merge(root: Path, sync: Path, base: Path, rel: Path, config: dict, start: str | None, gone: set[str]) -> tuple[bytes | None, list[str]]:
+    """What main should hold for one record file once your changes are in, None for no file, and anything to settle with main first."""
     local, main = read(root / rel), read(sync / rel)
     if local == main:
         return main, []
+    moved = start is None
     shared = committed(root, git(root, "merge-base", "HEAD", "origin/main"), rel)
     given, head = read(base / rel), committed(root, "HEAD", rel)
+    at_start = head if start is None else committed(root, start, rel)
     if rel.as_posix() == config["register"] and local is not None and main is not None:
-        return merge_register(root, rel, local, main, [shared, given, head], gone)
+        # A register that has held changes since before its first refresh was never given, so its rows started from the merge-base.
+        return merge_register(root, rel, local, main, (shared, shared if given is None else given, at_start, head), moved, gone)
 
     def held(text: bytes | None) -> bool:
-        history = git(root, "log", "--format=%h", "--raw", "--no-abbrev", "origin/main", "--", rel.as_posix())
-        return bool(history) if text is None else git(root, "hash-object", "--", rel.as_posix()) in history
+        history = git(root, "log", "--format=%h", "--full-history", "--raw", "--no-abbrev", "origin/main", "--", rel.as_posix())
+        return bool(history) if text is None else blob_id(root, text) in history
 
-    # An ADR is deleted when an accepted record names it, or renamed when another file here has its number.
-    number = rel.name[:4]
-    deleted = rel.parent == Path(config["adrs"]) and (f"ADR-{number}" in gone or any((root / config["adrs"]).glob(f"{number}-*.md")))
-    result, clash = settle(local, main, [shared, given], head, deleted, held)
+    replaced_adr = rel.parent == Path(config["adrs"]) and f"ADR-{rel.name[:4]}" in gone
+    result, clash = settle(local, main, (shared, given, at_start, head), moved, replaced_adr, held)
     return result, [rel.as_posix()] if clash else []
 
 
@@ -207,11 +230,14 @@ def replaced(results: dict[Path, tuple[bytes | None, list[str]]], config: dict) 
 
 def plan(root: Path, sync: Path, base: Path, config: dict) -> dict[Path, tuple[bytes | None, list[str]]]:
     """What main should hold for every record file, with deletions allowed only by records that will be on main themselves."""
-    # Ignored files, such as the lock a spreadsheet leaves beside the register, are no records.
-    ignored = {Path(line) for line in git(root, "ls-files", "-o", "-i", "--exclude-standard", "--", *config["paths"]).splitlines()}
-    files = sorted({file for checkout in (root, sync, base) for file in record_files(checkout, config["paths"])} - ignored)
-    gone = replaced({rel: merge(root, sync, base, rel, config, set()) for rel in files}, config)
-    return {rel: merge(root, sync, base, rel, config, gone) for rel in files}
+    on_main = set(record_files(sync, config["paths"]))
+    # Ignored files main lacks, such as the lock a spreadsheet leaves beside the register, are no records.
+    listed = git(root, "-c", "core.quotepath=off", "ls-files", "-o", "-i", "--exclude-standard", "--", *config["paths"])
+    ignored = {Path(line) for line in listed.splitlines()} - on_main
+    files = sorted(on_main.union(record_files(root, config["paths"]), record_files(base, config["paths"])) - ignored)
+    start = turn_start(root, base)
+    gone = replaced({rel: merge(root, sync, base, rel, config, start, set()) for rel in files}, config)
+    return {rel: merge(root, sync, base, rel, config, start, gone) for rel in files}
 
 
 def refresh(root: Path, sync: Path, base: Path, config: dict) -> None:
@@ -227,28 +253,25 @@ def refresh(root: Path, sync: Path, base: Path, config: dict) -> None:
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes((sync / rel).read_bytes())
+    base.mkdir(parents=True, exist_ok=True)
+    (base / REFRESHED_AT).write_text(f"{git(root, 'rev-parse', '--abbrev-ref', 'HEAD')} {git(root, 'rev-parse', 'HEAD')}", encoding="utf-8")
 
 
 @contextmanager
 def only_session(sync: Path) -> Iterator[None]:
-    """Hold the sync checkout, which every linked worktree shares, so two sessions never write it at once."""
-    lock = sync.with_name("records-sync.lock")
-    give_up = time.monotonic() + LOCK_WAIT_SECONDS
-    while True:
-        try:
-            lock.mkdir()
-            break
-        except FileExistsError:
-            if lock.exists() and time.time() - lock.stat().st_mtime > STALE_LOCK_SECONDS:
-                lock.rmdir()
-                continue
-            if time.monotonic() > give_up:
-                raise SyncError(f"another session has held {lock} for {LOCK_WAIT_SECONDS} seconds.") from None
-            time.sleep(0.1)
+    """Hold the sync checkout, which every linked worktree shares, so two sessions never write it at once.
+
+    An empty SQLite file is the lock: the operating system frees it when its holder ends, however it ends.
+    """
+    lock = sqlite3.connect(sync.with_name("records-sync.lock"), timeout=LOCK_WAIT_SECONDS, isolation_level=None)
     try:
+        try:
+            lock.execute("BEGIN EXCLUSIVE")
+        except sqlite3.OperationalError as error:
+            raise SyncError(f"another session is syncing this project's records ({error}).") from error
         yield
     finally:
-        lock.rmdir()
+        lock.close()
 
 
 def reset(sync: Path, paths: list[str]) -> None:
@@ -258,8 +281,8 @@ def reset(sync: Path, paths: list[str]) -> None:
 
 
 def ensure_sync(root: Path, sync: Path, paths: list[str]) -> None:
-    if not sync.exists():
-        git(root, "worktree", "add", "--detach", str(sync), "origin/main")
+    if not (sync / ".git").exists():
+        git(root, "worktree", "add", "--detach", "-f", str(sync), "origin/main")
     git_dir = Path(git(sync, "rev-parse", "--absolute-git-dir"))
     if (git_dir / "rebase-merge").exists():
         raise SyncError(f"an earlier version of this hook left an unfinished rebase in {sync}.")
@@ -274,7 +297,7 @@ def push(root: Path, sync: Path, base: Path, config: dict) -> None:
         results = plan(root, sync, base, config)
         clashes = [name for _, names in results.values() for name in names]
         if clashes:
-            raise SyncError(f"main changed or deleted {', '.join(clashes)} after you started from it, so nothing was pushed.")
+            raise SyncError(f"main has changed or deleted {', '.join(clashes)} since the copy here, so nothing was pushed.")
         changed = [rel for rel, (result, _) in results.items() if result != read(sync / rel)]
         # A turn that changed no records needs no commit or push.
         if not changed:
@@ -356,6 +379,8 @@ def main() -> None:
             if event == "prompt":
                 git(root, "fetch", "origin", "main")
             config = load_config(root)
+            if git(root, "ls-files", "-u", "--", *config["paths"]):
+                raise SyncError("a git merge in this checkout has left records in conflict. Settle and commit it, and the sync runs at the next turn.")
             ensure_sync(root, sync, config["paths"])
             if event == "prompt":
                 refresh(root, sync, base, config)
@@ -365,8 +390,8 @@ def main() -> None:
         (base / STOP_FAILURE).unlink(missing_ok=True)
     except SyncError as error:
         fail(event, error, base)
-    except (ValueError, KeyError, csv.Error) as error:
-        fail(event, SyncError(f"a record or {CONFIG} cannot be read: {error!r}"), base)
+    except (OSError, ValueError, KeyError, csv.Error, sqlite3.Error) as error:
+        fail(event, SyncError(f"a record or {CONFIG} cannot be read or written: {error!r}"), base)
 
 
 if __name__ == "__main__":

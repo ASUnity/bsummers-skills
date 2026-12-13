@@ -153,9 +153,36 @@ def check_replacing(base: Path, remote: Path, seed: Path, rows: list[str]) -> No
         assert not hook(event, replacer).stdout
     assert on_main(seed, reg) == undone == (replacer / reg).read_text(), "a checkout still holding the old successor deletes nothing"
 
-    (replacer / "docs/adr/0007-new.md").rename(replacer / "docs/adr/0007-renamed.md")
-    assert not hook("stop", replacer).stdout and on_main(seed, "docs/adr/0007-renamed.md") == ADR
-    assert not (seed / "docs/adr/0007-new.md").exists(), "a renamed ADR keeps its number and one file"
+    (replacer / "docs/adr/0007-new.md").rename(replacer / "docs/adr/0007-mine.md")
+    assert "share a number" in json.loads(hook("stop", replacer).stdout)["systemMessage"], "a second ADR under one number is refused"
+    assert on_main(seed, "docs/adr/0007-new.md") == ADR and not (seed / "docs/adr/0007-mine.md").exists(), "and main keeps the first"
+    (replacer / "docs/adr/0007-mine.md").unlink()
+    assert "share a number" in hook("prompt", replacer).stdout, "the next prompt tells the agent, and restores the first"
+
+    for text in ("one", "two"):
+        assert not hook("prompt", replacer).stdout
+        (replacer / "docs/adr/0007-new.md").write_text(ADR + text)
+        assert not hook("stop", replacer).stdout
+    assert not hook("prompt", replacer).stdout
+    (replacer / "docs/adr/0007-new.md").write_text(ADR + "one")
+    run(replacer, "git", "add", "-A")
+    run(replacer, "git", "commit", "-q", "-m", "back to the first wording")
+    assert not hook("stop", replacer).stdout and on_main(seed, "docs/adr/0007-new.md") == ADR + "one", "a deliberate change back is yours, committed or not"
+
+    for text in ("two", "one"):
+        assert not hook("prompt", replacer).stdout
+        (replacer / "docs/adr/0007-new.md").write_text(ADR + text)
+        notice = hook("stop", replacer).stdout
+    assert "0007-new.md" in json.loads(notice)["systemMessage"], "going back to the branch's own copy may be git's doing, so it is reported"
+    assert on_main(seed, "docs/adr/0007-new.md") == ADR + "two"
+
+    run(replacer, "git", "checkout", "-q", "-b", "side", "HEAD~1")
+    (replacer / "docs/adr/0007-new.md").write_text(ADR + "side")
+    run(replacer, "git", "add", "-A")
+    run(replacer, "git", "commit", "-q", "-m", "side")
+    run(replacer, "git", "merge", "-q", "records")
+    count = commit_count(seed)
+    assert "in conflict" in json.loads(hook("stop", replacer).stdout)["systemMessage"] and commit_count(seed) == count, "conflict markers never reach main"
 
 
 def main() -> None:
