@@ -7,7 +7,7 @@ A project opts in with docs/agents/records.json on origin/main, naming its recor
 Records refresh at the start of each turn and push in one commit at its end. Only your own changes reach main: a new register row is
 appended, a changed row or file replaces main's only while main still holds the copy you started from, and a row or ADR is deleted only
 when an accepted record names it in supersedes. Git's history tells your change from an old copy: a record main has deleted is deleted
-here too, and an older text of main's goes back to main only from a branch whose commits have held main's current one.
+here too, and an older text of main's that your branch has committed goes back to main only once the branch has merged main's newer one.
 Each reads the hook's JSON on stdin. A failed refresh tells the agent and lets the prompt through. A failed push never stops the turn:
 it is shown to the user once, stays silent while the same failure repeats, and is passed to the agent once at the next prompt.
 """
@@ -114,6 +114,11 @@ def blob_id(root: Path, text: bytes) -> str:
     return result.stdout.decode("ascii").strip()
 
 
+def in_branch(root: Path, commit: str) -> bool:
+    """Whether the branch checked out here contains a commit."""
+    return subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=root, capture_output=True).returncode == 0
+
+
 def parse(text: bytes) -> tuple[list[str], dict[str, list[str]]]:
     """The register's header and its rows by id; an id held twice or a row of the wrong length stops the sync."""
     records = [cells for cells in csv.reader(io.StringIO(text.decode("utf-8"))) if cells]
@@ -143,13 +148,14 @@ def settle(
     given: Record | None,
     head: Record | None,
     deleted: bool,
-    held: Callable[[str, Record | None], bool],
+    held: Callable[[Record | None], bool],
+    merged_here: Callable[[Record], bool],
 ) -> tuple[Record | None, Outcome]:
     """What main should hold for one row or file, None for nothing, and how that was reached.
 
     `shared`, `given` and `head` are the copies at the merge-base with main, at the last refresh and in the branch's last
-    commit. `deleted` says a missing record is your change. `held` asks a ref's history whether it ever held this text, or
-    the record at all when given None.
+    commit. `deleted` says a missing record is your change. `held` asks whether main ever held this text, or the record at
+    all when given None. `merged_here` asks whether the branch contains main's commit that last wrote this text.
     """
     started_from_theirs = theirs is not None and theirs in (shared, given)
     if mine == theirs:
@@ -161,11 +167,11 @@ def settle(
     if mine == given:
         return theirs, Outcome.SETTLED
     if theirs is None:
-        if not held("origin/main", None):
+        if not held(None):
             return mine, Outcome.SETTLED
         # Main deleted it: the branch's old copy goes too, and one you edited or put back is yours to settle.
-        return None, Outcome.BEHIND if mine == head and held("origin/main", mine) else Outcome.CLASH
-    if mine == head and held("origin/main", mine) and not held("HEAD", theirs):
+        return None, Outcome.BEHIND if mine == head and held(mine) else Outcome.CLASH
+    if mine == head and held(mine) and not merged_here(theirs):
         return theirs, Outcome.BEHIND
     return (mine, Outcome.SETTLED) if started_from_theirs else (theirs, Outcome.CLASH)
 
@@ -180,12 +186,18 @@ def merge_register(root: Path, rel: Path, local: bytes, main: bytes, shared: byt
     merged, clashes, behind = [], [], []
     for row_id in [*theirs, *(new for new in mine if new not in theirs)]:
 
-        def held(ref: str, cells: list[str] | None, row_id: str = row_id) -> bool:
+        def last_commit(cells: list[str] | None, row_id: str = row_id) -> str:
             text = f'"{row_id}","' if cells is None else unparse(cells).decode("utf-8")
-            return bool(git(root, "log", "-1", "--format=%h", "--full-history", f"-S\n{text}", ref, "--", rel.as_posix()))
+            return git(root, "log", "-1", "--format=%H", "--full-history", f"-S\n{text}", "origin/main", "--", rel.as_posix())
+
+        def held(cells: list[str] | None) -> bool:
+            return bool(last_commit(cells))
+
+        def merged_here(cells: list[str]) -> bool:
+            return in_branch(root, last_commit(cells))
 
         copies = [table.get(row_id) for table in (mine, theirs, at_base, at_refresh, at_head)]
-        cells, outcome = settle(*copies, row_id in gone, held)
+        cells, outcome = settle(*copies, row_id in gone, held, merged_here)
         if cells is not None:
             merged.append(cells)
         if outcome is Outcome.CLASH:
@@ -205,12 +217,15 @@ def merge(root: Path, sync: Path, base: Path, rel: Path, config: dict, gone: set
     if rel.as_posix() == config["register"] and local is not None and main is not None:
         return merge_register(root, rel, local, main, shared, given, head, gone)
 
-    def held(ref: str, text: bytes | None) -> bool:
-        history = git(root, "log", "--format=%h", "--full-history", "--raw", "--no-abbrev", ref, "--", rel.as_posix())
+    def held(text: bytes | None) -> bool:
+        history = git(root, "log", "--format=%h", "--full-history", "--raw", "--no-abbrev", "origin/main", "--", rel.as_posix())
         return bool(history) if text is None else blob_id(root, text) in history
 
+    def merged_here(_: bytes) -> bool:
+        return in_branch(root, git(root, "log", "-1", "--format=%H", "--full-history", "origin/main", "--", rel.as_posix()))
+
     replaced_adr = rel.parent == Path(config["adrs"]) and f"ADR-{rel.name[:4]}" in gone
-    text, outcome = settle(local, main, shared, given, head, replaced_adr, held)
+    text, outcome = settle(local, main, shared, given, head, replaced_adr, held, merged_here)
     name = [rel.as_posix()]
     return Plan(text, name if outcome is Outcome.CLASH else [], name if outcome is Outcome.BEHIND else [])
 
@@ -400,7 +415,7 @@ def main() -> None:
         if behind:
             tell_user(
                 f"Decision records: the copy here of {', '.join(behind)} was older than main's, so main keeps its own version or deletion. "
-                "To go back to the older text on purpose, commit main's version in this branch first, then change it. "
+                "To go back to the older text on purpose, merge origin/main into this branch first, then change it. "
                 "A deleted decision comes back as a new record.",
                 base,
             )
