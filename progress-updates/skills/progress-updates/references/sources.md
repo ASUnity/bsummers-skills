@@ -16,6 +16,8 @@ Through the Linear MCP:
   Read large results from the saved file with a short script; never guess at what was not read.
 - `get_issue` with relations for any issue labelled as a dependency or decision, and for any issue
   the plan names that the list did not return.
+- Every open issue labelled as a decision, a dependency or waiting on a person is a candidate for the
+  grilling: an open decision row, a blocker or a question for the client. Propose each one.
 
 The state type (`completed`, `started`, `unstarted`, `backlog`, `triage`, `canceled`, `duplicate`)
 is what `tick` takes, not the state's display name. Open issues the plan does not name are proposed

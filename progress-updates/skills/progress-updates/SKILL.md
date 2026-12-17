@@ -27,7 +27,7 @@ uv run --project <app> progress-updates <step> docs/progress
 | --- | --- |
 | `check` | Checks every file against the data contract and lists every problem |
 | `start --as-of <date>` | Begins this week's draft from the last published update |
-| `tick <states.json>` | Records this week's Linear state for every issue the plan names |
+| `tick docs/progress <states.json>` | Records this week's Linear state for every issue the plan names (the states file goes after the folder) |
 | `moved` | Prints what moved since the last published update |
 | `build --out <folder>` | Writes the client page once an update is published, and the internal page; lists anything that stopped a page |
 | `publish` | Freezes the draft as this week's published update |

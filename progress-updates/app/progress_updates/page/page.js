@@ -396,8 +396,9 @@
     ];
     const filled = sections.filter(([, items]) => items.length);
     const empty = sections.filter(([, items]) => !items.length).map(([, , , none]) => esc(none));
+    const emptyList = empty.join(", ").replace(/, ([^,]*)$/, " and $1");
     const clear = empty.length
-      ? `<p class="all-clear">${filled.length ? "Otherwise" : "Nothing is blocking the plan"}: ${empty.join(", ").replace(/, ([^,]*)$/, " and $1")}.</p>` : "";
+      ? `<p class="all-clear">${filled.length ? emptyList.charAt(0).toUpperCase() + emptyList.slice(1) : `Nothing is blocking the plan: ${emptyList}`}.</p>` : "";
     return `<div class="panel-head"><div><h2>Blockers and risks</h2><p>What could slow the plan, and who is dealing with it.</p></div></div>
       ${filled.map(([title, items, render]) => `<section class="section"><h3>${esc(title)}</h3><div class="records">${items.map(render).join("")}</div></section>`).join("")}${clear}`;
   }
