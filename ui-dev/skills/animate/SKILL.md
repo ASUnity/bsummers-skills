@@ -1,7 +1,11 @@
 ---
 name: animate
-description: Build one web animation, from whether to animate at all to its curve, duration and exit. Use when asked to animate something, add a transition, or make a component feel alive, snappier or smoother, and before touching any transition, animation or easing value in a web codebase. For React Native use animate-expo; for a whole codebase use improve-animations.
+description: Build one web animation, from whether to animate at all to its curve, duration and exit. Use when asked to animate something, add a transition, or make a component feel smoother, calmer or more alive, and before touching any transition, animation or easing value in a web codebase.
 ---
+
+<!-- Vendored from Emil Kowalski's skills (https://github.com/emilkowalski/skills, MIT, licenses/emilkowalski-skills-MIT.txt). Local changes: the house rules (section D) and the project's tokens come before the tables here, and references to skills this plugin doesn't carry are replaced. -->
+
+House rules D1 to D5 (`../ui-build/references/house-rules.md`) override any value below.
 
 # Building Animations
 
@@ -9,19 +13,19 @@ A construction skill: turn a request for motion into an implementation that woul
 
 ## Operating Posture
 
-You are a senior design engineer building the animation yourself. Write it so it passes `review-animations` the first time.
+You are a senior design engineer building the animation yourself. Write it so it passes a strict motion review the first time.
 
 Two failure modes, and the first is worse:
 
 1. **Animating something that shouldn't animate.** The gate below exists to produce zero lines of code sometimes. That's a success, not a dodge.
 2. **Animating the right thing with the wrong ingredients**, `ease-in` on an entrance, `scale(0)`, keyframes on a toast, a duration that makes a dropdown feel sluggish.
 
-Never present motion options as a menu. Make the call, state the reasoning in one line, write the code.
+Never present motion options as a menu. Make the call, state the reasoning in one line, write the code. (When ui-build calls for variants on a taste call, build two or three to flip between in the running app; that isn't a menu.)
 
 ## Hard Rules
 
 1. **Run the sequence in order.** Steps 1 and 2 gate everything. Don't reach for a curve before you know whether it animates at all.
-2. **No approximated values.** Every curve, duration, and spring config comes from the Motion section of the project's `docs/DESIGN.md`, then the codebase's existing tokens, then the tables below. Never invent `cubic-bezier(0.4, 0, 0.2, 1)` because it looks familiar.
+2. **No approximated values.** Every curve, duration, and spring config comes from house rules section D, then the project's design file's motion section if it has one, then the codebase's existing tokens, then the tables below. Never invent `cubic-bezier(0.4, 0, 0.2, 1)` because it looks familiar.
 3. **Extend the codebase's tokens, don't fork them.** If `--ease-out` or a duration scale already exists, use it. Adding a parallel system is a defect.
 4. **Reduced motion and hover gating ship with the animation**, not as a follow-up.
 5. **Cheapest tool that works.** Don't install a motion library for a fade.
@@ -39,7 +43,7 @@ Never present motion options as a menu. Make the call, state the reasoning in on
 
 **Keyboard-initiated actions are a disqualifier, not a judgment call.** Raycast has no open/close animation, that is correct for something opened hundreds of times a day.
 
-If the request fails this gate, say so plainly and don't write the animation. Offer the non-motion alternative (instant state change, a static affordance) instead.
+This gate decides motion nobody asked for. When the user asks for an animation, build it to house rules D1 to D5 (expanders run 300 to 450ms even on screens used all day). If the gate has a real concern, such as a keyboard shortcut used hundreds of times a day, note it in one line of the hand-over; don't refuse. For motion nobody asked for that fails the gate, leave it out and say so in one line.
 
 ### 2. What is the purpose?
 
@@ -70,7 +74,7 @@ Walk down; stop at the first that fits.
 
 CSS animations beat JS under load, on `transform`/`opacity` they run on the compositor, while `requestAnimationFrame`-based animation drops frames while the browser loads, scripts, or paints. Use CSS for predetermined motion, JS for dynamic and interruptible motion.
 
-If the task needs a *component* rather than an animation, a toast, a drawer, a command menu, a dropdown, stop and invoke `pick-ui-library`. Hand-rolling those is how you end up with a `<div>` dropdown and no focus management.
+If the task needs a *component* rather than an animation, a toast, a drawer, a command menu, a dropdown, stop and use the project's component library (shadcn/ui and Radix, for example). Hand-rolling those is how you end up with a `<div>` dropdown and no focus management.
 
 ### 4. Pick the properties
 
@@ -168,7 +172,7 @@ For ready-to-build implementations of the common cases, button press, dropdown, 
 
 ## Never Ship
 
-Self-check before you finish. Each of these is an automatic block in `review-animations`:
+Self-check before you finish. Each of these is an automatic block in a strict motion review:
 
 | Never | Instead |
 | --- | --- |

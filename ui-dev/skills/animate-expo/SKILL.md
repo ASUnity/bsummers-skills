@@ -1,9 +1,14 @@
 ---
 name: animate-expo
 description: Build motion in React Native and Expo with Reanimated and Gesture Handler. Use when animating anything in an Expo app, adding gestures, sheets, screen transitions, press feedback or haptics, or fixing motion that stutters on a device. For the web use animate.
+disable-model-invocation: true
 ---
 
 # Building Animations in Expo
+
+<!-- Vendored from Emil Kowalski's skills (https://github.com/emilkowalski/skills, MIT, licenses/emilkowalski-skills-MIT.txt), adapted to the house rules. -->
+
+The house rules (`../ui-build/references/house-rules.md`), section D especially, override any value here.
 
 A construction skill for React Native. It turns a request for motion into an implementation that survives a strict review on a real device, not in the simulator, not on a flagship phone in dev mode.
 
@@ -138,7 +143,7 @@ const EASE_SHEET = Easing.bezier(0.32, 0.72, 0, 1);    // iOS sheet curve
 | Sheet, modal, drawer | spring, ~300ms perceived |
 | Screen transition | the platform default, don't override it |
 
-Mobile UI animations stay under 300ms, same as web. The platform's own transitions are longer (iOS push is 350ms); match the platform for navigation, beat it everywhere else.
+Mobile UI animations follow house rule D1, as on the web: expanders run about 300 to 450ms, and other UI motion stays short. The platform's own transitions are longer (iOS push is 350ms); match the platform for navigation, beat it everywhere else.
 
 ### 6. Keep it off the JS thread
 

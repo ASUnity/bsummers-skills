@@ -1,11 +1,14 @@
 ---
 name: pick-ui-library
-description: Pick the right library for a given frontend task from a curated, opinionated list, numbers, OTP inputs, charts, command menus, virtualization, drag and drop, toasts, state, styling, and more. Use when a task needs a component rather than an animation (a toast, a drawer, a command menu, a dropdown) and the choice is between hand-rolling it and installing a library; animate hands component choices here.
+description: Pick the right library for a given frontend task from a curated, opinionated list, numbers, OTP inputs, charts, command menus, virtualization, drag and drop, toasts, state, styling, and more. Use when a task needs a component the project's own library (shadcn/ui, for example) doesn't already provide, and the choice is between hand-rolling it and adding a dependency.
+disable-model-invocation: true
 ---
 
 # Picking The Right Library
 
-A lookup skill. When invoked with a task ("I need toasts", "what should I use for drag and drop?"), match the task to the curated list below and recommend the library. These are deliberate, taste-driven picks, don't substitute alternatives outside this list unless the user asks for one or the task genuinely isn't covered.
+A lookup skill. When invoked with a task ("I need toasts", "what should I use for drag and drop?"), match the task to the curated list below and recommend the library. These are deliberate, taste-driven picks for a new dependency. The project's existing component library comes first (for example shadcn/ui and Radix): use what it has before adding anything from this list, and add a dependency only when the task needs it.
+
+<!-- Vendored from Emil Kowalski's skills (https://github.com/emilkowalski/skills, MIT, licenses/emilkowalski-skills-MIT.txt), adapted to the house rules. -->
 
 ## How to use this
 
@@ -72,6 +75,6 @@ The styling split: clsx for ad-hoc conditional classes; cva when a component has
 - **Toasts built by hand or with a modal library** → Sonner exists for exactly this.
 - **A `<div>`-based dropdown/dialog with manual focus handling** → base-ui, which handles accessibility, focus trapping, and dismissal.
 - **Animating a number by re-rendering text** → NumberFlow handles digit transitions properly.
-- **Rendering a 1,000+ row list directly** → Virtuoso before reaching for pagination hacks.
+- **Rendering a 1,000+ row list directly** → search, filters and paging first (house rule F2); Virtuoso when a long scrolling list is genuinely the right design.
 - **A `useState`-per-component web of props for shared state** → zustand.
 - **Template-literal className ternaries three conditions deep** → clsx (or cva if it's variant-shaped).

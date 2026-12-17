@@ -1,11 +1,14 @@
 ---
 name: animation-performance
 description: Frame drops on the web. Find why an animation stutters and fix it. Use for choppy motion, `will-change` or GPU layers, compositor versus main thread, or CSS versus JS animation chosen on speed. For easing or duration use animate.
+disable-model-invocation: true
 ---
 
 # Animation Performance
 
-A diagnostic skill. It does one thing: make motion land every frame. It does not pick easing or duration (that's `animate`), judge whether the motion should exist (that's `review-animations`), or handle React Native's threads (that's `animate-expo`). The question here is never "does it look right?" but "does each frame finish in time?".
+<!-- Vendored from Emil Kowalski's skills (https://github.com/emilkowalski/skills, MIT, licenses/emilkowalski-skills-MIT.txt), adapted to the house rules. -->
+
+A diagnostic skill. It does one thing: make motion land every frame. It does not pick easing or duration (that's `animate`), judge whether the motion should exist (that's step 1 of `animate`), or handle React Native's threads (that's `animate-expo`). The question here is never "does it look right?" but "does each frame finish in time?".
 
 ## Why This Matters
 
@@ -77,7 +80,7 @@ Every property enters this pipeline at one of three points, and the cost differs
 
 | Instead of | Animate |
 | --- | --- |
-| `width` / `height` / `padding` to grow or shrink | `scale()` |
+| `width` / `height` / `padding` to grow or shrink | `scale()`, except expanders: house rule D1 keeps their height animation and moves the content below, so animate `grid-template-rows` from `0fr` to `1fr` (or a measured height) instead |
 | `top` / `left` / `margin` to move | `translate()` (percentages are relative to the element's own size) |
 | `display` / `visibility` swaps | `opacity`, then `visibility: hidden` once it ends so it stops taking clicks |
 | `box-shadow` | `filter: drop-shadow(…)` (Chrome composites `filter`; other engines may repaint, so measure) |
@@ -197,7 +200,7 @@ Work down this list. It's ordered by how often each one is the cause:
 6. **Any animated `blur()` above 20px?**
 7. **Still shifting or stuttering?** Now add `will-change: transform` to the animating element.
 
-Confirm with a recording, not by feel: the DevTools Performance panel for dropped frames and long tasks, the Animations panel to slow motion down. Profile on a real mid-range phone over remote debugging. CPU throttling on a desktop models a slow CPU, not a weak GPU or a small memory budget.
+Confirm with a recording, not by feel: the DevTools Performance panel for dropped frames and long tasks, the Animations panel to slow motion down. For desktop staff tools, a recording with the browser's CPU throttling is enough. When phones are a target, also profile on a real mid-range phone if one is to hand, since CPU throttling models a slow CPU, not a weak GPU or a small memory budget. If you couldn't, say so in the hand-over rather than holding the fix back.
 
 ### Phase 3: Report
 
@@ -211,4 +214,4 @@ After: `transition: transform 200ms` with `scale(0.97)`
 Verified: from code / needs a device recording
 ```
 
-Order findings by cost: layout before paint, busy-main-thread before idle. Then stop. Apply fixes when asked.
+Order findings by cost: layout before paint, busy-main-thread before idle. When the user or ui-build asked for a fix, apply them in that order; otherwise report and stop.

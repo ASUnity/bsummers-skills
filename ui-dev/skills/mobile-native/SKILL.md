@@ -1,11 +1,14 @@
 ---
 name: mobile-native
 description: Make a web app feel native on a phone (sticky hover, tap flashes, the 100vh bug, input zoom, notch safe areas, overscroll, status bar colour). Use for mobile-web fixes, "works in Chrome but feels wrong on my phone", or a PWA.
+disable-model-invocation: true
 ---
 
 # Feeling Native On Mobile
 
-A fix-it skill. It does one thing: take a web app that feels like a website on a phone and remove, one by one, the tells that give it away. It does not design motion (that's `animate`), review motion (that's `review-animations`), or build for React Native (that's `animate-expo`). The rules here are about the platform layer (viewport, touch, scroll, safe areas, the browser chrome), where a handful of lines decide whether the app feels installed or embedded.
+<!-- Vendored from Emil Kowalski's skills (https://github.com/emilkowalski/skills, MIT, licenses/emilkowalski-skills-MIT.txt), adapted to the house rules. -->
+
+A fix-it skill. It does one thing: take a web app that feels like a website on a phone and remove, one by one, the tells that give it away. It does not design motion (that's `animate`) or build for React Native (that's `animate-expo`). The house rules (`../ui-build/references/house-rules.md`) win wherever they differ; staff tools are desktop only (G7), so this skill is for customer-facing pages. The rules here are about the platform layer (viewport, touch, scroll, safe areas, the browser chrome), where a handful of lines decide whether the app feels installed or embedded.
 
 ## Operating Posture
 
@@ -24,7 +27,7 @@ Two failure modes, and the first is worse:
 2. **Media queries over device sniffing.** `(hover: hover)`, `(pointer: fine)`, `env()`, `dvh`: the platform tells you what it can do. Never branch on user agent strings or screen width to guess at touch.
 3. **Touch and mouse are not exclusive.** iPads with trackpads, laptops with touchscreens, phones with a mouse. Write for both at once; gate by capability, not by device.
 4. **Never disable zoom.** `user-scalable=no` and `maximum-scale=1` are accessibility failures. Fix the input font size instead, which is what was causing the zoom.
-5. **Test on hardware before calling it done.** Connect the phone, open the dev server by IP, use Safari's Web Inspector or Chrome remote debugging. Emulation cannot reproduce sticky hover, tap delay, rubber-banding, safe areas, or the keyboard.
+5. **Check what emulation can, and say what it can't.** Verify in the browser at phone sizes with touch emulation, then name in the hand-over the checks that need a real phone (sticky hover, tap delay, rubber-banding, safe areas, the keyboard), so the user can try them on a phone. Don't hold the work back waiting for hardware.
 
 ## The Symptom Table
 
@@ -289,7 +292,7 @@ Self-check before you finish.
 | `env(safe-area-inset-*)` without `viewport-fit=cover` | Add the meta tag or the value is `0` |
 | One `theme-color` for both schemes | One per `prefers-color-scheme` |
 | User-agent sniffing to detect touch | `(hover)` / `(pointer)` media queries |
-| Declaring it fixed from device emulation | Real hardware |
+| Declaring a hardware-only behaviour fixed from device emulation | Say it was emulated, and list it for a check on a real phone |
 
 ## Output
 

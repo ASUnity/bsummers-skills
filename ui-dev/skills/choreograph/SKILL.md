@@ -1,11 +1,14 @@
 ---
 name: choreograph
-description: Choreograph elements that move together so a group reads as one motion. Use for staggered lists, hero entrances, view swaps inside a container, multi-step flows, an item leaving while siblings close the gap, or motion that feels mechanical.
+description: Choreograph elements that move together so a group reads as one motion. Use for staggered lists, hero entrances, view swaps inside a container, an item leaving while siblings close the gap, or a group's motion that feels mechanical. Not for ordinary step-by-step forms.
+disable-model-invocation: true
 ---
 
 # Choreographing Motion
 
-This skill handles the relationships *between* animations: order, overlap, timing and stillness. A single animation's easing, duration and origin belong to `animate`. Whether something should animate at all is the first decision in `animate`, and `remove-animations` takes motion out. Once two or more things move in response to the same event, the decisions here apply. The timings here are defaults: the Motion section of the project's `docs/DESIGN.md` and the codebase's existing tokens come first.
+This skill handles the relationships *between* animations: order, overlap, timing and stillness. A single animation's easing, duration and origin belong to `animate`. Whether something should animate at all is the first decision in `animate`. Once two or more things move in response to the same event, the decisions here apply. The timings here are defaults: house rules section D (`../ui-build/references/house-rules.md`), the project's design file and the codebase's existing tokens come first.
+
+<!-- Vendored from Emil Kowalski's skills (https://github.com/emilkowalski/skills, MIT, licenses/emilkowalski-skills-MIT.txt), adapted to the house rules. -->
 
 ## Operating Posture
 
@@ -84,7 +87,7 @@ Make the handoff overlap slightly. Starting the second move just before the firs
 Each supporting animation hooks onto a specific moment of the lead: its start, its impact, or its settle. It doesn't get a delay that happens to look about right.
 
 - **Sync to the cause, not to the trigger that came before it.** In a hover-then-click interaction, the background pulses *on the click*, together with the press, not on hover. Each secondary effect lands on the event it belongs to.
-- **Land the accents with the lead.** Motion lines or sparkles around an icon should complete as the main shape finishes its move: a short, punchy burst in the last ~20% of the timeline (`times: [0.7, 0.9]`), with the most important line starting first and the others ~40ms behind.
+- **Land the accents with the lead** (marketing and customer-facing moments only; work screens get no accents, house rule D5). Motion lines or sparkles around an icon should complete as the main shape finishes its move: a short, punchy burst in the last ~20% of the timeline (`times: [0.7, 0.9]`), with the most important line starting first and the others ~40ms behind.
 - **A repeat action skips the buildup.** Once the hover state is in place, a click plays immediately, with no delay on the background and the morph starting earlier in its timeline. Keep the internal proportions the same and move the whole thing earlier.
 
 ## Step 4: Adapt Timing to What Changed
@@ -112,7 +115,7 @@ A sequence has more states than a single animation. Test each of these:
 
 ## Attention Loops
 
-An idle animation that invites interaction (a hand that occasionally taps, an icon that wiggles) waits a few seconds before the first run (~2.5s) and repeats rarely (`repeatDelay` ~6s). It stops while the user is interacting, and resumes only after the interaction's reset has finished.
+Never on work screens or staff tools (house rule D5); only where a customer-facing page asks for one. An idle animation that invites interaction (a hand that occasionally taps, an icon that wiggles) waits a few seconds before the first run (~2.5s) and repeats rarely (`repeatDelay` ~6s). It stops while the user is interacting, and resumes only after the interaction's reset has finished.
 
 ## Reduced Motion
 
@@ -131,13 +134,15 @@ Pick the lightest tool that can express the relationships. Recipes for each are 
 1. **Inventory.** List every element that moves on the event, with `file:line`.
 2. **Cast.** Assign Lead / Support / Decoration / Static. Remove the movement from everything that isn't Lead or Support.
 3. **Relate.** Choose Together / Overlap / Sequence / Carry for each pair, and record why.
-4. **Write the timeline** before coding (format below). Check it against the budgets: product UI groups finish in ≲300ms, and no stagger on high-frequency surfaces. Done when every inventoried element has a row with a role and a relationship.
+4. **Sketch the timeline** before coding, in your working notes, for any group of four or more moving elements. Check it against the budgets: no stagger on high-frequency surfaces, and house rule D1 for expanders. Done when every moving element has a role and a relationship.
 5. **Implement** with the lightest tool that fits.
 6. **Verify.** Record the interaction and step through it frame by frame. A wave and a queue look the same at full speed in your head and different on the recording. Run the interruption checks. Then imagine the 50th use of the day. If you'd skip it, cut it.
 
-## Required Output Format
+## Output
 
-### Part 1: Timeline
+Hand over as ui-build's hand-over describes, with a short recording of the motion. Include the timeline below only when the user asks for it, or when a group has six or more moving parts.
+
+### Timeline
 
 One row per moving element, in start order:
 
@@ -149,11 +154,11 @@ One row per moving element, in start order:
 | Pill | Decoration | 0ms | 400ms | fade only | Together with title |
 | Background | Static | none | none | none | none |
 
-### Part 2: What doesn't move, and why
+### What doesn't move, and why (with the timeline)
 
 List up to 5 elements you deliberately removed motion from, each with its reason ("Menu items: one entrance per container, the panel carries them"). If you removed none, say so.
 
-### Part 3: Feel check
+### Feel check (always, one line in the hand-over's "Not checked")
 
 Say what can't be judged from code: whether the stagger reads as a wave, whether the crossfade reads as one object. Name the specific moment to scrub on a recording.
 

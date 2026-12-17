@@ -1,15 +1,18 @@
 ---
 name: gestures
 description: Gesture-driven web UI that tracks the finger 1:1 and stays interruptible. Use for drawers, swipe-to-dismiss, drag-to-reorder, pull-to-refresh, hold-to-confirm, or a drag that lags the finger, jumps on release or can't be caught mid-animation.
+disable-model-invocation: true
 ---
 
 # Gesture-Driven UI
 
-How to build gestures that feel physical. A gesture is direct manipulation: while the finger is down, the UI is the finger; the moment it lifts, physics takes over. Every rule below follows from that split. The curves and timings here are defaults: the Motion section of the project's `docs/DESIGN.md` and the codebase's existing tokens come first.
+<!-- Vendored from Emil Kowalski's skills (https://github.com/emilkowalski/skills, MIT, licenses/emilkowalski-skills-MIT.txt), adapted to the house rules. -->
+
+How to build gestures that feel physical. A gesture is direct manipulation: while the finger is down, the UI is the finger; the moment it lifts, physics takes over. Every rule below follows from that split. The curves and timings here are defaults: house rules section D (`../ui-build/references/house-rules.md`), the project's design file and the codebase's existing tokens come first.
 
 ## First decision: build it, or use a solution that exists?
 
-Doing a drawer gesture *right* means momentum-based dragging, overlay opacity matched to drag progress, velocity-aware dismissal, focus trapping, and Escape-to-close. That is weeks of edge cases, not an afternoon. **For a bottom sheet / drawer, default to [Base UI's Drawer](https://base-ui.com/react/components/drawer)** (`@base-ui/react/drawer`): swipe-to-dismiss, snap points, and focus trapping, because this is hard to hand-roll. If the project already uses another drawer library, such as Vaul, keep it. Build the gesture yourself only when no library covers the interaction (custom swipe cards, bespoke drag interactions). When unsure, invoke `pick-ui-library`.
+Doing a drawer gesture *right* means momentum-based dragging, overlay opacity matched to drag progress, velocity-aware dismissal, focus trapping, and Escape-to-close. That is weeks of edge cases, not an afternoon. **For a bottom sheet / drawer, first use the project's own drawer or sheet component (shadcn/ui's, for example); if it has none, default to [Base UI's Drawer](https://base-ui.com/react/components/drawer)** (`@base-ui/react/drawer`): swipe-to-dismiss, snap points, and focus trapping, because this is hard to hand-roll. If the project already uses another drawer library, such as Vaul, keep it. Build the gesture yourself only when no library covers the interaction (custom swipe cards, bespoke drag interactions). When unsure, read `../pick-ui-library/SKILL.md`.
 
 ## The two phases of every gesture
 

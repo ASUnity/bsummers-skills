@@ -1,6 +1,6 @@
 {
   "name": "ui-dev",
-  "version": "0.1.0",
-  "author": { "name": "Benedict" },
-  "description": "Design and build interfaces from brief to verified build: one design skill that picks the visitor's mode, Emil Kowalski's motion skills, Google Stitch over MCP, and the Impeccable detector after every edit."
+  "version": "0.2.0",
+  "author": { "name": "Alexander Summers" },
+  "description": "Build and check interfaces: house rules learnt from UI corrections, a build loop that checks its own work in a browser before handing it over, a polish pass on Impeccable, and opt-in specialists for motion, layout shift, shadcn/ui, React performance and mobile."
 }

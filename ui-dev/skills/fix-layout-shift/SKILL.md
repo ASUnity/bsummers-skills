@@ -1,11 +1,14 @@
 ---
 name: fix-layout-shift
 description: Layout shift. Find and fix content that jumps on load or interaction (fonts, images, data, buttons moving before a click, changing number widths), with before/after video. Use for CLS, jumpy content, or flicker on load.
+disable-model-invocation: true
 ---
 
 # Fixing Layout Shift
 
-A hunting skill. It does one thing: find content that moves when the user didn't move it, trace each move to its cause, fix that cause, and prove the fix on video. It does not stress-test with long data (that's `break-ui`) or tune motion (that's `review-animations`).
+<!-- Vendored from Emil Kowalski's skills (https://github.com/emilkowalski/skills, MIT, licenses/emilkowalski-skills-MIT.txt), adapted to the house rules (../ui-build/references/house-rules.md), which win wherever they differ. -->
+
+A hunting skill. It does one thing: find content that moves when the user didn't move it, trace each move to its cause, fix that cause, and prove the fix on video. Worst-case data is in `../ui-build/references/worst-case-data.md`; motion is the `animate` skill's job. House rules B9 and C2 are the rules this skill enforces.
 
 ## Operating Posture
 
@@ -20,7 +23,7 @@ Two failure modes, and the first is worse:
 
 ## Hard Rules
 
-1. **Slow, cold, and two widths, every time.** Throttle the network (DevTools' "Slow 4G" or slower), disable the cache, and test at a phone width (390px) and a desktop width (1440px). Most shifts don't happen on a fast machine with a warm cache, so a pass without throttling proves nothing.
+1. **Slow, cold, and two widths, every time.** Throttle the network (DevTools' "Slow 4G" or slower), disable the cache, and test at the project's viewports (house rule G7: 1366×768 and 1920×1080 for staff tools, plus 390px for customer-facing pages). Most shifts don't happen on a fast machine with a warm cache, so a pass without throttling proves nothing.
 2. **Fix the cause, not the symptom.** Every fix makes the final layout known before the content arrives: reserved space, explicit dimensions, matched font metrics, fixed-width numbers, a skeleton the same size as the content. Never hide, fade, or delay content to mask a shift.
 3. **Expected movement is not a shift.** Content that moves *because the user asked it to*, right as they ask (opening an accordion, expanding a row, adding an item), is the interface responding. It's a shift when nothing the user did explains it: data arriving, a font swapping, a banner appearing, or a response landing a second after the click.
 4. **Every fix gets a before and after.** Record the same page under the same throttling before the fix and after it. The user sees the jump, then sees it gone. A fix you can't show is a fix you can't trust.
@@ -32,7 +35,7 @@ Two failure modes, and the first is worse:
 
 ### Phase 1: Map the app
 
-List every route and the main flows through them. Read the router (file-based routes, route config, sitemap) for the routes. For flows, find the things users actually do: sign in, create the main object, edit it, search, filter, paginate, submit forms, open dialogs, switch tabs.
+Start with the screen or flow you were asked about and its siblings; map every route only when asked for the whole app. List those routes and the main flows through them. Read the router (file-based routes, route config, sitemap) for the routes. For flows, find the things users actually do: sign in, create the main object, edit it, search, filter, paginate, submit forms, open dialogs, switch tabs.
 
 Note which pages need auth or seed data, and how to get it: an existing `storageState` file, a seed script, a local auth bypass the project already has. If there's no way in, add a login step to the harness from Phase 2: it opens a headed browser at the app, waits until the user has signed in and pressed Enter in the terminal, then saves `context.storageState({ path: "auth.json" })`. The user runs it and signs in themselves, so no password passes through you (Hard Rule 7). Make sure that file is gitignored. A shift test of the logged-out page alone misses most of the app.
 
@@ -40,13 +43,13 @@ Note which pages need auth or seed data, and how to get it: an existing `storage
 
 ### Phase 2: Record the shifts
 
-Measure every route at both widths on the throttled connection. With a browser available, write a small Playwright harness in the project: run `npm i -D playwright-core` and `npx playwright-core install ffmpeg` (Playwright's own build, for recording video), and launch Google Chrome with `chromium.launch({ channel: "chrome" })`. For each route at each width, the harness:
+Measure every route at both widths on the throttled connection. With a browser available, write a small Playwright harness outside the repo that uses the project's own Playwright (as `ui-check/scripts/ui-probe.cjs` does); don't add dependencies to the project. Record video with Playwright's `recordVideo` context option. For each route at each width, the harness:
 
 1. **Opens a fresh context.** 390×844 with `isMobile` and `hasTouch`, or 1440×900. Turn on `recordVideo`, and pass the saved `storageState` if there is one.
 2. **Installs the observer before any page script runs**, with `page.addInitScript` (below).
 3. **Throttles through a CDP session.** `Network.setCacheDisabled` to true; `Network.emulateNetworkConditions` with DevTools' Slow 4G: 562.5ms latency, 1.6 Mbps down and 750 Kbps up, each × 0.9 and given in bytes per second; and `Emulation.setCPUThrottlingRate` at 4 on mobile.
 4. **Loads and waits.** `goto` with `waitUntil: "load"`, then `networkidle`, then 3 more seconds. Late shifts land in those 3 seconds.
-5. **Collects** `window.__shifts` and saves the video as `out/layout-shift/<label>/<route>-<width>.webm`.
+5. **Collects** `window.__shifts` and saves the video outside the repo, beside the review's screenshots (for example `Downloads/ui-check/<project>-<date>/<route>-<width>-before.webm`), so the hand-over pairs it with the after.
 
 The observer records each shift and outlines what moved, so the video shows it:
 

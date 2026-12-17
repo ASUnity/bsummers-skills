@@ -13,7 +13,7 @@ every session, in every project.
 | `video-digest/` | turn a recorded meeting or video into a timestamped evidence map of what was said and shown |
 | `llm-as-judge/` | judge, label or score many items with one tightly scoped Claude sub-agent per item, run as a workflow |
 | `marketing_materials/` | the design system for branded decks, one-pagers and documents |
-| `ui-dev/` | a plugin, not a single skill: skills and a hook for designing and building interfaces. It has its own README. |
+| `ui-dev/` | a plugin, not a single skill: skills for building and checking interfaces, with opt-in specialists. It has its own README. |
 | `mattpocock-skills/` | a plugin: Matt Pocock's engineering skills (grilling, implement, to-tickets, triage, tdd and the rest) with Benedict's changes, including the rewind skills `prepare-rewind` and `carry-on-rewind` |
 
 A folder with a `SKILL.md` at its top is one skill. A folder with `.claude-plugin/plugin.json` is a
@@ -46,8 +46,7 @@ skill to the repository, add a `!/<folder>/` line for it.
 
 Two folders need one more step each:
 
-- `ui-dev/`: `npm ci --omit=dev`, again after a pull that changes its `package.json`, and a Stitch API
-  key in `ui-dev/.env` (see its README).
+- `ui-dev/`: its `ui-polish` skill uses Impeccable, installed separately (see its README).
 - `video-digest/`: `uv` and `ffmpeg` on the path. `uv run` builds its Python environment on first use
   (see `video-digest/references/install.md`).
 
@@ -84,9 +83,8 @@ pi install "$HOME/.claude/skills"
 ```
 
 Remove any separate `mattpocock/skills` or `ui-dev` package entries first to avoid duplicate skills.
-Pi reads the installed skills directly, including the fork's engineering and productivity skills,
-and loads the UI plugin's Pi extension. The fork's `prototype` takes precedence over the UI plugin's
-same-named skill. Claude-only hooks and plugin agents are not installed in Pi by this package.
+Pi reads the installed skills directly, including the fork's engineering and productivity skills.
+Claude-only hooks and plugin agents are not installed in Pi by this package.
 Run `/reload` in Pi after pulling changes.
 
 ## Change a skill
@@ -102,13 +100,11 @@ git push
 
 On another machine, `git pull` in `~/.claude/skills/` brings the change in.
 
-The first pull after 13 December 2026 needs four more steps:
+The first pull after 13 December 2026 needs three more steps:
 
 1. Use Claude Code 2.1.277 or later, which reads `AGENTS.md`.
-2. Run `npm ci --omit=dev` in `ui-dev/`, and register Stitch again at its `/v1` address (see
-   `ui-dev/README.md`).
-3. Install Ponytail and switch off the account's second copies, as above.
-4. Everyone who shares a project's decision records pulls on the same day, since an older copy puts
+2. Install Ponytail and switch off the account's second copies, as above.
+3. Everyone who shares a project's decision records pulls on the same day, since an older copy puts
    deleted records back. Then, once per project, ask the agent to clean up its superseded records: no
    record edit reaches `main` until they are gone.
 

@@ -7,9 +7,7 @@
       "./*/SKILL.md",
       "./mattpocock-skills/skills/engineering/*/SKILL.md",
       "./mattpocock-skills/skills/productivity/*/SKILL.md",
-      "./ui-dev/skills/*/SKILL.md",
-      "!ui-dev/skills/prototype/**"
-    ],
-    "extensions": ["./ui-dev/extensions/impeccable.ts"]
+      "./ui-dev/skills/*/SKILL.md"
+    ]
   }
 }

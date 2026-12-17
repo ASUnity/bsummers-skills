@@ -169,7 +169,7 @@ Keep it short, this is one of the few animations that costs layout on every fram
 
 ## Stagger a group entrance
 
-For a list or grid the user sees occasionally, not for a list they scroll past all day. For group entrances, invoke `choreograph` (one entrance per container, non-uniform delays).
+For a list or grid the user sees occasionally, not for a list they scroll past all day. For group entrances, give each container one entrance, with non-uniform delays.
 
 ```css
 .item {

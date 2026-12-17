@@ -1,9 +1,12 @@
 ---
 name: write-swift
-description: "Modern Swift, through Swift 6 concurrency and the language features newer than most models know. Use when writing, reviewing or migrating Swift, or fixing a concurrency error, hang, data race, retain cycle or slow code in it. Interface design stays with ui-dev."
+description: "Modern Swift, through Swift 6 concurrency and the language features newer than most models know. Use when writing, reviewing or migrating Swift, or fixing a concurrency error, hang, data race, retain cycle or slow code in it. Interface work follows the ui-build skill."
+disable-model-invocation: true
 ---
 
 # Write Swift
+
+<!-- Vendored from Emil Kowalski's skills (https://github.com/emilkowalski/skills, MIT, licenses/emilkowalski-skills-MIT.txt), adapted to the house rules. -->
 
 How to write Swift the way the language wants to be written, current through Swift 6.4.
 

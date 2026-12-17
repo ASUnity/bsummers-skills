@@ -1,38 +1,37 @@
 {
   "upstreams": [
     {
-      "name": "taste-skill",
-      "repository": "https://github.com/Leonxlnx/taste-skill.git",
-      "sourcePath": "skills/taste-skill",
-      "ours": "skills/ui-dev",
-      "reviewedCommit": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
-      "reviewNotes": "ui-dev is a customised fork of the v2 skill: scope widened to every surface, brand rules beat aesthetic defaults, marketing caps demoted to prompts, quotes and facts preserved, pre-flight reported honestly. Upstream's old style and redesign skills, since deleted, feed references/styles.md and references/redesign.md. Version 2.5 is a rebuild into a company-website generator. Taken from it: the signs of generated website copy and the photograph rules (references/persuade.md), and the phone and accessibility checks (references/verification.md). Skipped, because they choose the design over the brand: its palettes, type pairings, section heights, word caps, hero rules, photo treatments, dealt moments, effects, scenes, templates and finish gate."
-    },
-    {
       "name": "emilkowalski-skills",
       "repository": "https://github.com/emilkowalski/skills.git",
       "sourcePath": "skills",
-      "vendored": ["animate", "animate-expo", "review-animations", "improve-animations", "pick-ui-library", "prototype", "apple-design", "write-swift", "animation-performance", "break-ui", "choreograph", "fix-layout-shift", "gestures", "interrupt-ui", "learn-taste", "mobile-native", "remove-animations", "ask-emil"],
-      "ours": "skills",
+      "vendored": ["animate", "animate-expo", "animation-performance", "choreograph", "fix-layout-shift", "gestures", "interrupt-ui", "mobile-native", "pick-ui-library", "write-swift", "break-ui/CATALOG.md"],
+      "ours": "skills, and skills/ui-build/references/worst-case-data.md for break-ui's catalogue",
       "reviewedCommit": "8660acef2380863cd8a6f40febd208e4f396d0d2",
-      "reviewNotes": "Vendored as copies with seven local changes: animate, choreograph and gestures put the project's docs/DESIGN.md Motion section before their own timings; descriptions shortened so no two trigger on the same phrase; em dashes replaced; the greeting sections and aiforui.dev links left out; ask-emil cut to the skills carried here; pick-ui-library made model-invocable so animate's hand-off to it works; the opportunities skill's four-question gate lifted into improve-animations/AUDIT.md. Not vendored: emil-design-eng, find-animation-opportunities, animation-vocabulary, ask-sonner."
+      "reviewNotes": "Vendored as copies. Kept from the previous review: descriptions shortened so no two trigger on the same phrase; em dashes replaced; the greeting sections and aiforui.dev links left out. Changed in this version: the house rules (skills/ui-build/references/house-rules.md, section D for motion) come before each skill's own timings, in place of docs/DESIGN.md's Motion section; references to the removed review-animations, remove-animations, improve-animations and break-ui skills point to animate's first step or to worst-case-data.md; every skill except animate has disable-model-invocation, and ui-build reads one when a task needs it; mobile-native and animation-performance list the checks that need a real phone in the hand-over instead of blocking on one; fix-layout-shift tests at the project's viewports with the project's own Playwright and adds no dependency; choreograph writes its timeline only on request or for six or more moving parts; pick-ui-library puts the project's component library first. break-ui's CATALOG.md is carried as worst-case-data.md; the rest of break-ui is not."
     },
     {
-      "name": "impeccable",
-      "repository": "https://github.com/pbakaus/impeccable.git",
-      "sourcePath": "skill",
-      "ours": "skills/ui-dev/references",
-      "reviewedCommit": "6a5c946804d4429fbc04662917b5f1d1cd276be9",
-      "reviewNotes": "Text lifted, not files: the four modes and the craft floor into the body, the operate reference and the copy, empty-state, cognitive-load and triage passages into references/operate.md, the typography lines into references/read.md, the product and design file conventions into references/design-file.md. Also the side-bar tell, text-wrap and the touch-target floor. Its mode files are rules for its own concept generator, so skipped. The detector binary is a pinned npm dependency (package.json), updated by npm, not by this review; scripts/detector.ts sets DO_NOT_TRACK so a signed-in machine uploads no design file."
+      "name": "shadcn-ui",
+      "repository": "https://github.com/shadcn-ui/ui.git",
+      "sourcePath": "skills/shadcn",
+      "ours": "skills/shadcn",
+      "reviewedCommit": "a934a52d241f9c6648a153680ea52bd13eb924a1",
+      "reviewNotes": "Adapted. No command runs on load and no commands are pre-approved; presets, design-system scaffolding, registries, chat UI and UI SDK are left out, with the links to their pages; hover cards are replaced by click-opened popovers (house rule A8); nothing stops to ask. Opt-in through disable-model-invocation."
     },
     {
-      "name": "stitch-skills",
-      "repository": "https://github.com/google-labs-code/stitch-skills.git",
-      "sourcePath": "plugins",
-      "vendored": ["stitch-design/skills/extract-static-html", "stitch-design/skills/upload-to-stitch", "stitch-design/skills/extract-design-md", "stitch-build/skills/react-components"],
-      "ours": "skills (the four companions) and skills/ui-dev/references/stitch.md",
-      "reviewedCommit": "953d8f86cb1d19517afc93350e376b56778ee73e",
-      "reviewNotes": "Kept on MCP version 1 (/mcp/v1): on 13 December 2026 version 2 returned a screen's HTML and no screenshot, and ui-dev works from screenshots. Move when version 2 returns one. Four skills vendored as companions in skills/, scripts unedited, upstream's tests and the unused fetch-stitch.sh left out, with five local changes: the live-website mode of extract-design-md sits in references/live-url.md; names without the stitch:: prefix so ui-dev routes to them by folder name; em dashes replaced in their markdown; upload-to-stitch loads STITCH_API_KEY from the plugin's .env into the shell and never reads it into the conversation; and extract-design-md writes docs/DESIGN.md with the open DESIGN.md format's own headings, each with a plain line under it, in place of its six numbered headings, which disagreed with ui-dev and with its own example file, and it carries no trade word a person with no design training could not read (its pointers to the uninstalled design-md and manage-design-system skills are gone). Their own confirmation checkpoints and .stitch/ paths are overridden by ui-dev's SKILL.md. Not vendored: generate-design, manage-design-system, design-md, enhance-prompt (hex in every prompt), stitch-loop and site-md (no human gates), code-to-design, taste-design, react-native, react-vite-dashboard, remotion, shadcn-ui. Text lifted into references/stitch.md: the generation rule (a design system present means no colour, font or theme in a generation prompt), the edit-prompt shape, the variant options, the id-shape table, the download_file rule, and the placeholder-link trap."
+      "name": "vercel-agent-skills",
+      "repository": "https://github.com/vercel-labs/agent-skills.git",
+      "sourcePath": "skills/react-best-practices",
+      "ours": "skills/react-performance",
+      "reviewedCommit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "reviewNotes": "Adapted. 33 of the 70 rules kept. Cut: the JavaScript micro-optimisations, the advanced patterns, rules found wrong for current React and Next.js (SWR dedup, localStorage schema, hydration no-flicker, useTransition loading, third-party deferral in the root layout), the cross-request LRU cache, the SVG rules (animation-performance covers them) and the memoisation rules the React Compiler now handles. The repository has no licence file; its SKILL.md declares MIT, carried as license: MIT in our frontmatter. Opt-in through disable-model-invocation."
+    },
+    {
+      "name": "vercel-web-interface-guidelines",
+      "repository": "https://github.com/vercel-labs/web-interface-guidelines.git",
+      "sourcePath": "command.md",
+      "ours": "skills/ui-check/references/web-interface-guidelines.md",
+      "reviewedCommit": "434b7f91364665f2f733b310ec54809bf8f37937",
+      "reviewNotes": "Vendored unchanged apart from bracketed notes where a house rule overrides an item, and em dashes replaced with semicolons."
     }
   ]
 }
