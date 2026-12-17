@@ -104,7 +104,8 @@
 
   function overview() {
     const since = update.compared_to ? longDate(update.compared_to) : null;
-    const changes = !since ? "" : `<section class="section"><h3>What changed since ${esc(since)}</h3>${update.changes.length
+    // The first update has nothing to compare with, so its changes show as this week's news.
+    const changes = !since && !update.changes.length ? "" : `<section class="section"><h3>${since ? `What changed since ${esc(since)}` : "This week"}</h3>${update.changes.length
       ? `<div class="change-list">${update.changes.map((c) => `<article class="card change"><strong>${esc(c.summary)}</strong><p>${esc(c.why_it_matters)}</p></article>`).join("")}</div>`
       : `<div class="card empty">Nothing material has moved since the last update.</div>`}</section>`;
 
@@ -141,14 +142,14 @@
     return `<section class="hero"><h2 class="headline" data-length="${update.headline.length > 120 ? "long" : "short"}">${esc(update.headline)}</h2>
       <div class="hero-meta"><span>Week <strong class="num">${update.week}</strong> of ${update.weeks}</span>${metaNext}<span>Handover ${midDate(data.project.end)}</span></div></section>
       <div class="overview-grid">
-        <div class="overview-asks">
-          <section class="section"><h3>What we need from ${esc(client)}</h3>${needSection}${laterNote}</section>
-          <section class="section"><h3>Decisions needed</h3>${decisionList}</section>
-        </div>
         <div class="overview-story">
           ${changes}
           <section class="section"><h3>Under way</h3>${underWayList}</section>
           <section class="section"><h3>The next four weeks</h3><div class="card weeks">${weeks}</div></section>
+        </div>
+        <div class="overview-asks">
+          <section class="section"><h3>What we need from ${esc(client)}</h3>${needSection}${laterNote}</section>
+          <section class="section"><h3>Decisions needed</h3>${decisionList}</section>
         </div>
       </div>`;
   }
