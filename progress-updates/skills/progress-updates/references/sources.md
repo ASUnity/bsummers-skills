@@ -1,6 +1,8 @@
 # Reading the sources
 
-Read all three before the grilling. Linear sets the ticks. The code and the meetings only produce
+Read every source the project has before the grilling: always Linear, and the code and the meetings
+where there are any (a project with no repository, or no recorded meetings, skips that source and says
+so in the grilling). Linear sets the ticks. The code and the meetings only produce
 candidate items for the grilling; nothing from them reaches the page until the user confirms it.
 
 "Since the last update" means since the `as_of` date of the latest file in `updates/published/`.
