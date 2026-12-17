@@ -1,0 +1,101 @@
+"""The `progress-updates` command. Every step reads and writes one project's progress folder."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import tempfile
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Any
+
+from .build import write_pages
+from .folder import ProgressFolder
+from .history import moved
+from .model import Check, DataError, read_json
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="progress-updates", description=__doc__)
+    steps = parser.add_subparsers(dest="step", required=True)
+
+    def step(name: str, help_text: str) -> argparse.ArgumentParser:
+        sub = steps.add_parser(name, help=help_text)
+        sub.add_argument("folder", type=Path, help="the project's progress folder, e.g. docs/progress")
+        return sub
+
+    step("check", "check every file in the folder against the data contract")
+    start = step("start", "begin this week's draft from the last published update")
+    start.add_argument("--as-of", required=True, type=date.fromisoformat,
+                       help="the date the update describes, YYYY-MM-DD")
+    tick = step("tick", "record this week's Linear issue states in the draft")
+    tick.add_argument("states", type=Path, help='JSON file of {"UA-12": "completed", ...}')
+    step("moved", "print what moved in the draft since the last published update, as JSON")
+    build = step("build", "write the client page (once published) and the internal page")
+    build.add_argument("--out", type=Path, help="output folder (default: a temporary folder)")
+    step("publish", "freeze the draft as this week's published update")
+
+    args = parser.parse_args(argv)
+    folder = ProgressFolder(args.folder)
+    now = datetime.now(UTC)
+    try:
+        if args.step == "check":
+            folder.check()
+            print("The progress folder matches the data contract.")
+        elif args.step == "start":
+            folder.start(args.as_of, now)
+            print("Started updates/draft.json. Fill in the issue states, headline and changes.")
+        elif args.step == "tick":
+            states = read_json(args.states, str(args.states))
+            if not isinstance(states, dict):
+                raise DataError([f"{args.states}: must hold one JSON object"])
+            for item_id in folder.tick(states, now):
+                print(f"Review override '{item_id}': its Linear issues have moved since the last update.")
+            print("Recorded this week's Linear states.")
+        elif args.step == "moved":
+            print(json.dumps(moved_in_draft(folder), indent=2, ensure_ascii=False))
+        elif args.step == "build":
+            folder.check(include_draft=False)
+            out = args.out or Path(tempfile.gettempdir()) / "progress-updates" / folder.project()["id"]
+            written, problems = write_pages(folder, out)
+            for path in written:
+                print(path)
+            for problem in problems:
+                print(problem, file=sys.stderr)
+            return 1 if problems else 0
+        elif args.step == "publish":
+            publication_id = folder.publish(now)
+            print(f"Published updates/published/{publication_id}.json")
+    except DataError as error:
+        for problem in error.problems:
+            print(problem, file=sys.stderr)
+        return 1
+    except (FileExistsError, FileNotFoundError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+def moved_in_draft(folder: ProgressFolder) -> dict[str, list[dict[str, Any]]] | None:
+    """What moved in the draft since the last publication, or None before the first publication.
+
+    It runs mid-week, before the headline is written, so it checks only that the folder and the
+    draft's Linear states are sound, not the whole draft.
+    """
+    folder.check(include_draft=False)
+    draft = folder.draft()
+    if draft is None:
+        raise FileNotFoundError("there is no updates/draft.json: run `start` first")
+    publications = folder.publications()
+    if not publications:
+        return None
+    c = Check()
+    before = folder.snapshot(publications[-1][1], c)
+    after = folder.snapshot(draft, c)
+    c.raise_if_any()
+    return moved(before, after)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
