@@ -250,7 +250,8 @@ td.name .sources, td.name .source-note { margin-top: 4px; }
 /* --- Decisions, blockers, risks ------------------------------------------------------------- */
 
 /* The decisions are information, so they are rows in one list, not cards that look pressable. */
-.records { border-radius: var(--radius-panel); background: var(--white); box-shadow: 0 0 0 1px var(--rule); }
+.records { overflow: hidden; border-radius: var(--radius-panel); background: var(--white); box-shadow: 0 0 0 1px var(--rule); }
+.done-fold .record { background: var(--white); }
 .record { padding: 18px 20px; border-top: 1px solid var(--rule); }
 .record:first-child { border-top: 0; }
 .record-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }

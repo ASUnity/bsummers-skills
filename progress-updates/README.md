@@ -20,7 +20,7 @@ One page, talked through top to bottom:
 | Timeline | The plan as a Gantt chart by week, with milestones, both sides' deliverables and decision dates, a today line, and the original dates where a task has moved |
 | Delivery plan | Every stage as a card tinted by its state (green complete, amber in progress, red blocked, white not started), with its steps ticked. Finished stages start folded, so the room sees what is left; one click, or "Show every step", opens them |
 | Beside the plan | What we need from the client, where the old app had it, in a calm blue rather than red: blockers on their side and what each unlocks, their own work (finished items fold into one line), decisions needed and questions, then other blockers and risks. On a phone it follows the plan |
-| Decision record | Decisions made and still open, changes after a decision and the extra days they cost, who decides what, then every decision, open by default |
+| Decision record | Decisions made and still open, changes after a decision and the extra days they cost, who decides what, then every decision: open ones and any change or decision its owner did not make stay in view, and settled ones fold into one line |
 | At the end | Deliverables (a side with none is left out; finished ones fold into one line), and earlier updates with what moved each week and how dates have moved. Each sits in its own box, open, and folds with one click |
 
 Every status is written in words as well as its colour. The page prints or saves as a PDF as it
