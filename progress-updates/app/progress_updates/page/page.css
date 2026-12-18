@@ -248,7 +248,6 @@ td.name .sources, td.name .source-note { margin-top: 4px; }
 /* --- Decisions, blockers, risks ------------------------------------------------------------- */
 
 .records { display: grid; gap: 12px; }
-.list-head { display: flex; align-items: center; gap: 8px; margin: 28px 0 12px; font-size: 16px; }
 .record { padding: 18px 20px; }
 .record-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .record-id { color: var(--muted); font-size: 13px; font-weight: 700; }
@@ -412,6 +411,8 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
 
 .block.fold { margin-top: 20px; padding-top: 0; border-top: 0; border-radius: var(--radius-panel); background: var(--white); box-shadow: var(--shadow); }
 .block:not(.fold) + .fold { margin-top: 56px; }
+.block.fold + .block.fold { margin-top: 32px; }
+#decision-list { margin-top: 16px; }
 .fold-title { font-size: inherit; }
 .fold-head {
   display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 18px 22px;

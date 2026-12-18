@@ -375,7 +375,8 @@
     const all = data.decisions.slice().sort((a, b) => order[a.status] - order[b.status] || byDate(b.decided_on) - byDate(a.decided_on));
     return `<section class="block" id="decisions"><div class="block-head"><h2>Decision record</h2><p>What ${esc(client)} has decided, who decided it and when, and what is still open.</p></div>
       ${decisionSummary()}${whoDecides()}
-      <h3 class="list-head">Every decision <span class="rail-count num">${data.decisions.length}</span></h3><div class="records">${all.map(decisionRecord).join("")}</div></section>`;
+      </section>
+      ${fold("decision-list", `Every decision <span class="num">(${data.decisions.length})</span>`, "", `<div class="records">${all.map(decisionRecord).join("")}</div>`, true)}`;
   }
 
   // Finished items fold into one ticked line, everywhere, so what is left stands out.
@@ -403,7 +404,7 @@
     const note = sides.map(([items, , name]) => `${items.length} from ${esc(name)}`).join(", ");
     const sections = sides.map(([items, side, name]) => `<section><h3>From ${esc(name)}</h3>${table(items, side)}</section>`).join("");
     return fold("deliverables", sides.length === 2 ? "Deliverables both ways" : "Deliverables", note,
-      sides.length === 2 ? `<div class="two-col">${sections}</div>` : sections);
+      sides.length === 2 ? `<div class="two-col">${sections}</div>` : sections, true);
   }
 
   const MOVED = [
@@ -451,7 +452,7 @@
       }).join("")}</tbody></table></div>`
       : `<div class="card empty">No dates have moved from the original plan.</div>`;
     return fold("history", "Earlier updates", `${plural(data.history.length, "update", "updates")}${data.drift.length ? `, ${plural(data.drift.length, "stage", "stages")} moved from the original dates` : ""}`,
-      `<h3>Updates</h3><div class="card updates">${entries}</div><h3>How dates have moved</h3>${drift}`);
+      `<h3>Updates</h3><div class="card updates">${entries}</div><h3>How dates have moved</h3>${drift}`, true);
   }
 
   // --- Page ----------------------------------------------------------------------------------
