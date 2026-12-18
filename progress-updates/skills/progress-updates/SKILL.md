@@ -59,6 +59,8 @@ the reading is finished.
 3. **Propose the plan** in one grilling round, then save `plan.json` once it is approved.
    - **Groups and tasks** follow the plan the client was shown, in its order and wording, with its
      dates. A date agreed only roughly ("mid-March") gets a `when` and the date it stands for.
+     Each group and task can carry a one-sentence `summary` of what it achieves, shown under its
+     name on the page.
    - **Sub-tasks** are what each task is made of, named for a client reader. Linear issues are
      grouped by subject; a sub-task is one subject under its client-facing name, never an issue
      title. Map each sub-task to the issues that prove it. Work with no issues yet gets an override
@@ -69,7 +71,7 @@ the reading is finished.
    - **Deliverables** are what each side hands over, with due dates. Anything the client supplies,
      builds, approves or sends is a client deliverable with its owner, never a task in the plan.
 4. **Run the first weekly update** and publish it once approved. It is the baseline: later updates
-   are compared with it, and the History tab starts from it.
+   are compared with it, and the page's earlier updates start from it.
 
 ## Weekly update
 
@@ -83,7 +85,11 @@ the reading is finished.
    and run `tick`. It refuses a plan issue with no state: fetch that issue rather than guess. It
    names any override whose issues have moved, for the grilling.
 4. **Run `moved`** to see what has changed since the last published update.
-5. **Grill**, in one round:
+5. **Grill**, in one round. Preparing an update must take no longer than it did with the old tool,
+   so ask what it asked: the ticks, statuses held by hand, the headline and changes, blockers,
+   decisions and questions. Owners, dates, what a blocker holds up, what a question unlocks: propose
+   them from the sources for a yes or no, and leave them out when nobody knows. Only the summary
+   and side of a blocker, and the words of a question, are required.
    - **Ticks to confirm.** A sub-task whose issues disagree with each other or with its name, an
      override `tick` named, an item whose issues are all cancelled, a Linear state that looks stale.
    - **What moved outside Linear,** from the code and the meetings: access granted, approvals, work
@@ -96,15 +102,16 @@ the reading is finished.
      each with its owner and who decided. Ask about any decision made by someone other than its
      owner, and any request to undo something already decided.
    - **Blockers raised or cleared.** When the team is waiting on the client, record it once, as a
-     client blocker that names the client deliverable it waits for, what it holds up and since when.
+     client blocker, naming the client deliverable it waits for, what it holds up and since when
+     where the sources say.
    - **Risks and questions** to add or close.
    - **The headline and up to three changes,** with your proposed wording, and how the user wants to
      present it.
 6. **Apply only what the user confirmed.** A moved task gets a `changes` entry holding its old dates
    and the reason before its dates change; `check` refuses a moved task without one. Run `check`
    until it passes.
-7. **Build and look.** `build`, open the internal page, and read every tab: the headline, the
-   Gantt chart against the plan, what the client is asked for, the decisions. Report what ticked,
+7. **Build and look.** `build`, open the internal page, and read it top to bottom: the headline,
+   each stage card against the plan, what the client is asked for, the timeline, the decisions. Report what ticked,
    what moved and why, each override held, and anything left open. Give the page's path.
 
 Everything except Linear IDs and links and the reasons for hand-set statuses reaches the client page,
@@ -120,8 +127,8 @@ needs to make, in the columns the data contract lists. Decisions are proposed fr
 confirmed by the user before a row is written. A decided row records who decided, when, and where it
 was agreed. A row is never deleted. To reverse a decision, mark its row `reopened` (it keeps what was
 decided) and add a new `open` row that names it in `supersedes`; decide that new row when the client
-does. A decision no longer needed is `withdrawn`. The page's Decisions tab and the plan's decision
-markers read this file.
+does. A decision no longer needed is `withdrawn`. The page's decision record and the timeline's
+decision markers read this file.
 
 The record is how the client is held to its decisions, so keep it exact:
 

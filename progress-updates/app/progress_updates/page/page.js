@@ -42,9 +42,16 @@
   const caret = `<svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
   const STATUS = { not_started: "Not started", in_progress: "In progress", completed: "Complete", blocked: "Blocked" };
+  const ICON = {
+    completed: `<circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M4.6 8.3l2.2 2.2 4.6-4.8" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`,
+    in_progress: `<circle cx="8" cy="8" r="6.7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 1.3a6.7 6.7 0 0 1 0 13.4z" fill="currentColor"/>`,
+    not_started: `<circle cx="8" cy="8" r="6.7" fill="none" stroke="currentColor" stroke-width="1.6"/>`,
+    blocked: `<circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M4.6 8h6.8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>`,
+  };
+  const icon = (status) => `<svg class="state-icon" data-status="${esc(status)}" viewBox="0 0 16 16" aria-hidden="true">${ICON[status]}</svg>`;
   const chip = (status) => (status ? `<span class="chip" data-status="${esc(status)}">${STATUS[status]}</span>` : "");
   const flag = (kind, text) => `<span class="chip" data-flag="${kind}">${esc(text)}</span>`;
-  const changedFlag = (item) => (item.changed ? flag("changed", "Updated") : "");
+  const changedFlag = (item) => (item.changed ? flag("changed", "Moved this week") : "");
   const DECISION = {
     open: ["in_progress", "Open"], decided: ["completed", "Decided"],
     reopened: ["not_started", "Reopened"], withdrawn: ["not_started", "Withdrawn"],
@@ -61,132 +68,152 @@
     return links.length ? `<div class="sources">Linear: ${links.join("")}</div>` : "";
   };
 
+  // A collapsible block: the heading is the button, so the whole header opens and closes it.
+  const fold = (id, title, note, content, open = false) => `<section class="block fold" id="${id}">
+      <h2 class="fold-title"><button class="fold-head" type="button" aria-expanded="${open}" aria-controls="${id}-body" data-fold>
+        <span class="fold-text"><span class="fold-name">${title}</span>${note ? `<span class="fold-note">${note}</span>` : ""}</span>${caret}</button></h2>
+      <div class="collapse" id="${id}-body" data-open="${open}"><div><div class="fold-body">${content}</div></div></div></section>`;
+
   // --- Derived lists -------------------------------------------------------------------------
 
   const asOf = toDay(update.as_of);
-  const windowEnd = toDay(update.window_end);
   const tasks = data.groups.flatMap((group) => group.tasks.map((task) => ({ ...task, group: group.name })));
-  const anySteps = tasks.some((task) => task.subtasks.length);
   const fromUs = data.deliverables.filter((d) => d.from === "unity");
   const fromClient = data.deliverables.filter((d) => d.from === "client");
-  const clientBlockers = data.blockers.filter((b) => b.side === "client");
-  const otherBlockers = data.blockers.filter((b) => b.side !== "client");
-  const openDecisions = data.decisions.filter((d) => d.status === "open");
-  const needed = fromClient
-    .filter((d) => d.status !== "completed" && (d.blockers.length || d.overdue || !d.due || toDay(d.due) <= windowEnd))
-    .sort((a, b) => Number(b.blockers.length > 0) - Number(a.blockers.length > 0)
-      || Number(b.overdue) - Number(a.overdue) || byDate(a.due) - byDate(b.due));
-  const looseClientBlockers = clientBlockers.filter((b) => !b.deliverable);
-  const laterFromClient = fromClient.filter((d) => d.status !== "completed" && !needed.includes(d)).length;
+  const openDecisions = data.decisions.filter((d) => d.status === "open")
+    .sort((a, b) => Number(b.overdue) - Number(a.overdue) || byDate(a.needed_by) - byDate(b.needed_by));
   const nextMilestone = data.milestones.find((m) => m.status !== "completed" && toDay(m.date) >= asOf);
+  const doneCount = (items) => items.filter((t) => t.status === "completed").length;
+  // A set's state: complete when all are, blocked when any is, under way once any has started.
+  const stateOf = (items) => {
+    if (items.every((t) => t.status === "completed")) return "completed";
+    if (items.some((t) => t.status === "blocked")) return "blocked";
+    return items.some((t) => t.status !== "not_started") ? "in_progress" : "not_started";
+  };
 
-  // --- Tabs ----------------------------------------------------------------------------------
+  // --- Top: headline, where each phase stands, what moved ------------------------------------
 
-  const TABS = [
-    { id: "overview", label: "Overview", render: overview },
-    { id: "plan", label: "Plan", render: plan },
-    { id: "deliverables", label: "Deliverables", render: deliverables,
-      count: data.deliverables.filter((d) => d.overdue).length, unit: "overdue", tone: "attention" },
-    { id: "decisions", label: "Decisions", render: decisions,
-      count: openDecisions.length, unit: "open", tone: openDecisions.some((d) => d.overdue) ? "attention" : "" },
-    { id: "blockers", label: "Blockers and risks", render: blockers,
-      count: data.blockers.length, unit: "blocking", tone: "attention" },
-    { id: "history", label: "History", render: historyPanel },
-  ];
-
-  function tabButton(tab) {
-    const count = tab.count
-      ? `<span class="tab-count" data-tone="${tab.tone}">${tab.count}<span class="visually-hidden"> ${tab.unit}</span></span>` : "";
-    return `<button class="tab" role="tab" id="tab-${tab.id}" aria-controls="panel-${tab.id}" aria-selected="false" tabindex="-1" data-tab="${tab.id}">${esc(tab.label)}${count}</button>`;
-  }
-
-  // --- Overview ------------------------------------------------------------------------------
-
-  function overview() {
-    const since = update.compared_to ? longDate(update.compared_to) : null;
-    // The first update has nothing to compare with, so its changes show as this week's news.
-    const changes = !since && !update.changes.length ? "" : `<section class="section"><h3>${since ? `What changed since ${esc(since)}` : "This week"}</h3>${update.changes.length
-      ? `<div class="change-list">${update.changes.map((c) => `<article class="card change"><strong>${esc(c.summary)}</strong><p>${esc(c.why_it_matters)}</p></article>`).join("")}</div>`
-      : `<div class="card empty">Nothing material has moved since the last update.</div>`}</section>`;
-
-    const weeks = data.coming_up.map((week, index) => {
-      const items = week.items.map((item) => `<li><span class="kind">${esc(comingKind(item))}</span>${esc(item.text)}${item.detail ? ` - ${esc(item.detail)}` : ""}</li>`).join("");
-      return `<div class="week" data-current="${index === 0}"><h4>Week of <span class="num">${shortDate(week.start)}</span></h4>${items ? `<ul>${items}</ul>` : `<p class="none">Nothing due</p>`}</div>`;
-    }).join("");
-
-    const underWay = tasks.filter((t) => t.status === "in_progress" || t.status === "blocked");
-    const underWayList = underWay.length
-      ? `<ul class="card side-list">${underWay.map((t) => {
-        const done = t.subtasks.filter((s) => s.status === "completed").length;
-        return `<li><span class="item-title">${esc(t.name)}</span><span class="item-meta">${chip(t.status)}${t.late ? flag("late", "Late") : ""}<span>${esc(t.group)}</span><span>Due <span class="num">${shortDate(t.end)}</span></span>${t.subtasks.length ? `<span>${done} of ${plural(t.subtasks.length, "step", "steps")} done</span>` : ""}</span></li>`;
-      }).join("")}</ul>`
-      : `<div class="card empty">Nothing is under way this week.</div>`;
-
-    const needList = needed.map(clientItem).concat(looseClientBlockers.map(blockerItem)).join("");
-    const needSection = needList
-      ? `<ul class="card side-list">${needList}</ul>`
-      : `<div class="card empty">Nothing is needed from ${esc(client)} in the next four weeks.</div>`;
-    const laterNote = laterFromClient
-      ? `<p class="section-note later-note">${plural(laterFromClient, "more item is", "more items are")} due later. <a class="text-link" href="#deliverables" data-goto="deliverables">See all deliverables</a></p>`
-      : "";
-
-    const decisionList = openDecisions.length
-      ? `<ul class="card side-list">${openDecisions.slice().sort((a, b) => byDate(a.needed_by) - byDate(b.needed_by)).map((d) =>
-        `<li><span class="item-title">${esc(d.title)}</span><span class="item-meta">${d.overdue ? flag("overdue", "Overdue") : ""}<span>${esc(d.decision_owner)}</span><span>${dueLine("Needed by", d, "needed_by")}</span></span><span class="item-note">Unlocks: ${esc(d.unlocks)}</span></li>`).join("")}</ul>`
-      : `<div class="card empty">No decisions are waiting on ${esc(client)}.</div>`;
-
+  function top() {
     const metaNext = nextMilestone
       ? `<span>Next milestone: <strong>${esc(nextMilestone.name)}</strong>${nextMilestone.detail ? `, ${esc(nextMilestone.detail)}` : ""}, ${due(nextMilestone, "date")}</span>`
       : "";
+    const tiles = data.groups.map((group) => {
+      const done = doneCount(group.tasks);
+      const state = stateOf(group.tasks);
+      const segments = group.tasks.map((t) => `<span class="seg" data-status="${esc(t.status)}"></span>`).join("");
+      const count = done === group.tasks.length ? "Complete" : `${done} of ${plural(group.tasks.length, "stage", "stages")} complete`;
+      return `<a class="phase-tile" data-status="${state}" href="#phase-${esc(group.id)}">
+        <span class="phase-tile-name">${icon(state)}${esc(group.name)}</span>
+        <span class="segbar" aria-hidden="true">${segments}</span><span class="phase-tile-count">${count}</span></a>`;
+    }).join("");
+
+    const since = update.compared_to ? longDate(update.compared_to) : null;
+    // The first update has nothing to compare with, so its changes show as this week's news.
+    const changes = !since && !update.changes.length ? "" : `<section class="this-week"><h2>${since ? `Since ${esc(since)}` : "This week"}</h2>${update.changes.length
+      ? `<div class="change-list">${update.changes.map((c) => `<article class="card change"><strong>${esc(c.summary)}</strong><p>${esc(c.why_it_matters)}</p></article>`).join("")}</div>`
+      : `<div class="card empty">Nothing material has moved since the last update.</div>`}</section>`;
 
     return `<section class="hero"><h2 class="headline" data-length="${update.headline.length > 120 ? "long" : "short"}">${esc(update.headline)}</h2>
-      <div class="hero-meta"><span>Week <strong class="num">${update.week}</strong> of ${update.weeks}</span>${metaNext}<span>Handover ${midDate(data.project.end)}</span></div></section>
-      <div class="overview-grid">
-        <div class="overview-story">
-          ${changes}
-          <section class="section"><h3>Under way</h3>${underWayList}</section>
-          <section class="section"><h3>The next four weeks</h3><div class="card weeks">${weeks}</div></section>
-        </div>
-        <div class="overview-asks">
-          <section class="section"><h3>What we need from ${esc(client)}</h3>${needSection}${laterNote}</section>
-          <section class="section"><h3>Decisions needed</h3>${decisionList}</section>
-        </div>
-      </div>`;
+        <div class="hero-meta"><span>Week <strong class="num">${update.week}</strong> of ${update.weeks}</span>
+          <span><strong class="num">${doneCount(tasks)}</strong> of ${plural(tasks.length, "stage", "stages")} complete</span>${metaNext}<span>Handover ${midDate(data.project.end)}</span></div>
+        <nav class="phase-tiles" aria-label="Phases">${tiles}</nav></section>${changes}`;
   }
 
-  function comingKind(item) {
-    switch (item.kind) {
-      case "milestone": return "Milestone";
-      case "deliverable": return item.side === "client" ? `Due from ${client}${item.owner ? ` (${item.owner})` : ""}` : "Due from Unity";
-      case "decision": return `Decision needed${item.owner ? ` (${item.owner})` : ""}`;
-      case "task_starts": return "Starts";
-      default: return "Due to finish";
+  // --- The plan: every stage as a card, every step ticked ------------------------------------
+
+  function plan() {
+    const used = new Set(tasks.flatMap((t) => [t.status, ...t.subtasks.map((s) => s.status)]));
+    const legend = ["completed", "in_progress", "blocked", "not_started"].filter((s) => used.has(s))
+      .map((s) => `<span>${icon(s)}${STATUS[s]}</span>`).join("");
+    const anySteps = tasks.some((t) => t.subtasks.length);
+    const phases = data.groups.map((group) => {
+      const done = doneCount(group.tasks);
+      const state = stateOf(group.tasks);
+      return `<section class="phase" id="phase-${esc(group.id)}"><div class="phase-head"><div><h3>${esc(group.name)}</h3>${group.summary ? `<p>${esc(group.summary)}</p>` : ""}</div>
+          <span class="phase-count" data-status="${state}">${icon(state)}${done === group.tasks.length ? "Complete" : `${done} of ${group.tasks.length} complete`}</span></div>
+        <div class="stage-grid">${group.tasks.map(stageCard).join("")}</div></section>`;
+    }).join("");
+    return `<section class="plan" id="plan"><div class="plan-head"><h2>Delivery plan</h2><div class="legend" aria-label="Key">${legend}</div>
+        ${anySteps ? `<button class="button" type="button" data-action="expand-all" aria-pressed="false">Show every step</button>` : ""}</div>${phases}</section>`;
+  }
+
+  function stageCard(task) {
+    const n = task.subtasks.length;
+    const done = doneCount(task.subtasks);
+    const progress = n ? `<span class="progress" data-status="${esc(task.status)}" aria-hidden="true"><span style="width:${(done / n) * 100}%"></span></span><span class="num">${done} of ${n} done</span>` : "";
+    const meta = [
+      progress,
+      task.status !== "completed" ? `<span>Due <span class="num">${shortDate(task.end)}</span></span>` : "",
+      task.late ? flag("late", "Late") : "",
+      task.waiting_on_client.length ? flag("waiting", `Waiting on ${client}`) : "",
+      changedFlag(task),
+    ].join("");
+    const title = `<span class="stage-title">${icon(task.status)}<span class="stage-name">${esc(task.name)}<span class="visually-hidden">, ${STATUS[task.status]}</span></span></span>`;
+    const summary = task.summary ? `<p class="stage-summary">${esc(task.summary)}</p>` : "";
+    if (!n) {
+      return `<article class="stage" data-status="${esc(task.status)}"><div class="stage-head">${title}<span class="stage-meta">${meta}</span></div>
+        ${summary || sources(task.source) ? `<div class="stage-body">${summary}${sources(task.source)}</div>` : ""}</article>`;
     }
+    // Finished stages start folded so the room sees what is left; every card opens with one click.
+    const open = task.status !== "completed";
+    const steps = task.subtasks.map((s) => `<li data-status="${esc(s.status)}">${icon(s.status)}<span class="step-name">${esc(s.name)}<span class="visually-hidden">, ${STATUS[s.status]}</span>${s.changed ? ` ${changedFlag(s)}` : ""}</span>${sources(s.source)}</li>`).join("");
+    return `<article class="stage" data-status="${esc(task.status)}">
+        <button class="stage-head" type="button" aria-expanded="${open}" aria-controls="steps-${esc(task.id)}" data-stage>${title}${caret}<span class="stage-meta">${meta}</span></button>
+        <div class="collapse" id="steps-${esc(task.id)}" data-open="${open}"><div><div class="stage-body">${summary}<ul class="steps">${steps}</ul></div></div></div></article>`;
   }
 
-  function clientItem(d) {
-    return `<li><span class="item-title">${esc(d.name)}</span>
-      <span class="item-meta">${chip(d.status)}${d.overdue ? flag("overdue", "Overdue") : ""}<span>${esc(d.owner)}</span><span>${dueLine("Due", d, "due")}</span></span>
-      ${d.blockers.map(waitingBox).join("")}</li>`;
+  // --- The side column: blockers, what the client owes, questions, decisions -----------------
+
+  function waitText(b) {
+    const parts = [];
+    if (b.waiting_days !== null) parts.push(b.waiting_days > 0 ? `Blocking us for ${howLong(b.waiting_days)}` : "Blocking us from today");
+    if (b.holds_up.length) parts.push(`${parts.length ? "holding" : "Holding"} up ${esc(b.holds_up.join(", "))}`);
+    const lead = parts.length ? `${parts.join(", ")}.` : "";
+    return [lead, b.why_it_matters ? esc(b.why_it_matters) : ""].filter(Boolean).join(" ");
   }
 
-  function blockerItem(b) {
-    return `<li><span class="item-title">${esc(b.summary)}</span><span class="item-meta"><span>${esc(b.owner)}</span></span>${waitingBox(b)}</li>`;
+  function railItem(status, title, meta, note, tone = "") {
+    const metaLine = meta.filter(Boolean).join("");
+    return `<li class="rail-item"${tone ? ` data-tone="${tone}"` : ""}>${icon(status)}<div class="rail-text"><span class="rail-title">${title}</span>
+      ${metaLine ? `<span class="rail-meta">${metaLine}</span>` : ""}${note ? `<span class="rail-note">${note}</span>` : ""}</div></li>`;
   }
 
-  function waitingBox(b) {
-    const holds = b.holds_up.length ? `, holding up ${esc(b.holds_up.join(", "))}` : "";
-    const waited = b.waiting_days > 0 ? ` for ${howLong(b.waiting_days)}` : " from today";
-    return `<div class="waiting"><strong>Blocking us</strong>${waited}${holds}. ${esc(b.why_it_matters)}</div>`;
+  function rail() {
+    const blockerItems = data.blockers.map((b) => railItem("blocked", esc(b.summary),
+      [b.owner ? `<span>${esc(b.owner)}</span>` : "", b.side !== "client" ? `<span>${b.side === "unity" ? "On our side" : "Outside both teams"}</span>` : ""],
+      waitText(b), "blocked"));
+    // Open work first, soonest first; finished work folds into one ticked line, as finished stages do.
+    const openWork = fromClient.filter((d) => d.status !== "completed")
+      .sort((a, b) => Number(b.overdue) - Number(a.overdue) || byDate(a.due) - byDate(b.due))
+      .map((d) => railItem(d.status, esc(d.name),
+        [d.overdue ? flag("overdue", "Overdue") : "", d.blockers.length ? flag("waiting", "Blocking us") : "",
+          `<span>${esc(d.owner)}</span>`, `<span>${dueLine("Due", d, "due")}</span>`], ""));
+    const doneWork = fromClient.filter((d) => d.status === "completed").map((d) => railItem("completed", esc(d.name), [], "", "done"));
+    const workItems = doneWork.length ? openWork.concat(`<li class="rail-done">
+        <button class="rail-done-head" type="button" aria-expanded="false" aria-controls="client-done" data-fold>${icon("completed")}<span>${plural(doneWork.length, "item", "items")} finished</span>${caret}</button>
+        <div class="collapse" id="client-done" data-open="false"><div><ul>${doneWork.join("")}</ul></div></div></li>`) : openWork;
+    const questionItems = data.questions.map((q) => railItem("not_started", esc(q.question),
+      [q.answer_owner ? `<span>Who can answer: ${esc(q.answer_owner)}</span>` : ""], q.unlocks ? `Unlocks: ${esc(q.unlocks)}` : ""));
+    const decisionItems = openDecisions.map((d) => railItem("in_progress", esc(d.title),
+      [d.overdue ? flag("overdue", "Overdue") : "", `<span>${esc(d.decision_owner)}</span>`, `<span>${dueLine("Needed by", d, "needed_by")}</span>`],
+      d.unlocks ? `Unlocks: ${esc(d.unlocks)}` : ""));
+    const riskItems = data.risks.map((r) => railItem("in_progress", esc(r.summary), [`<span>${esc(r.owner)}</span>`],
+      `${esc(r.impact)} <strong>What we're doing:</strong> ${esc(r.mitigation)}`, "risk"));
+
+    const group = (title, items, count = items.length) => (items.length ? `<section class="rail-group"><h3>${title} <span class="rail-count num">${count}</span></h3><ul class="rail-list">${items.join("")}</ul></section>` : "");
+    const asks = blockerItems.length + questionItems.length + decisionItems.length + fromClient.filter((d) => d.status !== "completed").length;
+    return `<aside class="rail" aria-labelledby="rail-title"><h2 id="rail-title">What we need from ${esc(client)}</h2>
+      ${asks ? "" : `<p class="rail-clear">${icon("completed")}Nothing is waiting on ${esc(client)} right now.</p>`}
+      ${group("Blockers", blockerItems)}${group(`${esc(client)}'s work`, workItems, fromClient.length)}${group("Decisions needed", decisionItems)}${group("Questions", questionItems)}${group("Risks we're watching", riskItems)}</aside>`;
   }
 
-  // --- Plan ----------------------------------------------------------------------------------
+  // --- Timeline (Gantt) ----------------------------------------------------------------------
 
   const gridStart = toDay(data.grid.start);
   const gridSpan = toDay(data.grid.end) + DAY - gridStart;
   const pct = (iso, endOfDay = false) => (((toDay(iso) + (endOfDay ? DAY : 0)) - gridStart) / gridSpan) * 100;
 
-  function plan() {
+  function timeline() {
     // A month label needs about ten days of grid after it, or it runs off the edge.
     const months = [];
     for (let t = gridStart; t < gridStart + gridSpan - 10 * DAY; t += DAY) {
@@ -201,13 +228,11 @@
     const milestoneRow = data.milestones.length ? `<div class="g-row g-markers" data-markers>
         <div class="g-label"><span class="task-name">Milestones</span></div>
         <div class="g-time">${data.milestones.map((m) => `<span class="milestone" data-status="${esc(m.status)}" style="left:${pct(m.date)}%"></span><span class="marker-label" data-at="${pct(m.date)}"><strong>${esc(m.name)}</strong>${m.detail ? `<small>${esc(m.detail)}</small>` : ""}${m.status === "completed" ? "<small>Reached</small>" : ""}</span>`).join("")}</div></div>` : "";
-
     const groups = data.groups.map((group) => `<div class="g-row g-group"><div class="g-label"><h3>${esc(group.name)}</h3></div><div class="g-time"></div></div>${group.tasks.map(taskRow).join("")}`).join("");
-
     const markers = (title, items) => (items.length ? `<div class="g-row g-markers" data-markers>
         <div class="g-label"><span class="task-name">${esc(title)}</span></div>
         <div class="g-time">${items.map((item) => `<span class="marker-dot" data-kind="${item.kind}" data-status="${esc(item.status)}" data-flag="${item.overdue ? "overdue" : ""}" style="left:${pct(item.date)}%"></span><span class="marker-label" data-at="${pct(item.date)}">${esc(item.name)}<small>${item.when ? esc(item.when) : shortDate(item.date)}${item.overdue ? ", overdue" : ""}</small></span>`).join("")}</div></div>` : "");
-    // Only dated items can sit on the chart; undated ones are listed on the Deliverables and Decisions tabs.
+    // Only dated items can sit on the chart; undated ones are listed beside the plan and under Deliverables.
     const ourMarkers = fromUs.filter((d) => d.due).map((d) => ({ kind: "deliverable", name: d.name, date: d.due, when: d.when, status: d.status, overdue: d.overdue }));
     const clientMarkers = fromClient.filter((d) => d.due).map((d) => ({ kind: "deliverable", name: d.name, date: d.due, when: d.when, status: d.status, overdue: d.overdue }))
       .concat(openDecisions.filter((d) => d.needed_by).map((d) => ({ kind: "decision", name: d.title, date: d.needed_by, status: null, overdue: d.overdue })))
@@ -225,33 +250,22 @@
       (ourMarkers.length || clientMarkers.some((m) => m.kind === "deliverable")) && `<span><span class="legend-dot"></span>Deliverable</span>`,
       clientMarkers.some((m) => m.kind === "decision") && `<span><span class="legend-diamond" data-kind="decision"></span>Decision due</span>`,
     ].filter(Boolean).join("");
-    const expandAll = anySteps ? `<button class="button" type="button" data-action="expand-all" aria-pressed="false">Show all steps</button>` : "";
 
-    return `<div class="panel-head"><div><h2>Plan</h2><p>Each piece of work from ${midDate(data.project.start)} to handover on ${midDate(data.project.end)}.</p></div></div>
-      <div class="plan-tools"><div class="legend" aria-label="Key">${legendItems}</div>${expandAll}</div>
+    return `<section class="block" id="timeline"><div class="block-head"><h2>Timeline</h2><p>Each stage from ${midDate(data.project.start)} to handover on ${midDate(data.project.end)}.</p></div>
+      <div class="legend timeline-legend" aria-label="Key">${legendItems}</div>
       <div class="gantt-wrap"><div class="gantt" style="--weeks:${data.grid.weeks.length}">
         <div class="g-row g-head" aria-hidden="true"><div class="g-label">Week of</div><div class="g-time">${monthLabels}${weekTicks}<span class="today-label" data-edge="${todayAt < 6 ? "start" : todayAt > 94 ? "end" : ""}" style="left:${todayAt}%">Today, <span class="num">${shortDate(update.as_of)}</span></span></div></div>
         ${milestoneRow}${groups}${markers("Our deliverables", ourMarkers)}${markers(`${client} deliverables and decisions`, clientMarkers)}
         <span class="today" style="left:${todayLeft}" aria-hidden="true"></span>
-      </div></div>`;
+      </div></div></section>`;
   }
 
   function taskRow(task) {
-    const flags = [
-      task.late ? flag("late", "Late") : "",
-      task.waiting_on_client.length ? flag("waiting", `Waiting on ${client}`) : "",
-      changedFlag(task),
-    ].join("");
     const baseline = task.baseline
       ? `<span class="baseline" style="left:${pct(task.baseline.start)}%;width:${pct(task.baseline.end, true) - pct(task.baseline.start)}%"></span>` : "";
     const srWhen = `${STATUS[task.status]}${task.late ? ", late" : ""}. Planned ${shortDate(task.start)} to ${shortDate(task.end)}${task.baseline ? `, originally ${shortDate(task.baseline.start)} to ${shortDate(task.baseline.end)}` : ""}.`;
-    const label = `<div class="g-label"><span class="task-name">${task.subtasks.length ? caret : `<span class="caret-space"></span>`}${esc(task.name)}</span>
-          <span class="task-meta">${chip(task.status)}${flags}</span>${task.subtasks.length ? "" : sources(task.source)}</div>`;
-    const timeline = `<div class="g-time">${baseline}<span class="bar" data-status="${esc(task.status)}" data-late="${task.late}" style="left:${pct(task.start)}%;width:${pct(task.end, true) - pct(task.start)}%"><span class="bar-text">${span(task.start, task.end)}</span></span><span class="visually-hidden">${esc(srWhen)}</span></div>`;
-    if (!task.subtasks.length) return `<div class="g-row g-task" data-steps="none">${label}${timeline}</div>`;
-    const steps = `<ul class="subtasks">${task.subtasks.map((s) => `<li><span>${esc(s.name)}</span><span class="chips">${chip(s.status)}${changedFlag(s)}</span>${sources(s.source)}</li>`).join("")}</ul>`;
-    return `<div class="g-row g-task" role="button" tabindex="0" aria-expanded="false" aria-controls="steps-${esc(task.id)}" data-task="${esc(task.id)}">${label}${timeline}</div>
-      <div class="g-row g-detail" id="steps-${esc(task.id)}"><div class="collapse" data-open="false"><div>${steps}</div></div></div>`;
+    return `<div class="g-row g-task"><div class="g-label"><span class="task-name">${icon(task.status)}${esc(task.name)}</span></div>
+      <div class="g-time">${baseline}<span class="bar" data-status="${esc(task.status)}" data-late="${task.late}" style="left:${pct(task.start)}%;width:${pct(task.end, true) - pct(task.start)}%"><span class="bar-text">${span(task.start, task.end)}</span></span><span class="visually-hidden">${esc(srWhen)}</span></div></div>`;
   }
 
   // A bar too short for its dates shows them beside it, on whichever side has room.
@@ -289,55 +303,19 @@
     });
   }
 
-  // --- Deliverables --------------------------------------------------------------------------
-
-  function deliverables() {
-    const table = (items, side) => {
-      if (!items.length) return `<div class="card empty">No deliverables are planned from ${side === "client" ? esc(client) : "Unity"}.</div>`;
-      const rows = items.map((d) => {
-        const status = `<span class="chips">${chip(d.status)}${d.overdue ? flag("overdue", "Overdue") : ""}${changedFlag(d)}</span>`;
-        const owner = side === "client" ? `<span class="sub">${esc(d.owner)}</span>` : "";
-        const waits = d.blockers.length ? `<tr class="blocker-row"><td colspan="3">${d.blockers.map(waitingBox).join("")}</td></tr>` : "";
-        return `<tr><td class="name">${esc(d.name)}${owner}${d.task ? `<span class="sub">Part of ${esc(d.task)}</span>` : ""}${sources(d.source)}</td><td class="due">${due(d, "due")}</td><td>${status}</td></tr>${waits}`;
-      }).join("");
-      return `<div class="card table-card"><table><thead><tr><th scope="col">Deliverable</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-    };
-    return `<div class="panel-head"><div><h2>Deliverables</h2><p>What each side hands over, and when, in date order.</p></div></div>
-      <div class="two-col">
-        <section class="section"><h3>From Unity</h3>${table(fromUs, "unity")}</section>
-        <section class="section"><h3>From ${esc(client)}</h3>${table(fromClient, "client")}</section>
-      </div>`;
-  }
-
-  // --- Decisions -----------------------------------------------------------------------------
-
-  let decisionFilter = openDecisions.length ? "open" : "all";
-
-  function decisions() {
-    const decided = data.decisions.filter((d) => d.status === "decided");
-    const shown = decisionFilter === "open" ? openDecisions : decisionFilter === "decided" ? decided : data.decisions;
-    // A filter with nothing in it is left out; "All" always stays.
-    const choices = [["open", "Open", openDecisions.length], ["decided", "Decided", decided.length], ["all", "All", data.decisions.length]]
-      .filter(([id, , n]) => n || id === "all");
-    const filter = data.decisions.length ? `<div class="segmented" role="group" aria-label="Show decisions">
-      ${choices.map(([id, label, n]) => `<button type="button" data-filter="${id}" aria-pressed="${decisionFilter === id}">${label} <span class="num">${n}</span></button>`).join("")}</div>` : "";
-    const records = shown.length ? `<div class="records">${shown.map(decisionRecord).join("")}</div>`
-      : `<div class="card empty">${data.decisions.length ? "No decisions match this filter." : "No decisions have been recorded yet."}</div>`;
-    return `<div class="panel-head"><div><h2>Decisions</h2><p>${esc(client)}'s decision record: what has been decided, by whom, and what is still open.</p></div><div class="head-side">${filter}</div></div>${whoDecides()}${decisionSummary()}${records}`;
-  }
+  // --- Decision record -----------------------------------------------------------------------
 
   // Who to go to for each kind of decision, as agreed with the client.
   function whoDecides() {
     if (!data.decision_owners.length) return "";
     const rows = data.decision_owners.map((o) => `<tr><td class="name">${esc(o.area)}</td><td>${esc(o.owner)}</td><td>${o.consulted.length ? esc(o.consulted.join(", ")) : "No one else"}</td></tr>`).join("");
-    return `<section class="section who-decides"><h3>Who decides what</h3><div class="card table-card"><table><thead><tr><th scope="col">Kind of decision</th><th scope="col">Owner</th><th scope="col">Consulted</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+    return `<div class="card table-card who-decides"><table><caption>Who decides what</caption><thead><tr><th scope="col">Kind of decision</th><th scope="col">Owner</th><th scope="col">Consulted</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
   // The record's totals: how many decisions were made, and how many were changed afterwards and at what cost.
   function decisionSummary() {
     const s = data.decision_summary;
-    if (!s.made && !s.changed) return "";
-    const facts = [`<div><dt>Decisions made</dt><dd class="num">${s.made}</dd></div>`];
+    const facts = [`<div><dt>Decisions made</dt><dd class="num">${s.made}</dd></div>`, `<div><dt>Still open</dt><dd class="num">${openDecisions.length}</dd></div>`];
     if (s.changed) {
       facts.push(`<div><dt>Changed after being decided</dt><dd class="num">${s.changed}</dd></div>`);
       facts.push(`<div><dt>Extra work from changes</dt><dd class="num">${s.rework_days ? plural(s.rework_days, "day", "days") : "None recorded"}${s.rework_unknown ? `<span class="sub">${plural(s.rework_unknown, "change", "changes")} still to estimate</span>` : ""}</dd></div>`);
@@ -354,8 +332,8 @@
       ["Owner", esc(d.decision_owner)],
       d.consulted.length ? ["Consulted", esc(d.consulted.join(", "))] : null,
       open ? ["Needed by", d.needed_by ? `<span class="num">${midDate(d.needed_by)}</span>` : NO_DATE] : null,
-      ["What it unlocks", esc(d.unlocks)],
-      open ? ["Options", d.options.length ? `<ul class="options">${d.options.map((o) => `<li>${esc(o)}</li>`).join("")}</ul>` : "To be set out"] : null,
+      d.unlocks ? ["What it unlocks", esc(d.unlocks)] : null,
+      open && d.options.length ? ["Options", `<ul class="options">${d.options.map((o) => `<li>${esc(o)}</li>`).join("")}</ul>`] : null,
       d.decided_on ? ["Decided by", `${esc(d.decided_by)}, <span class="num">${midDate(d.decided_on)}</span>`] : null,
       d.locks_at ? ["Fixed from", esc(d.locks_at)] : null,
       d.reopen_if ? ["Reopened only if", esc(d.reopen_if)] : null,
@@ -372,39 +350,40 @@
       ch && ch.late ? flag("late", "Late change") : "",
       d.decided_by_someone_else ? flag("waiting", "Not decided by its owner") : "",
     ].join("");
-    return `<article class="card record"><div class="record-head"><span class="record-id">${esc(d.id)}</span><span class="record-title">${esc(d.title)}</span><span class="chips">${flags}${decisionChip(d.status)}</span></div>
+    return `<article class="card record" data-status="${esc(d.status)}"><div class="record-head"><span class="record-id">${esc(d.id)}</span><span class="record-title">${esc(d.title)}</span><span class="chips">${flags}${decisionChip(d.status)}</span></div>
       ${d.decision ? `<p class="decision-text">${esc(d.decision)}</p>` : ""}${changeBox}
       <dl class="record-body">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl></article>`;
   }
 
-  // --- Blockers and risks --------------------------------------------------------------------
-
-  function blockers() {
-    const blockerRecord = (b) => `<article class="card record" data-tone="blocking"><div class="record-head"><span class="record-title">${esc(b.summary)}</span></div>
-      <dl class="record-body"><div><dt>Owner</dt><dd>${esc(b.owner)}</dd></div>
-      <div><dt>Blocking since</dt><dd><span class="num">${midDate(b.since)}</span>${b.waiting_days > 0 ? ` (${howLong(b.waiting_days)})` : ""}</dd></div>
-      ${b.holds_up.length ? `<div><dt>Holds up</dt><dd>${esc(b.holds_up.join(", "))}</dd></div>` : ""}
-      <div><dt>Why it matters</dt><dd>${esc(b.why_it_matters)}</dd></div></dl></article>`;
-    const risk = (r) => `<article class="card record"><div class="record-head"><span class="record-title">${esc(r.summary)}</span></div>
-      <dl class="record-body"><div><dt>Impact</dt><dd>${esc(r.impact)}</dd></div><div><dt>What we're doing</dt><dd>${esc(r.mitigation)}</dd></div><div><dt>Owner</dt><dd>${esc(r.owner)}</dd></div></dl></article>`;
-    const question = (q) => `<article class="card record"><div class="record-head"><span class="record-title">${esc(q.question)}</span></div>
-      <dl class="record-body"><div><dt>Who can answer</dt><dd>${esc(q.answer_owner)}</dd></div><div><dt>What it unlocks</dt><dd>${esc(q.unlocks)}</dd></div></dl></article>`;
-    const sections = [
-      [`Waiting on ${client}`, clientBlockers, blockerRecord, `nothing is waiting on ${client}`],
-      ["Other blockers", otherBlockers, blockerRecord, "there are no other blockers"],
-      ["Risks", data.risks, risk, "no risks are recorded"],
-      ["Open questions", data.questions, question, "there are no open questions"],
-    ];
-    const filled = sections.filter(([, items]) => items.length);
-    const empty = sections.filter(([, items]) => !items.length).map(([, , , none]) => esc(none));
-    const emptyList = empty.join(", ").replace(/, ([^,]*)$/, " and $1");
-    const clear = empty.length
-      ? `<p class="all-clear">${filled.length ? emptyList.charAt(0).toUpperCase() + emptyList.slice(1) : `Nothing is blocking the plan: ${emptyList}`}.</p>` : "";
-    return `<div class="panel-head"><div><h2>Blockers and risks</h2><p>What could slow the plan, and who is dealing with it.</p></div></div>
-      ${filled.map(([title, items, render]) => `<section class="section"><h3>${esc(title)}</h3><div class="records">${items.map(render).join("")}</div></section>`).join("")}${clear}`;
+  function decisionsBlock() {
+    if (!data.decisions.length) {
+      return `<section class="block" id="decisions"><div class="block-head"><h2>Decision record</h2></div>${whoDecides()}<div class="card empty">No decisions have been recorded yet.</div></section>`;
+    }
+    // Open decisions first, then the rest newest first.
+    const order = { open: 0, reopened: 1, decided: 2, withdrawn: 3 };
+    const all = data.decisions.slice().sort((a, b) => order[a.status] - order[b.status] || byDate(b.decided_on) - byDate(a.decided_on));
+    return `<section class="block" id="decisions"><div class="block-head"><h2>Decision record</h2><p>What ${esc(client)} has decided, who decided it and when, and what is still open.</p></div>
+      ${decisionSummary()}${whoDecides()}</section>
+      ${fold("decision-list", `Every decision <span class="num">(${data.decisions.length})</span>`, "", `<div class="records">${all.map(decisionRecord).join("")}</div>`)}`;
   }
 
-  // --- History -------------------------------------------------------------------------------
+  // --- Deliverables and history (folded) -----------------------------------------------------
+
+  function deliverablesFold() {
+    const table = (items, side) => {
+      if (!items.length) return `<div class="card empty">No deliverables are planned from ${side === "client" ? esc(client) : "Unity"}.</div>`;
+      const rows = items.map((d) => {
+        const status = `<span class="chips">${chip(d.status)}${d.overdue ? flag("overdue", "Overdue") : ""}${changedFlag(d)}</span>`;
+        const owner = side === "client" ? `<span class="sub">${esc(d.owner)}</span>` : "";
+        return `<tr><td class="name">${esc(d.name)}${owner}${d.task ? `<span class="sub">Part of ${esc(d.task)}</span>` : ""}${sources(d.source)}</td><td class="due">${due(d, "due")}</td><td>${status}</td></tr>`;
+      }).join("");
+      return `<div class="card table-card"><table><thead><tr><th scope="col">Deliverable</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    };
+    const overdue = data.deliverables.filter((d) => d.overdue).length;
+    return fold("deliverables", "Deliverables both ways",
+      `${plural(fromUs.length, "from Unity", "from Unity")}, ${fromClient.length} from ${esc(client)}${overdue ? `, ${overdue} overdue` : ""}`,
+      `<div class="two-col"><section><h3>From Unity</h3>${table(fromUs, "unity")}</section><section><h3>From ${esc(client)}</h3>${table(fromClient, "client")}</section></div>`);
+  }
 
   const MOVED = [
     ["completed", "Completed"], ["started", "Started"], ["blocked", "Blocked"], ["unblocked", "No longer blocked"],
@@ -429,7 +408,7 @@
     return `<li>${esc(item.name)}${item.task ? ` <span class="sub">${esc(item.task)}</span>` : ""}</li>`;
   }
 
-  function historyPanel() {
+  function historyFold() {
     const entries = data.history.map((entry, index) => {
       const moved = entry.moved;
       const kinds = moved ? MOVED.filter(([key]) => moved[key].length) : [];
@@ -440,10 +419,9 @@
           ? `<div class="moved">${kinds.map(([key, label]) => `<div><h4>${label}</h4><ul>${moved[key].map((item) => movedItem(key, item)).join("")}</ul></div>`).join("")}</div>`
           : `<div class="moved"><p class="sub">Nothing in the plan moved.</p></div>`;
       const label = entry.state === "draft" ? "Draft" : shortDate(entry.as_of);
-      const open = index === 0;
-      return `<div class="update"><button class="update-head" type="button" aria-expanded="${open}" aria-controls="moved-${index}">
+      return `<div class="update"><button class="update-head" type="button" aria-expanded="false" aria-controls="moved-${index}" data-update>
           <span class="update-date">${label}</span><span class="update-headline">${entry.headline ? esc(entry.headline) : "Headline not written yet"}</span><span class="chips">${counts}</span>${caret}</button>
-        <div class="collapse" id="moved-${index}" data-open="${open}"><div>${detail}</div></div></div>`;
+        <div class="collapse" id="moved-${index}" data-open="false"><div>${detail}</div></div></div>`;
     }).join("");
     const drift = data.drift.length
       ? `<div class="card table-card"><table><thead><tr><th scope="col">Work</th><th scope="col">Originally</th><th scope="col">Now</th><th scope="col">Moved by</th><th scope="col">Why</th></tr></thead><tbody>${data.drift.map((row) => {
@@ -451,9 +429,8 @@
         return `<tr><td class="name">${esc(row.name)}<span class="sub">${esc(row.group)}</span></td><td>${span(row.baseline.start, row.baseline.end)}</td><td>${span(row.current.start, row.current.end)}</td><td class="num">${slip}</td><td>${row.changes.map((ch) => `<span class="sub"><span class="num">${shortDate(ch.on)}</span>: ${esc(ch.reason)}</span>`).join("")}</td></tr>`;
       }).join("")}</tbody></table></div>`
       : `<div class="card empty">No dates have moved from the original plan.</div>`;
-    return `<div class="panel-head"><div><h2>History</h2><p>Every update, and how the plan's dates have moved.</p></div></div>
-      <section class="section"><h3>Updates</h3><div class="card updates">${entries}</div></section>
-      <section class="section"><h3>How dates have moved</h3>${drift}</section>`;
+    return fold("history", "Earlier updates", `${plural(data.history.length, "update", "updates")}${data.drift.length ? `, ${plural(data.drift.length, "stage", "stages")} moved from the original dates` : ""}`,
+      `<h3>Updates</h3><div class="card updates">${entries}</div><h3>How dates have moved</h3>${drift}`);
   }
 
   // --- Page ----------------------------------------------------------------------------------
@@ -470,136 +447,45 @@
     <header class="masthead"><div class="masthead-inner">
       <div class="lockup"><span class="lockup-client">${esc(client)} × Unity Advisory</span><h1 class="lockup-name">${esc(data.project.name)}</h1></div>
       <div class="mast-meta">${badges}<span class="mast-date">Update for <strong>${longDate(update.as_of)}</strong></span>
-        <div class="mast-actions"><button class="mast-button" type="button" data-action="present">Present</button><button class="mast-button" type="button" data-action="print">Print or save as PDF</button></div></div>
+        <button class="mast-button" type="button" data-action="print">Print or save as PDF</button></div>
     </div></header>
-    <nav class="tabbar" aria-label="Sections"><div class="tabbar-inner">
-      <span class="present-title">${esc(data.project.name)}, ${midDate(update.as_of)}</span><span class="present-badges">${badges}</span>
-      <div class="tabs" role="tablist">${TABS.map(tabButton).join("")}</div>
-      <div class="present-nav"><span class="present-count" aria-live="polite"></span><button class="button" type="button" data-action="previous">Previous</button><button class="button" type="button" data-action="next">Next</button><button class="button" type="button" data-action="exit">Exit</button></div></div></nav>
-    <main>${TABS.map((tab) => `<section class="tab-panel" role="tabpanel" id="panel-${tab.id}" aria-labelledby="tab-${tab.id}" tabindex="-1" hidden>${tab.render()}</section>`).join("")}</main>
+    <main>${top()}
+      <div class="layout">${plan()}${rail()}</div>
+      ${timeline()}${decisionsBlock()}${deliverablesFold()}${historyFold()}
+    </main>
     <footer class="footer"><span>${stamp}</span><span>${linearLink}</span></footer>`;
   document.title = `${client}: ${data.project.name} - ${isDraft ? "draft update" : "update"}, ${midDate(update.as_of)}`;
 
   // --- Behaviour -----------------------------------------------------------------------------
 
-  const tabs = [...app.querySelectorAll(".tab")];
-  const presentCount = app.querySelector(".present-count");
-  let current = null;
-  const presenting = () => document.body.classList.contains("presenting");
-
-  function show(id, { focus = false } = {}) {
-    // An unknown or empty address opens the first tab.
-    if (!TABS.some((tab) => tab.id === id)) id = "overview";
-    current = id;
-    const index = TABS.findIndex((tab) => tab.id === id);
-    tabs.forEach((tab) => {
-      const selected = tab.dataset.tab === id;
-      tab.setAttribute("aria-selected", String(selected));
-      tab.tabIndex = selected ? 0 : -1;
-      if (selected && focus) tab.focus();
-    });
-    app.querySelectorAll(".tab-panel").forEach((panel) => { panel.hidden = panel.id !== `panel-${id}`; });
-    presentCount.textContent = `${index + 1} of ${TABS.length}`;
-    if (location.hash !== `#${id}`) window.history.replaceState(null, "", `#${id}`);
-    if (id === "plan") layoutMarkers(app);
-  }
-
-  function step(delta) {
-    const index = TABS.findIndex((tab) => tab.id === current);
-    // While presenting, focus stays where it is, so no focus ring flashes in front of the room.
-    show(TABS[(index + delta + TABS.length) % TABS.length].id, { focus: !presenting() });
-    window.scrollTo(0, 0);
-  }
-
-  function toggle(control, collapse, open) {
+  function toggle(control, open) {
     control.setAttribute("aria-expanded", String(open));
-    collapse.dataset.open = String(open);
-  }
-
-  function toggleTask(row) {
-    const collapse = document.getElementById(row.getAttribute("aria-controls")).querySelector(".collapse");
-    toggle(row, collapse, row.getAttribute("aria-expanded") !== "true");
-  }
-
-  function startPresenting() {
-    document.body.classList.add("presenting");
-    if (document.documentElement.requestFullscreen) {
-      // The browser may refuse full screen (inside a frame, or by setting); presenting still works in the window.
-      document.documentElement.requestFullscreen().catch(() => {});
-    }
-    window.scrollTo(0, 0);
-    layoutMarkers(app);
-  }
-
-  function exitPresenting() {
-    document.body.classList.remove("presenting");
-    if (document.fullscreenElement) document.exitFullscreen();
-    layoutMarkers(app);
+    document.getElementById(control.getAttribute("aria-controls")).dataset.open = String(open);
   }
 
   app.addEventListener("click", (event) => {
-    const target = event.target.closest("[data-tab], [data-goto], [data-action], [data-task], [data-filter], .update-head");
+    const target = event.target.closest("[data-stage], [data-fold], [data-update], [data-action]");
     if (!target || event.target.closest("a.issue-link")) return;
-    if (target.dataset.tab) show(target.dataset.tab);
-    else if (target.dataset.goto) { event.preventDefault(); show(target.dataset.goto); window.scrollTo(0, 0); }
-    else if (target.dataset.task) toggleTask(target);
-    else if (target.dataset.filter) {
-      decisionFilter = target.dataset.filter;
-      document.getElementById("panel-decisions").innerHTML = decisions();
-    } else if (target.classList.contains("update-head")) {
-      toggle(target, document.getElementById(target.getAttribute("aria-controls")), target.getAttribute("aria-expanded") !== "true");
-    } else {
-      const action = target.dataset.action;
-      if (action === "print") window.print();
-      if (action === "present") startPresenting();
-      if (action === "exit") exitPresenting();
-      if (action === "next") step(1);
-      if (action === "previous") step(-1);
-      if (action === "expand-all") {
-        const open = target.getAttribute("aria-pressed") !== "true";
-        target.setAttribute("aria-pressed", String(open));
-        target.textContent = open ? "Hide all steps" : "Show all steps";
-        app.querySelectorAll(".g-task[data-task]").forEach((row) => {
-          toggle(row, document.getElementById(row.getAttribute("aria-controls")).querySelector(".collapse"), open);
-        });
-      }
+    if (!target.dataset.action) { toggle(target, target.getAttribute("aria-expanded") !== "true"); return; }
+    if (target.dataset.action === "print") window.print();
+    if (target.dataset.action === "expand-all") {
+      const open = target.getAttribute("aria-pressed") !== "true";
+      target.setAttribute("aria-pressed", String(open));
+      target.textContent = open ? "Fold finished stages" : "Show every step";
+      app.querySelectorAll("[data-stage]").forEach((head) => {
+        toggle(head, open || head.closest(".stage").dataset.status !== "completed");
+      });
     }
   });
 
-  // One handler for every key, so a single press never moves two tabs.
-  document.addEventListener("keydown", (event) => {
-    const row = event.target.closest && event.target.closest(".g-task[data-task]");
-    if (row && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); toggleTask(row); return; }
-    const inTabs = event.target.closest && event.target.closest('[role="tablist"]');
-    if (presenting() || inTabs) {
-      if (["ArrowRight", "PageDown"].includes(event.key)) { event.preventDefault(); step(1); return; }
-      if (["ArrowLeft", "PageUp"].includes(event.key)) { event.preventDefault(); step(-1); return; }
-    }
-    if (presenting() && event.key === "Escape") exitPresenting();
-  });
-  document.addEventListener("fullscreenchange", () => {
-    if (!document.fullscreenElement && presenting()) exitPresenting();
-  });
-
-  // Printing shows every tab with every step open, then puts the screen back as it was.
-  let beforePrint = [];
-  window.addEventListener("beforeprint", () => {
-    beforePrint = [...app.querySelectorAll(".collapse")].map((c) => [c, c.dataset.open]);
-    app.querySelectorAll(".collapse").forEach((c) => { c.dataset.open = "true"; });
-    app.querySelectorAll(".tab-panel").forEach((panel) => { panel.hidden = false; });
-    layoutMarkers(app);
-  });
-  window.addEventListener("afterprint", () => {
-    beforePrint.forEach(([c, open]) => { c.dataset.open = open; });
-    show(current);
-  });
+  // The PDF is the page as it stands on screen, so what was presented is what is sent; the chart's labels re-fit to the paper.
+  window.addEventListener("beforeprint", () => layoutMarkers(app));
+  window.addEventListener("afterprint", () => layoutMarkers(app));
 
   let resizeTimer;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { if (current === "plan") layoutMarkers(app); }, 120);
+    resizeTimer = setTimeout(() => layoutMarkers(app), 120);
   });
-  window.addEventListener("hashchange", () => show(location.hash.slice(1)));
-
-  show(location.hash.slice(1));
+  layoutMarkers(app);
 })();

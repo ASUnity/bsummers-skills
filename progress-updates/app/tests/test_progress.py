@@ -363,6 +363,20 @@ class EdgeTest(FolderTest):
         self.edit("updates/draft.json", lambda d: d["blockers"][0].update({"since": "2027-03-01"}))
         self.assertIn("blockers[0].since: 2027-03-01 is after the update's date", self.problems())
 
+    def test_a_blocker_and_a_question_need_only_what_the_old_tool_asked_for(self) -> None:
+        def bare(d: dict[str, Any]) -> None:
+            d["blockers"] = [{"id": "go-live", "summary": "The client coordinates the go-live", "side": "client"}]
+            d["questions"] = [{"id": "intro-line", "question": "Approve the intro line"}]
+
+        self.edit("updates/draft.json", bare)
+        self.folder.check()
+        view = build_view(self.folder, "internal")
+        blocker = view["blockers"][0]
+        self.assertEqual({k: blocker[k] for k in ("owner", "since", "waiting_days", "holds_up", "why_it_matters")},
+                         {"owner": None, "since": None, "waiting_days": None, "holds_up": [], "why_it_matters": None})
+        self.assertEqual(view["questions"], [{"id": "intro-line", "question": "Approve the intro line",
+                                              "answer_owner": None, "unlocks": None}])
+
     def test_a_blocker_cannot_wait_for_a_finished_deliverable(self) -> None:
         done = {"status": "completed", "reason": "Accounts arrived", "since": "2027-02-04"}
         self.edit("updates/draft.json", lambda d: d["overrides"].update({"test-accounts": done}))

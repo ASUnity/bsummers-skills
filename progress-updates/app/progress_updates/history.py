@@ -43,7 +43,7 @@ def index(plan: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def moved(before: Snapshot, after: Snapshot) -> dict[str, list[dict[str, Any]]]:
-    """Everything that changed from one update to the next, grouped for the History tab."""
+    """Everything that changed from one update to the next, grouped for the page's earlier updates."""
     old, new = index(before.plan), index(after.plan)
     result: dict[str, list[dict[str, Any]]] = {key: [] for key in MOVED_KEYS}
 

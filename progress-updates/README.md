@@ -10,19 +10,21 @@ the next one can show what moved.
 It replaces the local Progress Updates app, which ran on one laptop and showed one screen. The
 skill's core is unchanged: the team owns the plan's shape and wording, and a refresh only ticks it.
 
-## The pages
+## The page
 
-| Tab | Shows |
+One page, in the old app's order, so it can be talked through top to bottom:
+
+| Part | Shows |
 | --- | --- |
-| Overview | The headline, what changed since the last update, work under way, the next four weeks, what the client needs to do, decisions they need to make |
-| Plan | The plan as a Gantt chart by week: tasks grouped as the client was shown them, each task's client-facing steps, milestones, both sides' deliverables and decision dates, a today line, and the original dates where a task has moved |
-| Deliverables | What each side hands over, when, and its status; a client deliverable the team is waiting on says what it holds up and for how long |
-| Decisions | The client's decision record: open decisions with their options and deadline, and decisions made, with who made them, when, where, and what would reopen them |
-| Blockers and risks | What the team is waiting on the client for, other blockers, risks and open questions |
-| History | Every published update with what moved that week, and each task's original dates against its current ones |
+| Top | The headline, the week, how many stages are complete, the next milestone, one tile per phase with a bar per stage, and what changed since the last update |
+| Delivery plan | Every stage as a card tinted by its state (green complete, amber in progress, red blocked, white not started), with its steps ticked. Finished stages start folded, so the room sees what is left; one click, or "Show every step", opens them |
+| Beside the plan | What the team needs from the client: blockers, the client's own work (finished items fold into one line), decisions needed and questions, then risks |
+| Timeline | The plan as a Gantt chart by week, with milestones, both sides' deliverables and decision dates, a today line, and the original dates where a task has moved |
+| Decision record | Decisions made and still open, changes after a decision and the extra days they cost, who decides what; every decision folds open below |
+| Folded at the end | Deliverables both ways, and earlier updates with what moved each week and how dates have moved |
 
-Every status is written in words beside its colour. The page can be presented (full screen, arrow
-keys move between tabs) and printed or saved as a PDF (every tab in turn, A4 landscape).
+Every status is written in words as well as its colour. The page prints or saves as a PDF as it
+stands on screen (A4 landscape), so open a stage or section first to include it.
 
 The **internal** page shows this week's draft, links every step to its Linear issues, and says why
 any status was set by hand. The **client** page shows the latest published update only; issue IDs,
@@ -64,5 +66,5 @@ uv tool run ty check progress_updates tests
 ```
 
 The tests use a made-up project (`tests/fixture.py`) and need no network. Check a change to the page
-in a browser at 1366×768, 1920×1080 and 390 wide, in both pages, with every task's steps open, in
-presenting mode and in the printed PDF.
+in a browser at 1366×768, 1920×1080 and 390 wide, in both pages, with every stage open, and in
+the printed PDF.

@@ -61,10 +61,10 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
     def blocker_view(blocker: dict[str, Any]) -> dict[str, Any]:
         return {
             "id": blocker["id"], "summary": blocker["summary"], "side": blocker["side"],
-            "owner": blocker["owner"], "since": blocker["since"],
-            "waiting_days": (as_of - date.fromisoformat(blocker["since"])).days,
-            "holds_up": [tasks_by_id[t]["name"] for t in blocker["holds_up"]],
-            "why_it_matters": blocker["why_it_matters"],
+            "owner": blocker.get("owner"), "since": blocker.get("since"),
+            "waiting_days": (as_of - date.fromisoformat(blocker["since"])).days if "since" in blocker else None,
+            "holds_up": [tasks_by_id[t]["name"] for t in blocker.get("holds_up", [])],
+            "why_it_matters": blocker.get("why_it_matters"),
             "deliverable": blocker.get("deliverable"),
         }
 
@@ -72,7 +72,7 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
     blockers_by_deliverable: dict[str, list[dict[str, Any]]] = {}
     for blocker in blockers:
         if blocker["side"] == "client":
-            for task_id in blocker["holds_up"]:
+            for task_id in blocker.get("holds_up", []):
                 waiting_on_client.setdefault(task_id, []).append(blocker["summary"])
         if "deliverable" in blocker:
             blockers_by_deliverable.setdefault(blocker["deliverable"], []).append(blocker_view(blocker))
@@ -84,7 +84,8 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
             status = now.statuses[task["id"]]["status"]
             changes = task.get("changes", [])
             tasks.append({
-                "id": task["id"], "name": task["name"], "start": task["start"], "end": task["end"],
+                "id": task["id"], "name": task["name"], "summary": task.get("summary"),
+                "start": task["start"], "end": task["end"],
                 "status": status,
                 "late": status != "completed" and date.fromisoformat(task["end"]) < as_of,
                 "waiting_on_client": waiting_on_client.get(task["id"], []),
@@ -97,7 +98,7 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
                     "changed": s["id"] in changed, "source": source(s["id"]),
                 } for s in task["subtasks"]],
             })
-        groups.append({"id": group["id"], "name": group["name"], "tasks": tasks})
+        groups.append({"id": group["id"], "name": group["name"], "summary": group.get("summary"), "tasks": tasks})
 
     deliverables = []
     # Undated deliverables ("no date agreed") come after every dated one.
@@ -197,7 +198,8 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
         "decision_owners": now.plan.get("decision_owners", []),  # optional: agreed at setup
         "blockers": [blocker_view(b) for b in blockers],
         "risks": current["risks"],
-        "questions": current["questions"],
+        "questions": [{"id": q["id"], "question": q["question"], "answer_owner": q.get("answer_owner"),
+                       "unlocks": q.get("unlocks")} for q in current["questions"]],
         "coming_up": coming_up,
         "history": history,
         "drift": drift(now.plan),

@@ -249,18 +249,20 @@ def check_plan(plan: Any, project: dict[str, Any] | None, c: Check, where: str =
     for g_index, group_value in enumerate(groups):
         g_path = f"{where}.groups[{g_index}]"
         group = c.mapping(group_value, g_path)
-        c.exact_keys(group, {"id", "name", "tasks"}, set(), g_path)
+        c.exact_keys(group, {"id", "name", "tasks"}, {"summary"}, g_path)
         unique(group.get("id"), f"{g_path}.id")
         c.text(group.get("name"), f"{g_path}.name")
+        c.optional_text(group.get("summary"), f"{g_path}.summary")
         tasks = c.array(group.get("tasks"), f"{g_path}.tasks")
         if not tasks:
             c.fail(f"{g_path}.tasks", "must not be empty")
         for t_index, task_value in enumerate(tasks):
             t_path = f"{g_path}.tasks[{t_index}]"
             task = c.mapping(task_value, t_path)
-            c.exact_keys(task, {"id", "name", "start", "end", "subtasks"}, {"changes"}, t_path)
+            c.exact_keys(task, {"id", "name", "start", "end", "subtasks"}, {"changes", "summary"}, t_path)
             task_ids.add(unique(task.get("id"), f"{t_path}.id"))
             c.text(task.get("name"), f"{t_path}.name")
+            c.optional_text(task.get("summary"), f"{t_path}.summary")
             t_start = c.day(task.get("start"), f"{t_path}.start")
             t_end = c.day(task.get("end"), f"{t_path}.end")
             in_engagement(t_start, f"{t_path}.start")
@@ -363,7 +365,7 @@ def check_decisions(rows: list[dict[str, str]], plan: dict[str, Any], c: Check,
             c.fail(path, "id is used twice")
         seen.add(row["id"])
         status = c.one_of(row["status"], DECISION_STATUSES, f"{path}.status")
-        for column in ("title", "decision_owner", "unlocks", "source"):
+        for column in ("title", "decision_owner", "source"):
             c.text(row[column], f"{path}.{column}")
         for column in ("needed_by", "decided_on", "requested_on"):
             if row[column]:
@@ -476,16 +478,20 @@ def check_update(update: Any, current_plan: dict[str, Any], project: dict[str, A
         c.day(override.get("since"), f"{path}.since")
 
     deliverables = {d["id"]: d for d in plan["deliverables"]}
+    # Only the summary and side are needed, as in the old tool; the rest shows when the team knows it.
     blockers = _check_items(update.get("blockers"), f"{where}.blockers", c,
-                            {"id", "summary", "side", "owner", "since", "holds_up", "why_it_matters"},
-                            {"deliverable"}, {"summary", "owner", "why_it_matters"})
+                            {"id", "summary", "side"},
+                            {"owner", "since", "holds_up", "why_it_matters", "deliverable"}, {"summary"})
     for index, blocker in enumerate(blockers):
         path = f"{where}.blockers[{index}]"
         side = c.one_of(blocker.get("side"), SIDES, f"{path}.side")
-        since = c.day(blocker.get("since"), f"{path}.since")
+        for key in ("owner", "why_it_matters"):
+            if key in blocker:
+                c.text(blocker[key], f"{path}.{key}")
+        since = c.day(blocker["since"], f"{path}.since") if "since" in blocker else None
         if since and as_of and since > as_of:
             c.fail(f"{path}.since", f"{since} is after the update's date, {as_of}")
-        for task_id in c.array(blocker.get("holds_up"), f"{path}.holds_up"):
+        for task_id in c.array(blocker.get("holds_up", []), f"{path}.holds_up"):
             if not (isinstance(task_id, str) and ids.get(task_id) == "task"):
                 c.fail(f"{path}.holds_up", f"{task_id!r} is not a task in the plan")
         if "deliverable" in blocker:
@@ -498,9 +504,12 @@ def check_update(update: Any, current_plan: dict[str, Any], project: dict[str, A
     _check_items(update.get("risks"), f"{where}.risks", c,
                  {"id", "summary", "impact", "mitigation", "owner"}, set(),
                  {"summary", "impact", "mitigation", "owner"})
-    _check_items(update.get("questions"), f"{where}.questions", c,
-                 {"id", "question", "answer_owner", "unlocks"}, set(),
-                 {"question", "answer_owner", "unlocks"})
+    questions = _check_items(update.get("questions"), f"{where}.questions", c,
+                             {"id", "question"}, {"answer_owner", "unlocks"}, {"question"})
+    for index, question in enumerate(questions):
+        for key in ("answer_owner", "unlocks"):
+            if key in question:
+                c.text(question[key], f"{where}.questions[{index}].{key}")
 
     if state == "published":
         rows = c.array(update.get("decisions"), f"{where}.decisions")
