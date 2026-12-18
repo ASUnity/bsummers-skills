@@ -200,9 +200,8 @@
         [d.overdue ? lateFlag(true) : "", d.blockers.length ? flag("ask", "Needed now") : "",
           `<span>${esc(d.owner)}</span>`, `<span>${dueLine("Due", d, "due")}</span>`], ""));
     const doneWork = fromClient.filter((d) => d.status === "completed").map((d) => railItem("completed", esc(d.name), [], "", "done"));
-    const workItems = doneWork.length ? openWork.concat(`<li class="rail-done">
-        <button class="rail-done-head" type="button" aria-expanded="false" aria-controls="client-done" data-fold>${icon("completed")}<span>${plural(doneWork.length, "item", "items")} finished</span>${caret}</button>
-        <div class="collapse" id="client-done" data-open="false"><div><ul>${doneWork.join("")}</ul></div></div></li>`) : openWork;
+    const workItems = doneWork.length
+      ? openWork.concat(`<li class="rail-done">${finishedFold("client-done", doneWork.length, `<ul>${doneWork.join("")}</ul>`)}</li>`) : openWork;
     const questionItems = data.questions.map((q) => railItem("not_started", esc(q.question),
       [q.answer_owner ? `<span>Who can answer: ${esc(q.answer_owner)}</span>` : ""], q.unlocks ? `Unlocks: ${esc(q.unlocks)}` : ""));
     const decisionItems = openDecisions.map((d) => railItem("in_progress", esc(d.title),
@@ -375,20 +374,28 @@
     const order = { open: 0, reopened: 1, decided: 2, withdrawn: 3 };
     const all = data.decisions.slice().sort((a, b) => order[a.status] - order[b.status] || byDate(b.decided_on) - byDate(a.decided_on));
     return `<section class="block" id="decisions"><div class="block-head"><h2>Decision record</h2><p>What ${esc(client)} has decided, who decided it and when, and what is still open.</p></div>
-      ${decisionSummary()}${whoDecides()}</section>
-      ${fold("decision-list", `Every decision <span class="num">(${data.decisions.length})</span>`, "", `<div class="records">${all.map(decisionRecord).join("")}</div>`, true)}`;
+      ${decisionSummary()}${whoDecides()}
+      <h3 class="list-head">Every decision <span class="rail-count num">${data.decisions.length}</span></h3><div class="records">${all.map(decisionRecord).join("")}</div></section>`;
   }
+
+  // Finished items fold into one ticked line, everywhere, so what is left stands out.
+  const finishedFold = (id, count, content) => `<button class="done-head" type="button" aria-expanded="false" aria-controls="${id}" data-fold>${icon("completed")}<span>${plural(count, "item", "items")} finished</span>${caret}</button>
+    <div class="collapse" id="${id}" data-open="false"><div>${content}</div></div>`;
 
   // --- Deliverables and history (folded) -----------------------------------------------------
 
   function deliverablesFold() {
+    const rows = (items, side) => items.map((d) => {
+      const status = `<span class="chips">${chip(d.status)}${d.overdue ? lateFlag(side === "client") : ""}${changedFlag(d)}</span>`;
+      const owner = d.owner ? `<span class="sub">${esc(d.owner)}</span>` : "";
+      return `<tr><td class="name">${esc(d.name)}${owner}${d.task ? `<span class="sub">Part of ${esc(d.task)}</span>` : ""}${sources(d.source)}</td><td class="due">${due(d, "due")}</td><td>${status}</td></tr>`;
+    }).join("");
+    const head = `<thead><tr><th scope="col">Deliverable</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead>`;
     const table = (items, side) => {
-      const rows = items.map((d) => {
-        const status = `<span class="chips">${chip(d.status)}${d.overdue ? lateFlag(side === "client") : ""}${changedFlag(d)}</span>`;
-        const owner = side === "client" ? `<span class="sub">${esc(d.owner)}</span>` : "";
-        return `<tr><td class="name">${esc(d.name)}${owner}${d.task ? `<span class="sub">Part of ${esc(d.task)}</span>` : ""}${sources(d.source)}</td><td class="due">${due(d, "due")}</td><td>${status}</td></tr>`;
-      }).join("");
-      return `<div class="card table-card"><table><thead><tr><th scope="col">Deliverable</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      const open = items.filter((d) => d.status !== "completed");
+      const done = items.filter((d) => d.status === "completed");
+      return `<div class="card table-card">${open.length ? `<table>${head}<tbody>${rows(open, side)}</tbody></table>` : ""}
+        ${done.length ? `<div class="done-fold">${finishedFold(`done-${side}`, done.length, `<table>${head}<tbody>${rows(done, side)}</tbody></table>`)}</div>` : ""}</div>`;
     };
     // A side with nothing to hand over is left out, so the two are never set against each other as a score.
     const sides = [[fromUs, "unity", "Unity"], [fromClient, "client", client]].filter(([items]) => items.length);
