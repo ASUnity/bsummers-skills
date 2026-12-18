@@ -22,6 +22,7 @@ from .model import (
     check_project,
     check_update,
     item_issues,
+    only_organisation,
     plan_issues,
     publication_id_ok,
     read_decisions,
@@ -64,6 +65,18 @@ class ProgressFolder:
 
     # --- checking ---------------------------------------------------------------------------------
 
+    def unnamed_owners(self) -> list[str]:
+        """Owners and deciders given only as an organisation, for the next grilling to put a name to.
+        Allowed, since the person may not be known yet; run after a passing check."""
+        client = self.project()["client"]
+        c = Check()
+        found = [f"decisions.csv {row['id']}.{column}: {row[column]}"
+                 for row in self.decisions(c) for column in ("decision_owner", "decided_by")
+                 if row[column] and only_organisation(row[column], client)]
+        found += [f"plan.json deliverable {d['id']}.owner: {d['owner']}"
+                  for d in self.plan()["deliverables"] if d.get("owner") and only_organisation(d["owner"], client)]
+        return found
+
     def check(self, include_draft: bool = True) -> None:
         """Check the folder, stage by stage, since each stage relies on the one before. Raises
         DataError listing every problem in the first stage that has any."""
@@ -76,7 +89,7 @@ class ProgressFolder:
         c.raise_if_any()
         rows = self.decisions(c)
         c.raise_if_any()
-        check_decisions(rows, plan, project["client"], c)
+        check_decisions(rows, plan, c)
         c.raise_if_any()
 
         previous: tuple[str, dict[str, Any]] | None = None

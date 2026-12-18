@@ -12,16 +12,16 @@ skill's core is unchanged: the team owns the plan's shape and wording, and a ref
 
 ## The page
 
-One page, in the old app's order, so it can be talked through top to bottom:
+One page, talked through top to bottom:
 
 | Part | Shows |
 | --- | --- |
 | Top | The headline, the week, how many stages are complete, the next milestone, one tile per phase with a bar per stage, and what changed since the last update |
-| Delivery plan | Every stage as a card tinted by its state (green complete, amber in progress, red blocked, white not started), with its steps ticked. Finished stages start folded, so the room sees what is left; one click, or "Show every step", opens them |
-| Beside the plan | What the team needs from the client: blockers, the client's own work (finished items fold into one line), decisions needed and questions, then risks |
 | Timeline | The plan as a Gantt chart by week, with milestones, both sides' deliverables and decision dates, a today line, and the original dates where a task has moved |
+| Delivery plan | Every stage as a card tinted by its state (green complete, amber in progress, red blocked, white not started), with its steps ticked. Finished stages start folded, so the room sees what is left; one click, or "Show every step", opens them |
+| What we need from the client | Its own section after the plan, in a calm blue rather than red: blockers on their side and what each unlocks, their own work (finished items fold into one line), decisions needed and questions, then other blockers and risks |
 | Decision record | Decisions made and still open, changes after a decision and the extra days they cost, who decides what; every decision folds open below |
-| Folded at the end | Deliverables both ways, and earlier updates with what moved each week and how dates have moved |
+| Folded at the end | Deliverables (a side with none is left out), and earlier updates with what moved each week and how dates have moved |
 
 Every status is written in words as well as its colour. The page prints or saves as a PDF as it
 stands on screen (A4 landscape), so open a stage or section first to include it.

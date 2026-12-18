@@ -43,6 +43,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.step == "check":
             folder.check()
             print("The progress folder matches the data contract.")
+            unnamed = folder.unnamed_owners()
+            if unnamed:
+                print("Named only as an organisation; put a person's name to each when it is known:")
+                print("\n".join(f"  {line}" for line in unnamed))
         elif args.step == "start":
             folder.start(args.as_of, now)
             print("Started updates/draft.json. Fill in the issue states, headline and changes.")

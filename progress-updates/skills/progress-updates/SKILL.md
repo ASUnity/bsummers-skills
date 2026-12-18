@@ -70,6 +70,7 @@ the reading is finished.
      (see Decisions).
    - **Deliverables** are what each side hands over, with due dates. Anything the client supplies,
      builds, approves or sends is a client deliverable with its owner, never a task in the plan.
+     Each deliverable's owner is the person or people who will hand it over, by name where known.
 4. **Run the first weekly update** and publish it once approved. It is the baseline: later updates
    are compared with it, and the page's earlier updates start from it.
 
@@ -89,8 +90,9 @@ the reading is finished.
    so ask what it asked: the ticks, statuses held by hand, the headline and changes, blockers,
    decisions and questions. Owners, dates, what a blocker holds up, what a question unlocks: propose
    them from the sources for a yes or no, and leave them out when nobody knows. Only the summary
-   and side of a blocker, and the words of a question, are required. The one exception is a
-   decision's owner, which is always a named person (see Decisions).
+   and side of a blocker, and the words of a question, are required. Owners of decisions and
+   deliverables are the exception: name the person wherever the sources or the user can (see
+   Decisions), and ask for each one `check` lists as only an organisation.
    - **Ticks to confirm.** A sub-task whose issues disagree with each other or with its name, an
      override `tick` named, an item whose issues are all cancelled, a Linear state that looks stale.
    - **What moved outside Linear,** from the code and the meetings: access granted, approvals, work
@@ -134,10 +136,10 @@ decision markers read this file.
 The record is how the client is held to its decisions, so keep it exact:
 
 - **One owner per decision,** a named person or people, so the client knows whom to ask without
-  a round of finding out. Never just the organisation (the client's name, or "Unity"): `check`
-  refuses it. Take the name from the issue or meeting that raised the decision ("agree the design
-  with Sam", "the head of product decides"), then from the who-decides table, and ask only when
-  neither says.
+  a round of finding out. Take the name from the issue or meeting that raised the decision ("agree
+  the design with Sam", "the head of product decides"), then from the who-decides table, and ask
+  only when neither says. When nobody knows yet, the organisation will do: `check` lists every
+  owner given only as an organisation, and the next grilling asks for the name.
   Record who else was consulted. If someone other than the owner decided, record who actually
   did: the page flags it.
 - **A reversal is a change.** Record who asked for it and when, and the extra work it caused in

@@ -377,15 +377,15 @@ class EdgeTest(FolderTest):
         self.assertEqual(view["questions"], [{"id": "intro-line", "question": "Approve the intro line",
                                               "answer_owner": None, "unlocks": None}])
 
-    def test_a_decision_owner_is_a_person_not_an_organisation(self) -> None:
+    def test_an_owner_given_only_as_an_organisation_is_allowed_and_listed_for_naming(self) -> None:
         for owner in ("Harbour & Vale", "Unity and Harbour & Vale", "unity advisory"):
             with self.subTest(owner=owner):
-                rows = [dict(DECISIONS[1], decision_owner=owner)]
-                write_decisions(self.folder.root / "decisions.csv", rows)
-                self.assertIn("names an organisation", self.problems())
-        rows = [dict(DECISIONS[1], decision_owner="Operations director and Harbour & Vale IT")]
-        write_decisions(self.folder.root / "decisions.csv", rows)
-        self.folder.check()
+                write_decisions(self.folder.root / "decisions.csv", [dict(DECISIONS[1], decision_owner=owner)])
+                self.folder.check()
+                self.assertEqual(self.folder.unnamed_owners(), [f"decisions.csv CDR-2.decision_owner: {owner}"])
+        named = dict(DECISIONS[1], decision_owner="Operations director and Harbour & Vale IT")
+        write_decisions(self.folder.root / "decisions.csv", [named])
+        self.assertEqual(self.folder.unnamed_owners(), [])
 
     def test_a_blocker_cannot_wait_for_a_finished_deliverable(self) -> None:
         done = {"status": "completed", "reason": "Accounts arrived", "since": "2027-02-04"}
