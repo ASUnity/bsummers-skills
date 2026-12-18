@@ -12,6 +12,7 @@
   --edge: #8A918B;           /* outlines that must reach 3:1 against white */
   --rule: #E5E0DF;
   --wash: #F8F5F0;           /* hover and inset ground on white */
+  --panel: #E9E5DF;          /* a box that holds white rows: never white on white */
   --done: #35683F;
   --done-tint: #E4EDE1;
   --active: #8A5212;
@@ -201,6 +202,7 @@ html { scroll-behavior: smooth; }
 }
 .marker-dot[data-status="completed"] { background: var(--done); border-color: var(--done); }
 .marker-dot[data-flag="overdue"] { border-color: var(--blocked); background: var(--blocked-tint); }
+.marker-dot[data-flag="ask"] { border-color: var(--ask); background: var(--ask-tint); }
 .marker-dot[data-kind="decision"] { border-radius: 2px; transform: translate(-50%, 0) rotate(45deg); }
 .g-markers .g-time { min-height: 0; }
 .collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 360ms var(--ease); }
@@ -247,8 +249,10 @@ td.name .sources, td.name .source-note { margin-top: 4px; }
 
 /* --- Decisions, blockers, risks ------------------------------------------------------------- */
 
-.records { display: grid; gap: 12px; }
-.record { padding: 18px 20px; }
+/* The decisions are information, so they are rows in one list, not cards that look pressable. */
+.records { border-radius: var(--radius-panel); background: var(--white); box-shadow: 0 0 0 1px var(--rule); }
+.record { padding: 18px 20px; border-top: 1px solid var(--rule); }
+.record:first-child { border-top: 0; }
 .record-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .record-id { color: var(--muted); font-size: 13px; font-weight: 700; }
 .record-title { flex: 1 1 320px; color: var(--dark); font-size: 16.5px; font-weight: 700; line-height: 1.35; }
@@ -359,6 +363,7 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
 .progress[data-status="blocked"] > span { background: var(--blocked); }
 .stage-body { margin: 0 8px 8px; padding: 2px 12px 4px; border-radius: 8px; background: var(--white); box-shadow: 0 0 0 1px rgba(27, 39, 29, .06); }
 .stage:not([data-status="not_started"]) .stage-body { background: rgba(255, 255, 255, .85); }
+.stage[data-status="not_started"] .stage-body { background: var(--idle-tint); box-shadow: none; }
 .stage-summary { padding: 6px 0; border-bottom: 1px solid var(--rule); color: var(--muted); font-size: 13px; line-height: 1.4; }
 .stage-body > .stage-summary:last-child { border-bottom: 0; }
 .steps li {
@@ -409,7 +414,7 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
 
 /* --- Folded blocks ---------------------------------------------------------------------------- */
 
-.block.fold { margin-top: 20px; padding-top: 0; border-top: 0; border-radius: var(--radius-panel); background: var(--white); box-shadow: var(--shadow); }
+.block.fold { margin-top: 20px; padding-top: 0; border-top: 0; border-radius: var(--radius-panel); background: var(--panel); }
 .block:not(.fold) + .fold { margin-top: 56px; }
 .block.fold + .block.fold { margin-top: 32px; }
 #decision-list { margin-top: 16px; }
@@ -419,7 +424,7 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
   border: 0; border-radius: var(--radius-panel); background: transparent; text-align: left; cursor: pointer;
   transition: background-color 160ms var(--ease);
 }
-@media (hover: hover) { .fold-head:hover { background: var(--wash); } }
+@media (hover: hover) { .fold-head:hover { background: rgba(27, 39, 29, .05); } }
 .fold-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
 .fold-name { font-size: 20px; }
 .fold-note { color: var(--muted); font-size: 14px; font-weight: 500; }
@@ -429,8 +434,6 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
 .fold-body h3 { margin: 16px 0 10px; font-size: 16px; }
 .fold-body h3:first-child { margin-top: 0; }
 .fold-body .card { box-shadow: 0 0 0 1px var(--rule); }
-.record[data-status="decided"] { box-shadow: inset 3px 0 0 var(--done), 0 0 0 1px var(--rule); }
-.record[data-status="open"] { box-shadow: inset 3px 0 0 var(--active-edge), 0 0 0 1px var(--rule); }
 .who-decides caption { padding: 14px 16px 0; color: var(--dark); font-size: 15px; font-weight: 700; text-align: left; }
 
 /* --- Responsive ------------------------------------------------------------------------------- */

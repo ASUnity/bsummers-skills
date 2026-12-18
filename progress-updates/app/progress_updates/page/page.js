@@ -242,11 +242,11 @@
     const groups = data.groups.map((group) => `<div class="g-row g-group"><div class="g-label"><h3>${esc(group.name)}</h3></div><div class="g-time"></div></div>${group.tasks.map(taskRow).join("")}`).join("");
     const markers = (title, items) => (items.length ? `<div class="g-row g-markers" data-markers>
         <div class="g-label"><span class="task-name">${esc(title)}</span></div>
-        <div class="g-time">${items.map((item) => `<span class="marker-dot" data-kind="${item.kind}" data-status="${esc(item.status)}" data-flag="${item.overdue ? "overdue" : ""}" style="left:${pct(item.date)}%"></span><span class="marker-label" data-at="${pct(item.date)}">${esc(item.name)}<small>${item.when ? esc(item.when) : shortDate(item.date)}${item.overdue ? ", overdue" : ""}</small></span>`).join("")}</div></div>` : "");
+        <div class="g-time">${items.map((item) => `<span class="marker-dot" data-kind="${item.kind}" data-status="${esc(item.status)}" data-flag="${item.overdue ? (item.theirs ? "ask" : "overdue") : ""}" style="left:${pct(item.date)}%"></span><span class="marker-label" data-at="${pct(item.date)}">${esc(item.name)}<small>${item.when ? esc(item.when) : shortDate(item.date)}${item.overdue ? (item.theirs ? ", past its date" : ", overdue") : ""}</small></span>`).join("")}</div></div>` : "");
     // Only dated items can sit on the chart; undated ones are listed beside the plan and under Deliverables.
     const ourMarkers = fromUs.filter((d) => d.due).map((d) => ({ kind: "deliverable", name: d.name, date: d.due, when: d.when, status: d.status, overdue: d.overdue }));
-    const clientMarkers = fromClient.filter((d) => d.due).map((d) => ({ kind: "deliverable", name: d.name, date: d.due, when: d.when, status: d.status, overdue: d.overdue }))
-      .concat(openDecisions.filter((d) => d.needed_by).map((d) => ({ kind: "decision", name: d.title, date: d.needed_by, status: null, overdue: d.overdue })))
+    const clientMarkers = fromClient.filter((d) => d.due).map((d) => ({ kind: "deliverable", name: d.name, date: d.due, when: d.when, status: d.status, overdue: d.overdue, theirs: true }))
+      .concat(openDecisions.filter((d) => d.needed_by).map((d) => ({ kind: "decision", name: d.title, date: d.needed_by, status: null, overdue: d.overdue, theirs: true })))
       .sort((a, b) => toDay(a.date) - toDay(b.date));
 
     const used = new Set(tasks.map((t) => t.status));
@@ -355,13 +355,13 @@
         <strong>Changes ${esc(ch.reverses)}</strong>, which had decided: ${esc(ch.reversed_decision)}
         <dl class="record-body"><div><dt>Asked for by</dt><dd>${esc(ch.requested_by)}, <span class="num">${midDate(ch.requested_on)}</span></dd></div>
         <div><dt>Extra work</dt><dd>${ch.rework_days === null ? "Not yet estimated" : plural(ch.rework_days, "day", "days")}</dd></div>
-        ${ch.late ? `<div><dt>Timing</dt><dd>After ${esc(ch.reverses)} was fixed at ${esc(ch.late_gate)}</dd></div>` : ""}</dl></div>` : "";
+        ${ch.late ? `<div><dt>Timing</dt><dd>After ${esc(ch.reverses)} was fixed at <span class="num">${esc(ch.late_gate)}</span></dd></div>` : ""}</dl></div>` : "";
     const flags = [
       d.overdue ? lateFlag(true) : "",
-      ch && ch.late ? flag("late", "Late change") : "",
+      ch && ch.late ? flag("check", "Late change") : "",
       d.decided_by_someone_else ? flag("check", "Not decided by its owner") : "",
     ].join("");
-    return `<article class="card record" data-status="${esc(d.status)}"><div class="record-head"><span class="record-id">${esc(d.id)}</span><span class="record-title">${esc(d.title)}</span><span class="chips">${flags}${decisionChip(d.status)}</span></div>
+    return `<article class="record" data-status="${esc(d.status)}"><div class="record-head"><span class="record-id">${esc(d.id)}</span><span class="record-title">${esc(d.title)}</span><span class="chips">${flags}${decisionChip(d.status)}</span></div>
       ${d.decision ? `<p class="decision-text">${esc(d.decision)}</p>` : ""}${changeBox}
       <dl class="record-body">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl></article>`;
   }

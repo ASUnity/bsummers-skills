@@ -135,8 +135,13 @@ decision markers read this file.
 
 The record is how the client is held to its decisions, so keep it exact:
 
-- **One owner per decision,** a named person or people, so the client knows whom to ask without
-  a round of finding out. Take the name from the issue or meeting that raised the decision ("agree
+- **Only the client's decisions.** The record exists so a decision has one person at the client
+  to point to, and a later reversal by someone else there shows as a change with its cost. A
+  decision the team makes itself is not a row here, even when it is labelled a decision in Linear:
+  it belongs in the project's own design records. When the sources show the team deciding ("agree
+  the design with the tech lead"), ask whether the client must decide anything, and record only that.
+- **One owner per decision,** the named person or people at the client who make it and are held
+  to it, so the client knows whom to ask without a round of finding out. Take the name from the issue or meeting that raised the decision ("agree
   the design with Sam", "the head of product decides"), then from the who-decides table, and ask
   only when neither says. When nobody knows yet, the organisation will do: `check` lists every
   owner given only as an organisation, and the next grilling asks for the name.
