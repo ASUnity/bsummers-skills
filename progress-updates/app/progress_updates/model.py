@@ -346,7 +346,17 @@ def read_decisions(path: Path, c: Check) -> list[dict[str, str]]:
     return rows
 
 
-def check_decisions(rows: list[dict[str, str]], plan: dict[str, Any], c: Check,
+def _named_people(value: str, client: str, path: str, c: Check) -> None:
+    """Fail an owner or decider given only as an organisation: the client must know whom to ask."""
+    text = value.casefold()
+    # Longest first, so "Unity Advisory" is taken whole and a client named "A & B" is not split.
+    for organisation in sorted({client.casefold(), "unity advisory", "unity"}, key=len, reverse=True):
+        text = re.sub(rf"\b{re.escape(organisation)}\b", "\0", text)
+    if "\0" in {part.strip() for part in re.split(r",|&|/|\band\b", text)}:
+        c.fail(path, f"'{value}' names an organisation: name the person or people who decide")
+
+
+def check_decisions(rows: list[dict[str, str]], plan: dict[str, Any], client: str, c: Check,
                     where: str = "decisions.csv") -> None:
     """Check the decision record against a checked plan.
 
@@ -367,6 +377,8 @@ def check_decisions(rows: list[dict[str, str]], plan: dict[str, Any], c: Check,
         status = c.one_of(row["status"], DECISION_STATUSES, f"{path}.status")
         for column in ("title", "decision_owner", "source"):
             c.text(row[column], f"{path}.{column}")
+        for column in ("decision_owner", "decided_by"):
+            _named_people(row[column], client, f"{path}.{column}", c)
         for column in ("needed_by", "decided_on", "requested_on"):
             if row[column]:
                 c.day(row[column], f"{path}.{column}")
@@ -515,7 +527,7 @@ def check_update(update: Any, current_plan: dict[str, Any], project: dict[str, A
         rows = c.array(update.get("decisions"), f"{where}.decisions")
         if all(isinstance(r, dict) and set(r) == set(DECISION_COLUMNS)
                and all(isinstance(v, str) for v in r.values()) for r in rows):
-            check_decisions(rows, plan, c, f"{where}.decisions")
+            check_decisions(rows, plan, project["client"], c, f"{where}.decisions")
         else:
             c.fail(f"{where}.decisions", "each row must have exactly the decision record's columns, as text")
 

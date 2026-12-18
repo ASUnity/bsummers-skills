@@ -215,7 +215,7 @@
     const asks = askItems.length + questionItems.length + decisionItems.length + fromClient.filter((d) => d.status !== "completed").length;
     return `<aside class="rail" aria-labelledby="rail-title"><h2 id="rail-title">What we need from ${esc(client)}</h2>
       ${asks ? "" : `<p class="rail-clear">${icon("completed")}Nothing is waiting on ${esc(client)} right now.</p>`}
-      ${group("Needed to keep moving", askItems)}${group(`${esc(client)}'s work`, workItems, fromClient.length)}${group("Decisions needed", decisionItems)}${group("Questions", questionItems)}
+      ${group("Blockers", askItems)}${group(`${esc(client)}'s work`, workItems, fromClient.length)}${group("Decisions needed", decisionItems)}${group("Questions", questionItems)}
       ${group("Other blockers and risks", ourBlockers.concat(riskItems))}</aside>`;
   }
 
@@ -383,7 +383,6 @@
 
   function deliverablesFold() {
     const table = (items, side) => {
-      if (!items.length) return `<div class="card empty">No deliverables are planned from ${side === "client" ? esc(client) : "Unity"}.</div>`;
       const rows = items.map((d) => {
         const status = `<span class="chips">${chip(d.status)}${d.overdue ? lateFlag(side === "client") : ""}${changedFlag(d)}</span>`;
         const owner = side === "client" ? `<span class="sub">${esc(d.owner)}</span>` : "";
@@ -391,10 +390,13 @@
       }).join("");
       return `<div class="card table-card"><table><thead><tr><th scope="col">Deliverable</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     };
-    const overdue = data.deliverables.filter((d) => d.overdue).length;
-    return fold("deliverables", "Deliverables both ways",
-      `${plural(fromUs.length, "from Unity", "from Unity")}, ${fromClient.length} from ${esc(client)}${overdue ? `, ${overdue} overdue` : ""}`,
-      `<div class="two-col"><section><h3>From Unity</h3>${table(fromUs, "unity")}</section><section><h3>From ${esc(client)}</h3>${table(fromClient, "client")}</section></div>`);
+    // A side with nothing to hand over is left out, so the two are never set against each other as a score.
+    const sides = [[fromUs, "unity", "Unity"], [fromClient, "client", client]].filter(([items]) => items.length);
+    if (!sides.length) return "";
+    const note = sides.map(([items, , name]) => `${items.length} from ${esc(name)}`).join(", ");
+    const sections = sides.map(([items, side, name]) => `<section><h3>From ${esc(name)}</h3>${table(items, side)}</section>`).join("");
+    return fold("deliverables", sides.length === 2 ? "Deliverables both ways" : "Deliverables", note,
+      sides.length === 2 ? `<div class="two-col">${sections}</div>` : sections);
   }
 
   const MOVED = [

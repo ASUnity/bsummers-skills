@@ -76,7 +76,7 @@ class ProgressFolder:
         c.raise_if_any()
         rows = self.decisions(c)
         c.raise_if_any()
-        check_decisions(rows, plan, c)
+        check_decisions(rows, plan, project["client"], c)
         c.raise_if_any()
 
         previous: tuple[str, dict[str, Any]] | None = None

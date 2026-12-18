@@ -377,6 +377,16 @@ class EdgeTest(FolderTest):
         self.assertEqual(view["questions"], [{"id": "intro-line", "question": "Approve the intro line",
                                               "answer_owner": None, "unlocks": None}])
 
+    def test_a_decision_owner_is_a_person_not_an_organisation(self) -> None:
+        for owner in ("Harbour & Vale", "Unity and Harbour & Vale", "unity advisory"):
+            with self.subTest(owner=owner):
+                rows = [dict(DECISIONS[1], decision_owner=owner)]
+                write_decisions(self.folder.root / "decisions.csv", rows)
+                self.assertIn("names an organisation", self.problems())
+        rows = [dict(DECISIONS[1], decision_owner="Operations director and Harbour & Vale IT")]
+        write_decisions(self.folder.root / "decisions.csv", rows)
+        self.folder.check()
+
     def test_a_blocker_cannot_wait_for_a_finished_deliverable(self) -> None:
         done = {"status": "completed", "reason": "Accounts arrived", "since": "2027-02-04"}
         self.edit("updates/draft.json", lambda d: d["overrides"].update({"test-accounts": done}))

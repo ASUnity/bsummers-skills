@@ -89,7 +89,8 @@ the reading is finished.
    so ask what it asked: the ticks, statuses held by hand, the headline and changes, blockers,
    decisions and questions. Owners, dates, what a blocker holds up, what a question unlocks: propose
    them from the sources for a yes or no, and leave them out when nobody knows. Only the summary
-   and side of a blocker, and the words of a question, are required.
+   and side of a blocker, and the words of a question, are required. The one exception is a
+   decision's owner, which is always a named person (see Decisions).
    - **Ticks to confirm.** A sub-task whose issues disagree with each other or with its name, an
      override `tick` named, an item whose issues are all cancelled, a Linear state that looks stale.
    - **What moved outside Linear,** from the code and the meetings: access granted, approvals, work
@@ -132,8 +133,13 @@ decision markers read this file.
 
 The record is how the client is held to its decisions, so keep it exact:
 
-- **One owner per decision,** a named person. Record who else was consulted. If someone other
-  than the owner decided, record who actually did: the page flags it.
+- **One owner per decision,** a named person or people, so the client knows whom to ask without
+  a round of finding out. Never just the organisation (the client's name, or "Unity"): `check`
+  refuses it. Take the name from the issue or meeting that raised the decision ("agree the design
+  with Sam", "the head of product decides"), then from the who-decides table, and ask only when
+  neither says.
+  Record who else was consulted. If someone other than the owner decided, record who actually
+  did: the page flags it.
 - **A reversal is a change.** Record who asked for it and when, and the extra work it caused in
   days (`rework_days`), estimated with the person who built the work being undone. Leave it empty
   until it is estimated, and ask for the estimate in the next grilling. Never record money.
