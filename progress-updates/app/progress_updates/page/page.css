@@ -20,6 +20,9 @@
   --idle-tint: #EFEBE5;
   --blocked: #A8322D;
   --blocked-tint: #F9E3E1;
+  --ask: #8E2F7F;             /* what the client is asked for: the brand pink, deepened to read on its tint */
+  --ask-tint: #FCE6F8;
+  --ask-edge: #EBB3E2;
   --radius-control: 6px;
   --radius-panel: 12px;
   --shadow: 0 1px 2px rgba(27, 39, 29, .06), 0 0 0 1px rgba(27, 39, 29, .06);
@@ -108,9 +111,11 @@ html { scroll-behavior: smooth; }
 .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .chip[data-status="completed"] { background: var(--done-tint); color: var(--done); }
 .chip[data-status="in_progress"] { background: var(--active-tint); color: var(--active); }
-.chip[data-status="blocked"], .chip[data-flag="late"], .chip[data-flag="overdue"], .chip[data-flag="waiting"] {
+.chip[data-status="blocked"], .chip[data-flag="late"], .chip[data-flag="overdue"] {
   background: var(--blocked-tint); color: var(--blocked);
 }
+.chip[data-flag="ask"] { background: var(--ask-tint); color: var(--ask); }
+.chip[data-flag="check"] { background: var(--active-tint); color: var(--active); }
 .chip[data-flag="changed"] { background: #E3ECF7; color: #2B5486; }
 .chip[data-flag="changed"]::before, .chip[data-flag="count"]::before { display: none; }
 .chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
@@ -288,6 +293,7 @@ td.name .sources, td.name .source-note { margin-top: 4px; }
 .state-icon[data-status="completed"] { color: var(--done); }
 .state-icon[data-status="in_progress"] { color: var(--active); }
 .state-icon[data-status="blocked"] { color: var(--blocked); }
+.state-icon[data-status="ask"] { color: var(--ask); }
 
 /* --- Top: headline, phase tiles, this week ---------------------------------------------------- */
 
@@ -384,6 +390,8 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
 .rail-note { color: var(--body); font-size: 13.5px; }
 .rail-note strong { color: var(--dark); }
 .rail-item[data-tone="blocked"] .rail-note { color: var(--blocked); font-weight: 500; }
+.rail-item[data-tone="ask"] { background: var(--ask-tint); border-top-color: var(--ask-edge); }
+.rail-item[data-tone="ask"] .rail-note { color: var(--ask); font-weight: 500; }
 .rail-done { border-top: 1px solid var(--rule); background: var(--done-tint); }
 .rail-done:first-child { border-top: 0; }
 .rail-done-head {

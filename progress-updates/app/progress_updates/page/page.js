@@ -47,11 +47,15 @@
     in_progress: `<circle cx="8" cy="8" r="6.7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 1.3a6.7 6.7 0 0 1 0 13.4z" fill="currentColor"/>`,
     not_started: `<circle cx="8" cy="8" r="6.7" fill="none" stroke="currentColor" stroke-width="1.6"/>`,
     blocked: `<circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M4.6 8h6.8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>`,
+    // An ask of the client: a next step, never an alarm.
+    ask: `<circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M4.7 8h6.1M8.5 5.5L11 8l-2.5 2.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`,
   };
   const icon = (status) => `<svg class="state-icon" data-status="${esc(status)}" viewBox="0 0 16 16" aria-hidden="true">${ICON[status]}</svg>`;
   const chip = (status) => (status ? `<span class="chip" data-status="${esc(status)}">${STATUS[status]}</span>` : "");
   const flag = (kind, text) => `<span class="chip" data-flag="${kind}">${esc(text)}</span>`;
   const changedFlag = (item) => (item.changed ? flag("changed", "Moved this week") : "");
+  // What the client owes is asked for warmly: their late items wear the ask colour, ours stay red.
+  const lateFlag = (clientOwned) => (clientOwned ? flag("ask", "Past its date") : flag("overdue", "Overdue"));
   const DECISION = {
     open: ["in_progress", "Open"], decided: ["completed", "Decided"],
     reopened: ["not_started", "Reopened"], withdrawn: ["not_started", "Withdrawn"],
@@ -145,7 +149,7 @@
       progress,
       task.status !== "completed" ? `<span>Due <span class="num">${shortDate(task.end)}</span></span>` : "",
       task.late ? flag("late", "Late") : "",
-      task.waiting_on_client.length ? flag("waiting", `Waiting on ${client}`) : "",
+      task.waiting_on_client.length ? flag("ask", `Waiting on ${client}`) : "",
       changedFlag(task),
     ].join("");
     const title = `<span class="stage-title">${icon(task.status)}<span class="stage-name">${esc(task.name)}<span class="visually-hidden">, ${STATUS[task.status]}</span></span></span>`;
@@ -164,12 +168,17 @@
 
   // --- The side column: blockers, what the client owes, questions, decisions -----------------
 
+  // A client blocker says what it unlocks and since when; one of ours says what it holds up and for how long.
   function waitText(b) {
+    const ask = b.side === "client";
     const parts = [];
-    if (b.waiting_days !== null) parts.push(b.waiting_days > 0 ? `Blocking us for ${howLong(b.waiting_days)}` : "Blocking us from today");
-    if (b.holds_up.length) parts.push(`${parts.length ? "holding" : "Holding"} up ${esc(b.holds_up.join(", "))}`);
-    const lead = parts.length ? `${parts.join(", ")}.` : "";
-    return [lead, b.why_it_matters ? esc(b.why_it_matters) : ""].filter(Boolean).join(" ");
+    if (b.holds_up.length) parts.push(`${ask ? "Unlocks" : "Holding up"} ${esc(b.holds_up.join(", "))}.`);
+    if (b.since) {
+      parts.push(ask ? `Open since <span class="num">${shortDate(b.since)}</span>.`
+        : `Blocking us ${b.waiting_days > 0 ? `for ${howLong(b.waiting_days)}` : "from today"}.`);
+    }
+    if (b.why_it_matters) parts.push(esc(b.why_it_matters));
+    return parts.join(" ");
   }
 
   function railItem(status, title, meta, note, tone = "") {
@@ -179,14 +188,16 @@
   }
 
   function rail() {
-    const blockerItems = data.blockers.map((b) => railItem("blocked", esc(b.summary),
-      [b.owner ? `<span>${esc(b.owner)}</span>` : "", b.side !== "client" ? `<span>${b.side === "unity" ? "On our side" : "Outside both teams"}</span>` : ""],
-      waitText(b), "blocked"));
+    const owner = (b) => (b.owner ? `<span>${esc(b.owner)}</span>` : "");
+    const askItems = data.blockers.filter((b) => b.side === "client")
+      .map((b) => railItem("ask", esc(b.summary), [owner(b)], waitText(b), "ask"));
+    const ourBlockers = data.blockers.filter((b) => b.side !== "client").map((b) => railItem("blocked", esc(b.summary),
+      [owner(b), `<span>${b.side === "unity" ? "On our side" : "Outside both teams"}</span>`], waitText(b), "blocked"));
     // Open work first, soonest first; finished work folds into one ticked line, as finished stages do.
     const openWork = fromClient.filter((d) => d.status !== "completed")
       .sort((a, b) => Number(b.overdue) - Number(a.overdue) || byDate(a.due) - byDate(b.due))
       .map((d) => railItem(d.status, esc(d.name),
-        [d.overdue ? flag("overdue", "Overdue") : "", d.blockers.length ? flag("waiting", "Blocking us") : "",
+        [d.overdue ? lateFlag(true) : "", d.blockers.length ? flag("ask", "Needed now") : "",
           `<span>${esc(d.owner)}</span>`, `<span>${dueLine("Due", d, "due")}</span>`], ""));
     const doneWork = fromClient.filter((d) => d.status === "completed").map((d) => railItem("completed", esc(d.name), [], "", "done"));
     const workItems = doneWork.length ? openWork.concat(`<li class="rail-done">
@@ -195,16 +206,17 @@
     const questionItems = data.questions.map((q) => railItem("not_started", esc(q.question),
       [q.answer_owner ? `<span>Who can answer: ${esc(q.answer_owner)}</span>` : ""], q.unlocks ? `Unlocks: ${esc(q.unlocks)}` : ""));
     const decisionItems = openDecisions.map((d) => railItem("in_progress", esc(d.title),
-      [d.overdue ? flag("overdue", "Overdue") : "", `<span>${esc(d.decision_owner)}</span>`, `<span>${dueLine("Needed by", d, "needed_by")}</span>`],
+      [d.overdue ? lateFlag(true) : "", `<span>${esc(d.decision_owner)}</span>`, `<span>${dueLine("Needed by", d, "needed_by")}</span>`],
       d.unlocks ? `Unlocks: ${esc(d.unlocks)}` : ""));
     const riskItems = data.risks.map((r) => railItem("in_progress", esc(r.summary), [`<span>${esc(r.owner)}</span>`],
       `${esc(r.impact)} <strong>What we're doing:</strong> ${esc(r.mitigation)}`, "risk"));
 
     const group = (title, items, count = items.length) => (items.length ? `<section class="rail-group"><h3>${title} <span class="rail-count num">${count}</span></h3><ul class="rail-list">${items.join("")}</ul></section>` : "");
-    const asks = blockerItems.length + questionItems.length + decisionItems.length + fromClient.filter((d) => d.status !== "completed").length;
+    const asks = askItems.length + questionItems.length + decisionItems.length + fromClient.filter((d) => d.status !== "completed").length;
     return `<aside class="rail" aria-labelledby="rail-title"><h2 id="rail-title">What we need from ${esc(client)}</h2>
       ${asks ? "" : `<p class="rail-clear">${icon("completed")}Nothing is waiting on ${esc(client)} right now.</p>`}
-      ${group("Blockers", blockerItems)}${group(`${esc(client)}'s work`, workItems, fromClient.length)}${group("Decisions needed", decisionItems)}${group("Questions", questionItems)}${group("Risks we're watching", riskItems)}</aside>`;
+      ${group("Needed to keep moving", askItems)}${group(`${esc(client)}'s work`, workItems, fromClient.length)}${group("Decisions needed", decisionItems)}${group("Questions", questionItems)}
+      ${group("Other blockers and risks", ourBlockers.concat(riskItems))}</aside>`;
   }
 
   // --- Timeline (Gantt) ----------------------------------------------------------------------
@@ -346,9 +358,9 @@
         <div><dt>Extra work</dt><dd>${ch.rework_days === null ? "Not yet estimated" : plural(ch.rework_days, "day", "days")}</dd></div>
         ${ch.late ? `<div><dt>Timing</dt><dd>After ${esc(ch.reverses)} was fixed at ${esc(ch.late_gate)}</dd></div>` : ""}</dl></div>` : "";
     const flags = [
-      d.overdue ? flag("overdue", "Overdue") : "",
+      d.overdue ? lateFlag(true) : "",
       ch && ch.late ? flag("late", "Late change") : "",
-      d.decided_by_someone_else ? flag("waiting", "Not decided by its owner") : "",
+      d.decided_by_someone_else ? flag("check", "Not decided by its owner") : "",
     ].join("");
     return `<article class="card record" data-status="${esc(d.status)}"><div class="record-head"><span class="record-id">${esc(d.id)}</span><span class="record-title">${esc(d.title)}</span><span class="chips">${flags}${decisionChip(d.status)}</span></div>
       ${d.decision ? `<p class="decision-text">${esc(d.decision)}</p>` : ""}${changeBox}
@@ -373,7 +385,7 @@
     const table = (items, side) => {
       if (!items.length) return `<div class="card empty">No deliverables are planned from ${side === "client" ? esc(client) : "Unity"}.</div>`;
       const rows = items.map((d) => {
-        const status = `<span class="chips">${chip(d.status)}${d.overdue ? flag("overdue", "Overdue") : ""}${changedFlag(d)}</span>`;
+        const status = `<span class="chips">${chip(d.status)}${d.overdue ? lateFlag(side === "client") : ""}${changedFlag(d)}</span>`;
         const owner = side === "client" ? `<span class="sub">${esc(d.owner)}</span>` : "";
         return `<tr><td class="name">${esc(d.name)}${owner}${d.task ? `<span class="sub">Part of ${esc(d.task)}</span>` : ""}${sources(d.source)}</td><td class="due">${due(d, "due")}</td><td>${status}</td></tr>`;
       }).join("");
