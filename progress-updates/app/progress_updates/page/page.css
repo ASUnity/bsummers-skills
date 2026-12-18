@@ -469,6 +469,7 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
   .rail > h2, .rail-clear { grid-column: 1 / -1; }
   h2, h3, .block-head, .phase-head, .plan-head { break-after: avoid; }
   #decisions { break-inside: avoid; }
+  .footer { display: none; }
   .card, .gantt-wrap, .fold, .rail-list { box-shadow: none; border: 1px solid var(--rule); }
   .gantt-wrap { overflow: visible; }
   .gantt { min-width: 0; --label: 210px; }

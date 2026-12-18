@@ -376,7 +376,7 @@
     const all = data.decisions.slice().sort((a, b) => order[a.status] - order[b.status] || byDate(b.decided_on) - byDate(a.decided_on));
     return `<section class="block" id="decisions"><div class="block-head"><h2>Decision record</h2><p>What ${esc(client)} has decided, who decided it and when, and what is still open.</p></div>
       ${decisionSummary()}${whoDecides()}</section>
-      ${fold("decision-list", `Every decision <span class="num">(${data.decisions.length})</span>`, "", `<div class="records">${all.map(decisionRecord).join("")}</div>`)}`;
+      ${fold("decision-list", `Every decision <span class="num">(${data.decisions.length})</span>`, "", `<div class="records">${all.map(decisionRecord).join("")}</div>`, true)}`;
   }
 
   // --- Deliverables and history (folded) -----------------------------------------------------
