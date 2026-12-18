@@ -137,7 +137,7 @@
           <span class="phase-count" data-status="${state}">${icon(state)}${done === group.tasks.length ? "Complete" : `${done} of ${group.tasks.length} complete`}</span></div>
         <div class="stage-grid">${group.tasks.map(stageCard).join("")}</div></section>`;
     }).join("");
-    return `<section class="block plan" id="plan"><div class="plan-head"><h2>Delivery plan</h2><div class="legend" aria-label="Key">${legend}</div>
+    return `<section class="plan" id="plan"><div class="plan-head"><h2>Delivery plan</h2><div class="legend" aria-label="Key">${legend}</div>
         ${anySteps ? `<button class="button" type="button" data-action="expand-all" aria-pressed="false">Show every step</button>` : ""}</div>${phases}</section>`;
   }
 
@@ -213,11 +213,10 @@
 
     const group = (title, items, count = items.length) => (items.length ? `<section class="rail-group"><h3>${title} <span class="rail-count num">${count}</span></h3><ul class="rail-list">${items.join("")}</ul></section>` : "");
     const asks = askItems.length + questionItems.length + decisionItems.length + fromClient.filter((d) => d.status !== "completed").length;
-    // Its own section after the plan, so the client sees progress first and the asks together.
-    return `<section class="block asks" id="asks"><div class="block-head"><h2>What we need from ${esc(client)}</h2></div>
+    return `<aside class="rail" aria-labelledby="rail-title"><h2 id="rail-title">What we need from ${esc(client)}</h2>
       ${asks ? "" : `<p class="rail-clear">${icon("completed")}Nothing is waiting on ${esc(client)} right now.</p>`}
-      <div class="asks-grid">${group("Blockers", askItems)}${group(`${esc(client)}'s work`, workItems, fromClient.length)}${group("Decisions needed", decisionItems)}${group("Questions", questionItems)}
-      ${group("Other blockers and risks", ourBlockers.concat(riskItems))}</div></section>`;
+      ${group("Blockers", askItems)}${group(`${esc(client)}'s work`, workItems, fromClient.length)}${group("Decisions needed", decisionItems)}${group("Questions", questionItems)}
+      ${group("Other blockers and risks", ourBlockers.concat(riskItems))}</aside>`;
   }
 
   // --- Timeline (Gantt) ----------------------------------------------------------------------
@@ -465,7 +464,9 @@
         <button class="mast-button" type="button" data-action="print">Print or save as PDF</button></div>
     </div></header>
     <main>${top()}
-      ${timeline()}${plan()}${rail()}${decisionsBlock()}${deliverablesFold()}${historyFold()}
+      ${timeline()}
+      <div class="layout">${plan()}${rail()}</div>
+      ${decisionsBlock()}${deliverablesFold()}${historyFold()}
     </main>
     <footer class="footer"><span>${stamp}</span><span>${linearLink}</span></footer>`;
   document.title = `${client}: ${data.project.name} - ${isDraft ? "draft update" : "update"}, ${midDate(update.as_of)}`;

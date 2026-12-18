@@ -19,7 +19,7 @@ One page, talked through top to bottom:
 | Top | The headline, the week, how many stages are complete, the next milestone, one tile per phase with a bar per stage, and what changed since the last update |
 | Timeline | The plan as a Gantt chart by week, with milestones, both sides' deliverables and decision dates, a today line, and the original dates where a task has moved |
 | Delivery plan | Every stage as a card tinted by its state (green complete, amber in progress, red blocked, white not started), with its steps ticked. Finished stages start folded, so the room sees what is left; one click, or "Show every step", opens them |
-| What we need from the client | Its own section after the plan, in a calm blue rather than red: blockers on their side and what each unlocks, their own work (finished items fold into one line), decisions needed and questions, then other blockers and risks |
+| Beside the plan | What we need from the client, where the old app had it, in a calm blue rather than red: blockers on their side and what each unlocks, their own work (finished items fold into one line), decisions needed and questions, then other blockers and risks. On a phone it follows the plan |
 | Decision record | Decisions made and still open, changes after a decision and the extra days they cost, who decides what; every decision folds open below |
 | Folded at the end | Deliverables (a side with none is left out), and earlier updates with what moved each week and how dates have moved |
 
