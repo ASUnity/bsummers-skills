@@ -32,10 +32,16 @@ def main(argv: list[str] | None = None) -> int:
     tick = step("tick", "record this week's Linear issue states in the draft")
     tick.add_argument("states", type=Path, help='JSON file of {"UA-12": "completed", ...}')
     records = step("records", "snapshot the client decision and key dates registers into the draft")
-    records.add_argument("--cdr", type=Path, metavar="PATH",
-                         help="the client decision register, docs/cdr/register.csv; omitted means none")
-    records.add_argument("--key-dates", type=Path, metavar="PATH",
-                         help="the key dates register, docs/cdr/key_dates.csv; omitted means none")
+    cdr = records.add_mutually_exclusive_group()
+    cdr.add_argument("--cdr", type=Path, metavar="PATH",
+                     help="the client decision register, docs/cdr/register.csv")
+    cdr.add_argument("--no-cdr", action="store_true",
+                     help="the project has no client decision register; needed if the draft holds rows from one")
+    key_dates = records.add_mutually_exclusive_group()
+    key_dates.add_argument("--key-dates", type=Path, metavar="PATH",
+                           help="the key dates register, docs/cdr/key_dates.csv")
+    key_dates.add_argument("--no-key-dates", action="store_true",
+                           help="the project has no key dates register; needed if the draft holds rows from one")
     records.add_argument("--ddr", type=Path, metavar="PATH",
                          help="the DDR register, docs/ddr/register.csv; needed when a CDR names DDRs")
     step("moved", "print what moved in the draft since the last published update, as JSON")
@@ -65,7 +71,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Review override '{item_id}': its Linear issues have moved since the last update.")
             print("Recorded this week's Linear states.")
         elif args.step == "records":
-            snapshot = folder.records(args.cdr, args.key_dates, args.ddr, now)
+            snapshot = folder.records(args.cdr, args.key_dates, args.ddr, now, no_cdr=args.no_cdr,
+                                      no_key_dates=args.no_key_dates)
             print(f"Recorded {len(snapshot['cdrs'])} client decision rows and {len(snapshot['key_dates'])} key dates.")
         elif args.step == "moved":
             print(json.dumps(moved_in_draft(folder), indent=2, ensure_ascii=False))

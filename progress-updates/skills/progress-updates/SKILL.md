@@ -28,7 +28,7 @@ uv run --project <app> progress-updates <step> docs/progress
 | `check` | Checks every file against the data contract and lists every problem |
 | `start --as-of <date>` | Begins this week's draft from the last published update |
 | `tick docs/progress <states.json>` | Records this week's Linear state for every issue the plan names (the states file goes after the folder) |
-| `records docs/progress [--cdr F] [--key-dates F] [--ddr F]` | Reads the client decision, key dates and DDR registers and keeps a copy in the draft; it never writes them |
+| `records docs/progress [--cdr F \| --no-cdr] [--key-dates F \| --no-key-dates] [--ddr F]` | Reads the client decision, key dates and DDR registers and keeps a copy in the draft; it never writes them |
 | `moved` | Prints what moved since the last published update |
 | `build --out <folder>` | Writes the client page once an update is published, and the internal page; lists anything that stopped a page |
 | `publish` | Freezes the draft as this week's published update |
@@ -89,7 +89,8 @@ the reading is finished.
    project's records branch to files outside the folder, for example
    `git show origin/<records branch>:docs/cdr/register.csv > <file>`, and run `records` with them. The
    branch is named in the project's `CLAUDE.md`; ask if it is not. A register the project does not have
-   is left out. `records` refuses a malformed row: report it to the user, since only the skill that
+   is passed as `--no-cdr` or `--no-key-dates`. `records` refuses a malformed row, and a register that
+   has lost a decision an earlier update showed: report either to the user, since only the skill that
    writes the register may fix it.
 4. **Tick.** Write `{issue: state type}` for every issue the plan names to a file outside the folder
    and run `tick`. It refuses a plan issue with no state: fetch that issue rather than guess. It

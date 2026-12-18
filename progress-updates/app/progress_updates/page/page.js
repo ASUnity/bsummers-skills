@@ -287,7 +287,8 @@
   // A key date's bar runs from delivery to the end of the client's review; a hollow mark shows the date first agreed.
   function keyDateRow(k) {
     const state = KEY_DATE[k.status];
-    const slip = k.slip_days ? flag("check", `${k.slip_days > 0 ? "Later" : "Earlier"} than agreed by ${howLong(Math.abs(k.slip_days))}`) : "";
+    // A late delivery is ours, so it stays red; a slip agreed with the client is amber.
+    const slip = [k.delivery_overdue ? lateFlag(false) : "", k.slip_days ? flag("check", `${k.slip_days > 0 ? "Later" : "Earlier"} than agreed by ${howLong(Math.abs(k.slip_days))}`) : ""].join("");
     const agreed = k.slip_days ? `<span class="agreed-mark" style="left:${pct(k.planned_on)}%" title="Agreed for ${shortDate(k.planned_on)}"></span>` : "";
     const said = `${{ planned: "Planned", delivered: "Delivered", reviewed: "Reviewed" }[k.status]}. Delivery ${shortDate(k.deliver_on)}, review by ${shortDate(k.review_by)}${k.slip_days ? `, first agreed for ${shortDate(k.planned_on)}` : ""}.`;
     return `<div class="g-row g-task"><div class="g-label"><span class="task-name">${icon(state)}${esc(k.deliverable)}</span>${slip ? `<span class="task-meta">${slip}</span>` : ""}</div>
@@ -440,7 +441,7 @@
   const MOVED = [
     ["completed", "Completed"], ["started", "Started"], ["blocked", "Blocked"], ["unblocked", "No longer blocked"],
     ["went_back", "Moved back"], ["replanned", "Dates moved"], ["added", "Added to the plan"], ["removed", "Removed from the plan"],
-    ["decided", "Decided"], ["new_decisions", "New decisions to make"], ["changed", "Decisions changed"],
+    ["decided", "Decided"], ["new_decisions", "New decisions to make"], ["changed", "Decisions changed"], ["key_dates", "Key dates"],
     ["blockers_raised", "Blockers raised"], ["blockers_cleared", "Blockers cleared"],
   ];
 
@@ -455,6 +456,11 @@
     if (key === "went_back") return `<li>${esc(item.name)} <span class="sub">${STATUS[item.was]} to ${STATUS[item.now].toLowerCase()}</span></li>`;
     if (key === "decided") return `<li>${esc(item.subject)} <span class="sub">${esc(item.decision)}</span></li>`;
     if (key === "new_decisions") return `<li>${esc(item.subject)} <span class="sub">${item.decide_by ? `Decide by <span class="num">${shortDate(item.decide_by)}</span>` : NO_DATE}</span></li>`;
+    if (key === "key_dates") {
+      const moved = item.was_deliver_on && item.was_deliver_on !== item.deliver_on ? `Delivery ${shortDate(item.was_deliver_on)} to ${shortDate(item.deliver_on)}` : "";
+      const status = item.was_status !== item.status ? (item.was_status ? `${item.was_status} to ${item.status}` : `Added, ${item.status}`) : "";
+      return `<li>${esc(item.deliverable)} <span class="sub">${[moved, status].filter(Boolean).join("; ")}</span></li>`;
+    }
     if (key === "changed") return `<li>${esc(item.subject)} <span class="sub">${esc(item.id)} changes ${esc(item.supersedes)}${item.decision ? `: ${esc(item.decision)}` : ""}</span></li>`;
     if (key.startsWith("blockers")) return `<li>${esc(item.summary)}</li>`;
     return `<li>${esc(item.name)}${item.task ? ` <span class="sub">${esc(item.task)}</span>` : ""}</li>`;
@@ -528,6 +534,10 @@
       if (match) matches += 1;
     });
     app.querySelector(".filter-empty").hidden = matches > 0;
+    // When every match is a settled decision, open that fold so the matches are not hidden behind it.
+    const settledHead = app.querySelector("[aria-controls=settled-decisions]");
+    const visible = (selector) => [...app.querySelectorAll(selector)].some((record) => !record.hidden);
+    if (settledHead && visible("#settled-decisions .record") && !visible("#decision-list .records > .record")) toggle(settledHead, true);
   });
 
   app.addEventListener("click", (event) => {

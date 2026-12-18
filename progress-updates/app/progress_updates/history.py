@@ -9,16 +9,18 @@ from typing import Any
 _DATE_KEYS = {"task": ("start", "end"), "deliverable": ("due",), "milestone": ("date",)}
 _ORDER = {"not_started": 0, "in_progress": 1, "blocked": 1, "completed": 2}
 MOVED_KEYS = ("completed", "started", "blocked", "unblocked", "went_back", "replanned", "added",
-              "removed", "decided", "new_decisions", "changed", "blockers_raised", "blockers_cleared")
+              "removed", "decided", "new_decisions", "changed", "key_dates", "blockers_raised",
+              "blockers_cleared")
 
 
 @dataclass(frozen=True)
 class Snapshot:
-    """One update with everything needed to compare it: its plan, statuses, CDR rows and blockers."""
+    """One update with everything needed to compare it: its plan, statuses, register rows and blockers."""
 
     plan: dict[str, Any]
     statuses: dict[str, dict[str, Any]]
     cdrs: list[dict[str, str]]
+    key_dates: list[dict[str, str]]
     blockers: list[dict[str, Any]]
 
 
@@ -85,16 +87,27 @@ def moved(before: Snapshot, after: Snapshot) -> dict[str, list[dict[str, Any]]]:
         if item_id not in new or new[item_id]["kind"] != item["kind"]:
             result["removed"].append(entry(item_id, item))
 
+    # Each CDR row is listed under one kind at most: a reversal, then a decision, then a new question.
     old_cdrs = {row["id"]: row for row in before.cdrs}
     for row in after.cdrs:
         was = old_cdrs.get(row["id"])
         summary = {"id": row["id"], "subject": row["subject"]}
-        if row["status"] == "decided" and (was is None or was["status"] != "decided"):
-            result["decided"].append(summary | {"decision": row["decision"]})
         if was is None and row["supersedes"]:
             result["changed"].append(summary | {"supersedes": row["supersedes"], "decision": row["decision"] or None})
+        elif row["status"] == "decided" and (was is None or was["status"] != "decided"):
+            result["decided"].append(summary | {"decision": row["decision"]})
         elif was is None:
             result["new_decisions"].append(summary | {"decide_by": row["decide_by"] or None})
+
+    old_dates = {row["id"]: row for row in before.key_dates}
+    for row in after.key_dates:
+        was = old_dates.get(row["id"])
+        if was is None or (was["deliver_on"], was["status"]) != (row["deliver_on"], row["status"]):
+            result["key_dates"].append({
+                "id": row["id"], "deliverable": row["deliverable"],
+                "was_deliver_on": was["deliver_on"] if was else None, "deliver_on": row["deliver_on"],
+                "was_status": was["status"] if was else None, "status": row["status"],
+            })
 
     old_blockers = {b["id"] for b in before.blockers}
     new_blockers = {b["id"] for b in after.blockers}

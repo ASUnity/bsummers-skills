@@ -17,6 +17,7 @@ from .model import (
     SCHEMA_VERSION,
     Check,
     DataError,
+    check_cdrs_kept,
     check_plan,
     check_project,
     check_update,
@@ -121,6 +122,9 @@ class ProgressFolder:
                    else "must be null: there is no earlier publication")
         if previous and date.fromisoformat(update["as_of"]) < date.fromisoformat(previous[1]["as_of"]):
             c.fail(f"{where}.as_of", f"is before the previous update's date, {previous[1]['as_of']}")
+        # With no problems before this update, the previous one passed its check and its snapshot is sound.
+        if previous and before == 0:
+            check_cdrs_kept(previous[1]["records"], update["records"], c, f"{where}.records.cdrs")
         frozen = update["plan"] if update["state"] == "published" else plan
         statuses = resolve(frozen, update, c, where)
         for index, blocker in enumerate(update["blockers"]):
@@ -147,7 +151,8 @@ class ProgressFolder:
     def snapshot(self, update: dict[str, Any]) -> Snapshot:
         """An update with its statuses resolved, against its frozen plan if it is published."""
         plan = update["plan"] if update["state"] == "published" else self.plan()
-        return Snapshot(plan, resolve(plan, update), update["records"]["cdrs"], update["blockers"])
+        records = update["records"]
+        return Snapshot(plan, resolve(plan, update), records["cdrs"], records["key_dates"], update["blockers"])
 
     # --- the weekly steps -------------------------------------------------------------------------
 
@@ -184,14 +189,29 @@ class ProgressFolder:
         self._write(self.draft_path, draft)
         return draft
 
-    def records(self, cdr: Path | None, key_dates: Path | None, ddr: Path | None, now: datetime) -> dict[str, Any]:
+    def records(self, cdr: Path | None, key_dates: Path | None, ddr: Path | None, now: datetime, *,
+                no_cdr: bool = False, no_key_dates: bool = False) -> dict[str, Any]:
         """Snapshot the client decision and key dates registers into the draft.
 
         The person's agent fetches the registers from the project's records branch and passes their
-        paths. This step only reads them; the registers are written by other skills.
+        paths. This step only reads them; the registers are written by other skills. A register the
+        draft already holds rows from is dropped only when no_cdr or no_key_dates says so, and no CDR
+        in the last published update may go missing, so the client page never loses a decision.
         """
         draft = self._require_draft()
-        draft["records"] = read_records(cdr, key_dates, ddr)
+        c = Check()
+        held = draft["records"]
+        for path, dropped, key, flag in ((cdr, no_cdr, "cdrs", "cdr"), (key_dates, no_key_dates, "key_dates", "key-dates")):
+            if path is None and not dropped and held is not None and held[key]:
+                c.fail(f"--{flag}", f"is not given, but the draft holds {len(held[key])} rows from that register: "
+                                    f"pass it, or --no-{flag} if the project really has none")
+        c.raise_if_any()
+        records = read_records(cdr, key_dates, ddr)
+        publications = self.publications()
+        if publications:
+            check_cdrs_kept(publications[-1][1]["records"], records, c, str(cdr) if cdr else "--no-cdr")
+        c.raise_if_any()
+        draft["records"] = records
         draft["generated_at"] = _utc(now)
         self._write(self.draft_path, draft)
         return draft["records"]

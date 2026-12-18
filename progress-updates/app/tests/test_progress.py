@@ -114,11 +114,17 @@ class CheckTest(FolderTest):
                   lambda u: u["records"]["cdrs"][2].update({"decided": "soon"}))
         self.assertIn("20270122T150000Z.json.records.cdrs C3.decided: must be a date", self.problems())
         self.edit("updates/published/20270122T150000Z.json", lambda u: u["records"]["cdrs"][2].update({"decided": ""}))
-        self.edit("updates/draft.json", lambda d: d["records"]["ddr_built"].pop("D7"))
+        self.edit("updates/draft.json", lambda d: d["records"]["ddr_built"].update({"D9": "yes"}))
         self.edit("updates/draft.json", lambda d: d["records"]["key_dates"][0].pop("status"))
         found = self.problems()
-        self.assertIn("draft.json.records.ddr_built: has no D7, which a CDR names", found)
+        self.assertIn("draft.json.records.ddr_built.D9: is not named by any CDR in force", found)
         self.assertIn("draft.json.records.key_dates: each row must have exactly the register's columns", found)
+
+    def test_no_update_loses_a_decision_the_one_before_it_holds(self) -> None:
+        self.edit("updates/draft.json", lambda d: d["records"]["cdrs"].pop(1))
+        self.assertIn("updates/draft.json.records.cdrs: lacks C2, which the previous update holds", self.problems())
+        self.edit("updates/published/20270122T150000Z.json", lambda u: u["records"]["cdrs"].pop(1))
+        self.assertIn("20270122T150000Z.json.records.cdrs: lacks C2, which the previous update holds", self.problems())
 
     def test_leave_is_checked(self) -> None:
         def bad_leave(d: dict[str, Any]) -> None:
@@ -277,23 +283,45 @@ class ViewTest(FolderTest):
         moved = history[0]["moved"]
         self.assertEqual([i["id"] for i in moved["completed"]], ["map-booking-data", "field-map", "data-map"])
         self.assertEqual(moved["replanned"][0]["reason"], "Test accounts arrived three weeks late.")
-        self.assertEqual([d["id"] for d in moved["decided"]], ["C4", "C5"])
-        self.assertEqual(moved["new_decisions"], [{"id": "C5", "subject": "Greeting wording", "decide_by": "2027-02-01"}])
+        # Each CDR row under one kind: C4 is a reversal, C5 arrived already decided.
+        self.assertEqual(moved["decided"], [{"id": "C5", "subject": "Greeting wording",
+                                             "decision": "Good morning, then the guest's first name."}])
+        self.assertEqual(moved["new_decisions"], [])
         self.assertEqual(moved["changed"], [{"id": "C4", "subject": "Booking details shown", "supersedes": "C1",
                                              "decision": "Dates, rooms, prices and transfers."}])
         earlier = history[1]["moved"]
         self.assertEqual([d["id"] for d in earlier["decided"]], ["C1"])
-        self.assertEqual([d["id"] for d in earlier["new_decisions"]], ["C3"])
+        self.assertEqual(earlier["new_decisions"], [{"id": "C3", "subject": "Answer language", "decide_by": "2027-01-29"}])
         self.assertNotIn("reopened", moved)
+
+    def test_history_reports_key_dates_that_moved_or_changed_status(self) -> None:
+        self.edit("updates/draft.json", lambda d: d["records"]["key_dates"].append(
+            KEY_DATES[2] | {"id": "K4", "deliverable": "Training guide"}))
+        history = build_view(self.folder, "internal")["history"]
+        self.assertEqual(history[0]["moved"]["key_dates"], [
+            {"id": "K1", "deliverable": "Booking data map walkthrough", "was_deliver_on": "2027-01-29",
+             "deliver_on": "2027-01-29", "was_status": "planned", "status": "delivered"},
+            {"id": "K2", "deliverable": "Answer engine prototype", "was_deliver_on": "2027-02-12",
+             "deliver_on": "2027-02-26", "was_status": "planned", "status": "planned"},
+            {"id": "K4", "deliverable": "Training guide", "was_deliver_on": None, "deliver_on": "2027-03-19",
+             "was_status": None, "status": "planned"},
+        ])
+        self.assertEqual(history[1]["moved"]["key_dates"], [])
 
 
 class RecordsTest(FolderTest):
-    def refused(self, cdr: Path | None, key_dates: Path | None, ddr: Path | None) -> str:
+    def refused(self, cdr: Path | None, key_dates: Path | None, ddr: Path | None, **flags: bool) -> str:
         """The problems the records step reports, which leave the draft as it was."""
         with self.assertRaises(DataError) as caught:
-            self.folder.records(cdr, key_dates, ddr, NOW)
+            self.folder.records(cdr, key_dates, ddr, NOW, **flags)
         self.assertEqual(self.folder.draft(), DRAFT)
         return str(caught.exception)
+
+    def unpublish(self) -> None:
+        """Remove the publications, so the draft is the first update and no published decision binds it."""
+        for path in (self.folder.root / "updates" / "published").glob("*.json"):
+            path.unlink()
+        self.edit("updates/draft.json", lambda d: d.update({"compared_to": None}))
 
     def test_the_registers_are_snapshot_into_the_draft(self) -> None:
         self.edit("updates/draft.json", lambda d: d.update({"records": None}))
@@ -308,25 +336,68 @@ class RecordsTest(FolderTest):
         self.assertEqual(draft["records"], RECORDS)
         self.folder.check()
 
-    def test_an_omitted_register_is_empty_and_a_header_only_file_is_fine(self) -> None:
+    def test_a_dropped_register_and_a_header_only_file_are_fine_before_the_first_publication(self) -> None:
+        self.unpublish()
         cdr, _, _ = write_registers(self.root, [])
-        self.assertEqual(self.folder.records(cdr, None, None, NOW), {"cdrs": [], "key_dates": [], "ddr_built": {}})
+        self.assertEqual(self.folder.records(cdr, None, None, NOW, no_key_dates=True),
+                         {"cdrs": [], "key_dates": [], "ddr_built": {}})
         self.folder.check()
+
+    def test_no_cdr_drops_the_decisions_the_draft_holds(self) -> None:
+        self.unpublish()
+        _, key_dates, _ = write_registers(self.root, [])
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = main(["records", str(self.folder.root), "--no-cdr", "--key-dates", str(key_dates)])
+        draft = self.folder.draft()
+        assert draft is not None
+        self.assertEqual((code, draft["records"]["cdrs"], draft["records"]["key_dates"]), (0, [], KEY_DATES))
+
+    def test_a_register_the_draft_holds_is_dropped_only_when_asked(self) -> None:
+        cdr, key_dates, ddr = write_registers(self.root, RECORDS["cdrs"])
+        self.assertIn("--key-dates: is not given, but the draft holds 3 rows from that register",
+                      self.refused(cdr, None, ddr))
+        self.assertIn("--cdr: is not given, but the draft holds 5 rows from that register",
+                      self.refused(None, key_dates, None))
+        self.assertEqual(self.folder.records(cdr, None, ddr, NOW, no_key_dates=True)["key_dates"], [])
+
+    def test_a_register_that_lost_a_published_decision_is_refused(self) -> None:
+        cdr, key_dates, ddr = write_registers(self.root, [row for row in RECORDS["cdrs"] if row["id"] != "C2"])
+        self.assertIn("register.csv: lacks C2, which the previous update holds", self.refused(cdr, key_dates, ddr))
+        self.assertIn("--no-cdr: lacks C1, C2, C3, which the previous update holds",
+                      self.refused(None, key_dates, None, no_cdr=True))
 
     def test_a_byte_order_mark_is_accepted(self) -> None:
         cdr, key_dates, ddr = write_registers(self.root, RECORDS["cdrs"])
         cdr.write_bytes(b"\xef\xbb\xbf" + cdr.read_bytes())
         self.assertEqual(self.folder.records(cdr, key_dates, ddr, NOW), RECORDS)
 
-    def test_the_ddrs_a_cdr_names_must_be_in_the_ddr_register(self) -> None:
-        cdr, key_dates, ddr = write_registers(self.root, RECORDS["cdrs"], ddrs=DDRS[:2])
+    def test_blank_lines_in_a_register_are_skipped(self) -> None:
+        cdr, key_dates, ddr = write_registers(self.root, RECORDS["cdrs"])
+        header, rows = cdr.read_bytes().split(b"\r\n", 1)
+        # A blank line, a row of empty fields as Excel leaves them, and blank lines at the end.
+        cdr.write_bytes(header + b"\r\n\r\n" + b"," * 18 + b"\r\n" + rows + b"\r\n\r\n")
+        self.assertEqual(self.folder.records(cdr, key_dates, ddr, NOW), RECORDS)
+
+    def test_a_register_that_is_not_utf8_is_reported(self) -> None:
+        cdr, key_dates, ddr = write_registers(self.root, RECORDS["cdrs"])
+        cdr.write_bytes(cdr.read_bytes().replace(b"Greeting", "Gr\u00e9eting".encode("cp1252")))
+        self.assertIn("register.csv: is not UTF-8 text", self.refused(cdr, key_dates, ddr))
+
+    def test_only_ddrs_still_in_the_register_and_named_by_a_cdr_in_force_are_read(self) -> None:
+        rows = deepcopy(RECORDS["cdrs"])
+        rows[0]["ddrs"] = "D1;D2"  # C1 is superseded, so D1 is never looked up
+        cdr, key_dates, ddr = write_registers(self.root, rows, ddrs=DDRS[:2])
         self.assertIn("--ddr: is needed, since the CDRs name D2, D5, D7", self.refused(cdr, key_dates, None))
-        self.assertIn("ddr_register.csv: has no D7, which a CDR names", self.refused(cdr, key_dates, ddr))
+        # D7 was replaced and so deleted from the DDR register: C5 has nothing built to show.
+        self.assertEqual(self.folder.records(cdr, key_dates, ddr, NOW)["ddr_built"], {"D2": "yes", "D5": "partial"})
+        self.folder.check()
+        greeting = build_view(self.folder, "internal")["cdrs"][3]["current"]
+        self.assertEqual((greeting["id"], greeting["built"], greeting["ddrs"]), ("C5", "not_yet", ["D7"]))
 
     def test_a_missing_file_or_a_wrong_header_is_reported(self) -> None:
         old = write_register(self.root / "old.csv", ("id", "status", "title"), [])
-        self.assertIn("old.csv: the header must be: id,status,raised,", self.refused(old, None, None))
-        self.assertIn("nowhere.csv: is missing", self.refused(None, self.root / "nowhere.csv", None))
+        self.assertIn("old.csv: the header must be: id,status,raised,", self.refused(old, None, None, no_key_dates=True))
+        self.assertIn("nowhere.csv: is missing", self.refused(None, self.root / "nowhere.csv", None, no_cdr=True))
 
     def test_malformed_cdr_rows_are_reported(self) -> None:
         rows = deepcopy(RECORDS["cdrs"])
@@ -358,7 +429,8 @@ class RecordsTest(FolderTest):
         rows = [C2 | {"status": "superseded", "supersedes": "C3", "superseded_by": "C3"},
                 C3 | {"status": "superseded", "supersedes": "C2", "superseded_by": "C2"}]
         cdr, _, _ = write_registers(self.root, rows)
-        self.assertIn("C2.supersedes: is part of a loop that never reaches a current row", self.refused(cdr, None, None))
+        self.assertIn("C2.supersedes: is part of a loop that never reaches a current row",
+                      self.refused(cdr, None, None, no_key_dates=True))
 
     def test_malformed_key_dates_are_reported(self) -> None:
         dates = deepcopy(KEY_DATES)
@@ -404,9 +476,23 @@ class RegisterViewTest(FolderTest):
 
     def test_key_dates_show_their_slip_and_late_reviews(self) -> None:
         dates = build_view(self.folder, "internal")["key_dates"]
-        self.assertEqual([(k["id"], k["slip_days"], k["review_overdue"]) for k in dates],
-                         [("K1", 0, True), ("K2", 14, False), ("K3", 0, False)])
+        self.assertEqual([(k["id"], k["slip_days"], k["review_overdue"], k["delivery_overdue"]) for k in dates],
+                         [("K1", 0, True, False), ("K2", 14, False, False), ("K3", 0, False, False)])
         self.assertEqual(dates[1]["reviewers"][1], {"name": "Kit Vale", "role": "Operations director"})
+        self.edit("updates/draft.json", lambda d: d["records"]["key_dates"][1].update({"deliver_on": "2027-02-04"}))
+        late = build_view(self.folder, "internal")["key_dates"][1]
+        self.assertEqual((late["id"], late["delivery_overdue"]), ("K2", True))
+
+    def test_our_own_leave_clashes_with_deliveries_and_milestones(self) -> None:
+        away = {"id": "jo-march", "name": "Jo Tern", "side": "unity", "start": "2027-02-24", "end": "2027-03-15"}
+        self.edit("updates/draft.json", lambda d: d["leave"].extend([away, away | {"id": "lee-march",
+                                                                                   "name": "Lee Moor", "side": "client"}]))
+        leave = {entry["id"]: entry["clashes"] for entry in build_view(self.folder, "internal")["leave"]}
+        self.assertEqual(leave["jo-march"], [
+            {"kind": "key_date", "id": "K2", "text": "Delivery of Answer engine prototype"},
+            {"kind": "milestone", "id": "release-1", "text": "Milestone: Release 1"},
+        ])
+        self.assertEqual(leave["lee-march"], [])
 
     def test_leave_shows_the_reviews_and_decisions_it_clashes_with(self) -> None:
         leave = build_view(self.folder, "internal")["leave"]

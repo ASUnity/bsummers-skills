@@ -163,10 +163,11 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
         "reviewers": json.loads(row["reviewers"]), "status": row["status"],
         "slip_days": (date.fromisoformat(row["deliver_on"]) - date.fromisoformat(row["planned_on"])).days,
         "review_overdue": row["status"] == "delivered" and row["review_by"] < as_of.isoformat(),
+        "delivery_overdue": row["status"] == "planned" and row["deliver_on"] < as_of.isoformat(),
     } for row in sorted(records["key_dates"], key=lambda row: row["deliver_on"])]
 
     def clashes(entry: dict[str, str]) -> list[dict[str, Any]]:
-        """Reviews and open decisions that fall while this person is away."""
+        """Reviews and open decisions that fall while this person is away, and for our team, deliveries."""
         name = _name(entry["name"])
         # A review already done cannot clash with anyone's leave.
         found = [{"kind": "key_date", "id": k["id"], "text": f"Review of {k['deliverable']}"} for k in key_dates
@@ -175,6 +176,12 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
         found += [{"kind": "decision", "id": row["id"], "text": f"Decision due: {row['subject']}"} for row in heads
                   if row["status"] == "open" and row["decide_by"] and entry["start"] <= row["decide_by"] <= entry["end"]
                   and name in {_name(p["name"]) for p in row["deciders"]}]
+        if entry["side"] == "unity":
+            # Only what is still to be delivered or reached can clash, as with reviews above.
+            found += [{"kind": "key_date", "id": k["id"], "text": f"Delivery of {k['deliverable']}"} for k in key_dates
+                      if k["status"] == "planned" and entry["start"] <= k["deliver_on"] <= entry["end"]]
+            found += [{"kind": "milestone", "id": m["id"], "text": f"Milestone: {m['name']}"} for m in milestones
+                      if m["status"] != "completed" and entry["start"] <= m["date"] <= entry["end"]]
         return found
 
     leave = [entry | {"clashes": clashes(entry)} for entry in sorted(current["leave"], key=lambda e: e["start"])]
@@ -267,10 +274,10 @@ def _name(value: str) -> str:
 
 
 def _built(row: dict[str, str], ddr_built: dict[str, str]) -> str | None:
-    """How far a decided CDR is built in production, from its DDRs; null until it is decided."""
+    """How far a decided CDR is built in production, from its DDRs still in the register; null until decided."""
     if row["status"] != "decided":
         return None
-    states = [ddr_built[ddr_id] for ddr_id in cdr_ddrs(row)]
+    states = [ddr_built[ddr_id] for ddr_id in cdr_ddrs(row) if ddr_id in ddr_built]
     if states and all(state == "yes" for state in states):
         return "yes"
     if any(state in ("yes", "partial") for state in states):

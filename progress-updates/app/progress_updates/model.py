@@ -338,30 +338,36 @@ def read_register(path: Path, columns: tuple[str, ...], exact: bool, c: Check) -
     if not path.is_file():
         c.fail(name, "is missing")
         return []
-    # utf-8-sig drops the byte-order mark Excel adds when it saves a CSV
-    with path.open(encoding="utf-8-sig", newline="") as handle:
-        reader = csv.reader(handle)
-        header = next(reader, [])
-        if exact and tuple(header) != columns:
-            c.fail(name, f"the header must be: {','.join(columns)}")
-            return []
-        if not set(columns) <= set(header):
-            c.fail(name, f"the header must include: {','.join(columns)}")
-            return []
-        rows = []
-        for line, row in enumerate(reader, start=2):
-            if len(row) != len(header):
-                c.fail(f"{name} line {line}", f"has {len(row)} fields, not {len(header)}")
-                continue
-            rows.append(dict(zip(header, row, strict=True)))
+    try:
+        # utf-8-sig drops the byte-order mark Excel adds when it saves a CSV
+        with path.open(encoding="utf-8-sig", newline="") as handle:
+            reader = csv.reader(handle)
+            header = next(reader, [])
+            if exact and tuple(header) != columns:
+                c.fail(name, f"the header must be: {','.join(columns)}")
+                return []
+            if not set(columns) <= set(header):
+                c.fail(name, f"the header must include: {','.join(columns)}")
+                return []
+            rows = []
+            for line, row in enumerate(reader, start=2):
+                if not any(row):
+                    continue  # a blank line carries no row
+                if len(row) != len(header):
+                    c.fail(f"{name} line {line}", f"has {len(row)} fields, not {len(header)}")
+                    continue
+                rows.append(dict(zip(header, row, strict=True)))
+    except UnicodeDecodeError:
+        c.fail(name, "is not UTF-8 text: save it as UTF-8")
+        return []
     return rows
 
 
 def read_records(cdr: Path | None, key_dates: Path | None, ddr: Path | None) -> dict[str, Any]:
     """Snapshot the client decision and key dates registers for an update.
 
-    A register not given counts as empty. The DDR register is needed only when a CDR names DDRs,
-    and the snapshot keeps the production build state of just those DDRs.
+    A register not given counts as empty. The DDR register is needed only when a CDR in force names
+    DDRs, and the snapshot keeps the production build state of just those DDRs that it still holds.
     """
     c = Check()
     cdrs = read_register(cdr, CDR_COLUMNS, True, c) if cdr else []
@@ -379,10 +385,9 @@ def read_records(cdr: Path | None, key_dates: Path | None, ddr: Path | None) -> 
         c.raise_if_any()
         register = {row["id"]: row["built_production"] for row in rows}
         for ddr_id in named:
+            # A replaced DDR is deleted from its register while a CDR's ddrs only grows, so a gap is expected.
             if ddr_id in register:
                 built[ddr_id] = c.one_of(register[ddr_id], BUILT, f"{ddr} {ddr_id}.built_production")
-            else:
-                c.fail(str(ddr), f"has no {ddr_id}, which a CDR names")
     c.raise_if_any()
     return {"cdrs": cdrs, "key_dates": dates, "ddr_built": built}
 
@@ -393,7 +398,17 @@ def cdr_ddrs(row: dict[str, str]) -> list[str]:
 
 
 def named_ddrs(rows: list[dict[str, str]]) -> set[str]:
-    return {ddr_id for row in rows for ddr_id in cdr_ddrs(row)}
+    """The DDR ids named by CDR rows in force; a superseded row's DDRs are not read."""
+    return {ddr_id for row in rows if row["status"] != "superseded" for ddr_id in cdr_ddrs(row)}
+
+
+def check_cdrs_kept(earlier: dict[str, Any], later: dict[str, Any], c: Check, where: str) -> None:
+    """A later register snapshot keeps every CDR an earlier one held, since the register never deletes a row."""
+    kept = {row["id"] for row in later["cdrs"]}
+    lost = [row["id"] for row in earlier["cdrs"] if row["id"] not in kept]
+    if lost:
+        c.fail(where, f"lacks {', '.join(lost)}, which the previous update holds: the register never "
+                      f"deletes a row, so this is not the whole register")
 
 
 def cdr_chains(rows: list[dict[str, str]]) -> list[list[dict[str, str]]]:
@@ -481,11 +496,9 @@ def check_records(value: Any, c: Check, where: str) -> None:
                     c, f"{where}.key_dates")
     built = c.mapping(records.get("ddr_built"), f"{where}.ddr_built")
     named = named_ddrs(cdrs)
-    for ddr_id in sorted(named - built.keys()):
-        c.fail(f"{where}.ddr_built", f"has no {ddr_id}, which a CDR names")
     for ddr_id, state in built.items():
         if ddr_id not in named:
-            c.fail(f"{where}.ddr_built.{ddr_id}", "is not named by any CDR")
+            c.fail(f"{where}.ddr_built.{ddr_id}", "is not named by any CDR in force")
         c.one_of(state, BUILT, f"{where}.ddr_built.{ddr_id}")
 
 

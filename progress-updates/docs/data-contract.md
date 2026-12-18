@@ -113,15 +113,26 @@ This tool never writes them, and stays free of git. Each week the person's agent
 example with `git show origin/records:docs/cdr/register.csv`, and passes the files to:
 
 ```text
-progress-updates records <folder> [--cdr PATH] [--key-dates PATH] [--ddr PATH]
+progress-updates records <folder> [--cdr PATH | --no-cdr] [--key-dates PATH | --no-key-dates] [--ddr PATH]
 ```
 
 The step reads and checks the registers and writes a snapshot into the draft's `records`:
 `{"cdrs": [...], "key_dates": [...], "ddr_built": {"D12": "yes", ...}}`. Each row is kept as the
-register holds it, every value text. `ddr_built` holds only the DDRs some CDR names in its `ddrs`
-column, with their `built_production` (`yes`, `partial` or `no`). An omitted `--cdr` or
-`--key-dates` means none; `--ddr` is needed when any CDR names DDRs, and a named DDR missing from it
-fails. A file with only its header row is fine, and a byte-order mark (as Excel saves) is accepted.
+register holds it, every value text. A register not given counts as empty, but when the draft
+already holds rows from it the step refuses unless `--no-cdr` or `--no-key-dates` says the project
+really has none, so a forgotten path never empties the page. A file must be UTF-8; one with only its
+header row is fine, blank lines and rows of empty fields are skipped, and a byte-order mark (as
+Excel saves) is accepted.
+
+`ddr_built` holds the DDRs named in the `ddrs` column of CDRs in force (not `superseded`), with
+their `built_production` (`yes`, `partial` or `no`). `--ddr` is needed when any such CDR names DDRs.
+A named DDR the register no longer holds is left out without failing: the DDR format deletes a DDR
+when a newer one replaces it, while a CDR's `ddrs` only grows.
+
+The register never deletes a row, so every CDR id in an update's snapshot must still be in the next
+one: `records` refuses a register that lacks a CDR the last published update holds, and `check`
+compares the draft with the latest publication and each publication with the one before. A
+missing id means the register fetched is not the whole register.
 
 The `records` step, and `check` on every update's snapshot, hold the registers to their formats:
 
@@ -200,15 +211,25 @@ Every status shows as words beside its colour.
   latest decision first. An open CDR is **overdue** when `decide_by` is before `as_of`, and **due
   soon** when it falls from `as_of` to 14 days after. Anyone in `decided_by` who is not among the
   `deciders` (names compared trimmed and ignoring case) is shown as deciding **outside** the agreed
-  list. A decided CDR is **built** when it names DDRs and every one is built in production,
-  **partly** built when any is built or partly built, and **not yet** otherwise. Every row that
-  supersedes another counts as a **reversal**.
-- **Key dates** are listed by `deliver_on`, with the **slip** in days from `planned_on`. A delivered
-  key date is **late for review** once `review_by` is before `as_of`.
-- **Leave** **clashes** with a key date whose delivery-to-review window overlaps it, when the person
-  is one of its reviewers, and with an open CDR whose `decide_by` falls inside it, when the person
-  is one of its deciders.
+  list. A decided CDR is **built** when every DDR it names that `ddr_built` holds is built in
+  production, **partly** built when any is built or partly built, and **not yet** otherwise,
+  including when `ddr_built` holds none of them. Every row that supersedes another counts as a
+  **reversal**.
+- **Key dates** are listed by `deliver_on`, with the **slip** in days from `planned_on`. A
+  `planned` key date is **late for delivery** (`delivery_overdue`) once `deliver_on` is before
+  `as_of`; a `delivered` one is **late for review** (`review_overdue`) once `review_by` is.
+- **Leave** **clashes** (`kind`, `id`, `text`) with a key date not yet `reviewed` whose
+  delivery-to-review window overlaps it, when the person is one of its reviewers (`Review of
+  <deliverable>`), and with an open CDR whose `decide_by` falls inside it, when the person is one of
+  its deciders (`Decision due: <subject>`). Our own team's leave (`side` `unity`) also clashes with
+  a `planned` key date whose `deliver_on` falls inside it (`Delivery of <deliverable>`) and a
+  milestone not yet completed whose date does (kind `milestone`, `Milestone: <name>`).
 - The chart's weeks cover the engagement and every key date, open CDR's `decide_by` and leave.
+- **History** lists each CDR row under one kind at most: `changed` for a new row that supersedes
+  another, `decided` for a row that is new and decided or has just become decided, and
+  `new_decisions` for any other new row. `key_dates` lists every key date that is new or whose
+  `deliver_on` or `status` changed: `{id, deliverable, was_deliver_on, deliver_on, was_status,
+  status}`, the `was_` fields null for a new one.
 
 ## The pages
 
