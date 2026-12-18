@@ -75,6 +75,13 @@ class ProgressFolder:
                  if row[column] and only_organisation(row[column], client)]
         found += [f"plan.json deliverable {d['id']}.owner: {d['owner']}"
                   for d in self.plan()["deliverables"] if d.get("owner") and only_organisation(d["owner"], client)]
+        publications = self.publications()
+        latest, where = (self.draft(), "updates/draft.json") if self.draft() is not None else (
+            (publications[-1][1], f"updates/published/{publications[-1][0]}.json") if publications else (None, ""))
+        if latest is not None:
+            found += [f"{where} {kind} {item['id']}.{key}: {item[key]}"
+                      for kind, key in (("blockers", "owner"), ("questions", "answer_owner"))
+                      for item in latest[kind] if item.get(key) and only_organisation(item[key], client)]
         return found
 
     def check(self, include_draft: bool = True) -> None:

@@ -386,6 +386,8 @@ class EdgeTest(FolderTest):
         named = dict(DECISIONS[1], decision_owner="Operations director and Harbour & Vale IT")
         write_decisions(self.folder.root / "decisions.csv", [named])
         self.assertEqual(self.folder.unnamed_owners(), [])
+        self.edit("updates/draft.json", lambda d: d["blockers"][0].update({"owner": "Harbour & Vale"}))
+        self.assertEqual(self.folder.unnamed_owners(), ["updates/draft.json blockers test-accounts.owner: Harbour & Vale"])
 
     def test_a_blocker_cannot_wait_for_a_finished_deliverable(self) -> None:
         done = {"status": "completed", "reason": "Accounts arrived", "since": "2027-02-04"}
