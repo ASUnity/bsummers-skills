@@ -57,8 +57,7 @@
   // What the client owes is asked for warmly: their late items wear the ask colour, ours stay red.
   const lateFlag = (clientOwned) => (clientOwned ? flag("ask", "Past its date") : flag("overdue", "Overdue"));
   const DECISION = {
-    open: ["in_progress", "Open"], decided: ["completed", "Decided"],
-    reopened: ["not_started", "Reopened"], withdrawn: ["not_started", "Withdrawn"],
+    open: ["in_progress", "Open"], decided: ["completed", "Decided"], superseded: ["not_started", "Replaced"],
   };
   const decisionChip = (status) => `<span class="chip" data-status="${DECISION[status][0]}">${DECISION[status][1]}</span>`;
 
@@ -84,8 +83,10 @@
   const tasks = data.groups.flatMap((group) => group.tasks.map((task) => ({ ...task, group: group.name })));
   const fromUs = data.deliverables.filter((d) => d.from === "unity");
   const fromClient = data.deliverables.filter((d) => d.from === "client");
-  const openDecisions = data.decisions.filter((d) => d.status === "open")
-    .sort((a, b) => Number(b.overdue) - Number(a.overdue) || byDate(a.needed_by) - byDate(b.needed_by));
+  // The client decision register arrives as chains: each decision's current row and the rows it replaced.
+  const openDecisions = data.cdrs.map((chain) => chain.current).filter((d) => d.status === "open");
+  const names = (people) => people.map((p) => p.name).join(", ");
+  const KEY_DATE = { planned: "not_started", delivered: "in_progress", reviewed: "completed" };
   const nextMilestone = data.milestones.find((m) => m.status !== "completed" && toDay(m.date) >= asOf);
   const doneCount = (items) => items.filter((t) => t.status === "completed").length;
   // A set's state: complete when all are, blocked when any is, under way once any has started.
@@ -204,17 +205,23 @@
       ? openWork.concat(`<li class="rail-done">${finishedFold("client-done", `${plural(doneWork.length, "item", "items")} finished`, `<ul>${doneWork.join("")}</ul>`)}</li>`) : openWork;
     const questionItems = data.questions.map((q) => railItem("not_started", esc(q.question),
       [q.answer_owner ? `<span>Who can answer: ${esc(q.answer_owner)}</span>` : ""], q.unlocks ? `Unlocks: ${esc(q.unlocks)}` : ""));
-    const decisionItems = openDecisions.map((d) => railItem("in_progress", esc(d.title),
-      [d.overdue ? lateFlag(true) : "", `<span>${esc(d.decision_owner)}</span>`, `<span>${dueLine("Needed by", d, "needed_by")}</span>`],
-      d.unlocks ? `Unlocks: ${esc(d.unlocks)}` : ""));
+    const decisionItems = openDecisions.map((d) => railItem("in_progress", esc(d.question),
+      [d.overdue ? lateFlag(true) : d.due_soon ? flag("ask", "Due soon") : "",
+        `<span>${d.deciders.length ? esc(names(d.deciders)) : "Who decides not agreed yet"}</span>`,
+        `<span>${d.decide_by ? `Decide by <span class="num">${midDate(d.decide_by)}</span>` : NO_DATE}</span>`],
+      d.milestone ? `Holds up ${esc(d.milestone)}` : ""));
+    // A part the client has been given and not yet reviewed is waiting on them.
+    const reviewItems = data.key_dates.filter((k) => k.status === "delivered").map((k) => railItem("in_progress", esc(k.deliverable),
+      [k.review_overdue ? lateFlag(true) : "", k.reviewers.length ? `<span>${esc(names(k.reviewers))}</span>` : "",
+        `<span>Review by <span class="num">${midDate(k.review_by)}</span></span>`], ""));
     const riskItems = data.risks.map((r) => railItem("in_progress", esc(r.summary), [`<span>${esc(r.owner)}</span>`],
       `${esc(r.impact)} <strong>What we're doing:</strong> ${esc(r.mitigation)}`, "risk"));
 
     const group = (title, items, count = items.length) => (items.length ? `<section class="rail-group"><h3>${title} <span class="rail-count num">${count}</span></h3><ul class="rail-list">${items.join("")}</ul></section>` : "");
-    const asks = askItems.length + questionItems.length + decisionItems.length + fromClient.filter((d) => d.status !== "completed").length;
+    const asks = askItems.length + reviewItems.length + questionItems.length + decisionItems.length + fromClient.filter((d) => d.status !== "completed").length;
     return `<aside class="rail" aria-labelledby="rail-title"><h2 id="rail-title">What we need from ${esc(client)}</h2>
       ${asks ? "" : `<p class="rail-clear">${icon("completed")}Nothing is waiting on ${esc(client)} right now.</p>`}
-      ${group("Blockers", askItems)}${group(`${esc(client)}'s work`, workItems, fromClient.length)}${group("Decisions needed", decisionItems)}${group("Questions", questionItems)}
+      ${group("Blockers", askItems)}${group("Reviews due", reviewItems)}${group(`${esc(client)}'s work`, workItems, fromClient.length)}${group("Decisions needed", decisionItems)}${group("Questions", questionItems)}
       ${group("Other blockers and risks", ourBlockers.concat(riskItems))}</aside>`;
   }
 
@@ -239,14 +246,18 @@
     const milestoneRow = data.milestones.length ? `<div class="g-row g-markers" data-markers>
         <div class="g-label"><span class="task-name">Milestones</span></div>
         <div class="g-time">${data.milestones.map((m) => `<span class="milestone" data-status="${esc(m.status)}" style="left:${pct(m.date)}%"></span><span class="marker-label" data-at="${pct(m.date)}"><strong>${esc(m.name)}</strong>${m.detail ? `<small>${esc(m.detail)}</small>` : ""}${m.status === "completed" ? "<small>Reached</small>" : ""}</span>`).join("")}</div></div>` : "";
-    const groups = data.groups.map((group) => `<div class="g-row g-group"><div class="g-label"><h3>${esc(group.name)}</h3></div><div class="g-time"></div></div>${group.tasks.map(taskRow).join("")}`).join("");
+    const heading = (title) => `<div class="g-row g-group"><div class="g-label"><h3>${esc(title)}</h3></div><div class="g-time"></div></div>`;
+    const groups = data.groups.map((group) => `${heading(group.name)}${group.tasks.map(taskRow).join("")}`).join("");
+    // What matters to the client comes first: what they will be shown and when, then who is away.
+    const keyDates = data.key_dates.length ? `${heading("Key dates")}${data.key_dates.map(keyDateRow).join("")}` : "";
+    const leave = data.leave.length ? `${heading("Leave")}${data.leave.map(leaveRow).join("")}` : "";
     const markers = (title, items) => (items.length ? `<div class="g-row g-markers" data-markers>
         <div class="g-label"><span class="task-name">${esc(title)}</span></div>
         <div class="g-time">${items.map((item) => `<span class="marker-dot" data-kind="${item.kind}" data-status="${esc(item.status)}" data-flag="${item.overdue ? (item.theirs ? "ask" : "overdue") : ""}" style="left:${pct(item.date)}%"></span><span class="marker-label" data-at="${pct(item.date)}">${esc(item.name)}<small>${item.when ? esc(item.when) : shortDate(item.date)}${item.overdue ? (item.theirs ? ", past its date" : ", overdue") : ""}</small></span>`).join("")}</div></div>` : "");
     // Only dated items can sit on the chart; undated ones are listed beside the plan and under Deliverables.
     const ourMarkers = fromUs.filter((d) => d.due).map((d) => ({ kind: "deliverable", name: d.name, date: d.due, when: d.when, status: d.status, overdue: d.overdue }));
     const clientMarkers = fromClient.filter((d) => d.due).map((d) => ({ kind: "deliverable", name: d.name, date: d.due, when: d.when, status: d.status, overdue: d.overdue, theirs: true }))
-      .concat(openDecisions.filter((d) => d.needed_by).map((d) => ({ kind: "decision", name: d.title, date: d.needed_by, status: null, overdue: d.overdue, theirs: true })))
+      .concat(openDecisions.filter((d) => d.decide_by).map((d) => ({ kind: "decision", name: d.subject, date: d.decide_by, status: null, overdue: d.overdue, theirs: true })))
       .sort((a, b) => toDay(a.date) - toDay(b.date));
 
     const used = new Set(tasks.map((t) => t.status));
@@ -257,18 +268,38 @@
       used.has("not_started") && `<span><span class="swatch" data-status="not_started"></span>Not started</span>`,
       tasks.some((t) => t.late) && `<span><span class="swatch" data-late="true"></span>Late</span>`,
       tasks.some((t) => t.baseline) && `<span><span class="swatch" data-baseline="true"></span>Original dates</span>`,
+      data.key_dates.some((k) => k.slip_days) && `<span><span class="legend-agreed"></span>Date agreed at the start</span>`,
+      data.leave.length && `<span><span class="swatch" data-kind="leave"></span>Leave</span>`,
       data.milestones.length && `<span><span class="legend-diamond"></span>Milestone</span>`,
       (ourMarkers.length || clientMarkers.some((m) => m.kind === "deliverable")) && `<span><span class="legend-dot"></span>Deliverable</span>`,
       clientMarkers.some((m) => m.kind === "decision") && `<span><span class="legend-diamond" data-kind="decision"></span>Decision due</span>`,
     ].filter(Boolean).join("");
 
-    return `<section class="block" id="timeline"><div class="block-head"><h2>Timeline</h2><p>Each stage from ${midDate(data.project.start)} to handover on ${midDate(data.project.end)}.</p></div>
+    return `<section class="block" id="timeline"><div class="block-head"><h2>Timeline</h2><p>What ${esc(client)} will see and decide, who is away, and each stage, from ${midDate(data.project.start)} to handover on ${midDate(data.project.end)}.</p></div>
       <div class="legend timeline-legend" aria-label="Key">${legendItems}</div>
       <div class="gantt-wrap"><div class="gantt" style="--weeks:${data.grid.weeks.length}">
         <div class="g-row g-head" aria-hidden="true"><div class="g-label">Week of</div><div class="g-time">${monthLabels}${weekTicks}<span class="today-label" data-edge="${todayAt < 6 ? "start" : todayAt > 94 ? "end" : ""}" style="left:${todayAt}%">Today, <span class="num">${shortDate(update.as_of)}</span></span></div></div>
-        ${milestoneRow}${groups}${markers("Our deliverables", ourMarkers)}${markers(`${client} deliverables and decisions`, clientMarkers)}
+        ${milestoneRow}${keyDates}${markers(`${client} decisions and deliverables`, clientMarkers)}${leave}${groups}${markers("Our deliverables", ourMarkers)}
         <span class="today" style="left:${todayLeft}" aria-hidden="true"></span>
       </div></div></section>`;
+  }
+
+  // A key date's bar runs from delivery to the end of the client's review; a hollow mark shows the date first agreed.
+  function keyDateRow(k) {
+    const state = KEY_DATE[k.status];
+    const slip = k.slip_days ? flag("check", `${k.slip_days > 0 ? "Later" : "Earlier"} than agreed by ${howLong(Math.abs(k.slip_days))}`) : "";
+    const agreed = k.slip_days ? `<span class="agreed-mark" style="left:${pct(k.planned_on)}%" title="Agreed for ${shortDate(k.planned_on)}"></span>` : "";
+    const said = `${{ planned: "Planned", delivered: "Delivered", reviewed: "Reviewed" }[k.status]}. Delivery ${shortDate(k.deliver_on)}, review by ${shortDate(k.review_by)}${k.slip_days ? `, first agreed for ${shortDate(k.planned_on)}` : ""}.`;
+    return `<div class="g-row g-task"><div class="g-label"><span class="task-name">${icon(state)}${esc(k.deliverable)}</span>${slip ? `<span class="task-meta">${slip}</span>` : ""}</div>
+      <div class="g-time">${agreed}<span class="bar" data-status="${state}" style="left:${pct(k.deliver_on)}%;width:${pct(k.review_by, true) - pct(k.deliver_on)}%"><span class="bar-text">${span(k.deliver_on, k.review_by)}</span></span><span class="visually-hidden">${esc(said)}</span></div></div>`;
+  }
+
+  // Leave sits on the chart so a clash with a review or a decision shows early.
+  function leaveRow(l) {
+    const who = l.side === "client" ? client : "Unity";
+    const clash = l.clashes.length ? `<span class="task-meta" title="${esc(l.clashes.map((c) => c.text).join("; "))}">${flag("check", l.clashes.length === 1 ? `Clashes with: ${l.clashes[0].text}` : `Clashes with ${l.clashes.length} dates`)}</span>` : "";
+    return `<div class="g-row g-task"><div class="g-label"><span class="task-name">${esc(l.name)} <span class="name-note">${esc(who)}</span></span>${clash}</div>
+      <div class="g-time"><span class="bar" data-kind="leave" style="left:${pct(l.start)}%;width:${pct(l.end, true) - pct(l.start)}%"><span class="bar-text">${span(l.start, l.end)}</span></span></div></div>`;
   }
 
   function taskRow(task) {
@@ -316,71 +347,65 @@
 
   // --- Decision record -----------------------------------------------------------------------
 
-  // Who to go to for each kind of decision, as agreed with the client.
-  function whoDecides() {
-    if (!data.decision_owners.length) return "";
-    const rows = data.decision_owners.map((o) => `<tr><td class="name">${esc(o.area)}</td><td>${esc(o.owner)}</td><td>${o.consulted.length ? esc(o.consulted.join(", ")) : "No one else"}</td></tr>`).join("");
-    return `<div class="card table-card who-decides"><table><caption>Who decides what</caption><thead><tr><th scope="col">Kind of decision</th><th scope="col">Owner</th><th scope="col">Consulted</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-  }
-
-  // The record's totals: how many decisions were made, and how many were changed afterwards and at what cost.
+  // The register's totals, as the spec asks: open, due soon, decided and every reversal.
   function decisionSummary() {
-    const s = data.decision_summary;
-    const facts = [`<div><dt>Decisions made</dt><dd class="num">${s.made}</dd></div>`, `<div><dt>Still open</dt><dd class="num">${openDecisions.length}</dd></div>`];
-    if (s.changed) {
-      facts.push(`<div><dt>Changed after being decided</dt><dd class="num">${s.changed}</dd></div>`);
-      facts.push(`<div><dt>Extra work from changes</dt><dd class="num">${s.rework_days ? plural(s.rework_days, "day", "days") : "None recorded"}${s.rework_unknown ? `<span class="sub">${plural(s.rework_unknown, "change", "changes")} still to estimate</span>` : ""}</dd></div>`);
-      if (s.late_changes) facts.push(`<div><dt>Changed after being fixed</dt><dd class="num">${s.late_changes}</dd></div>`);
-    }
-    if (s.decided_by_someone_else) facts.push(`<div><dt>Decided by someone other than the owner</dt><dd class="num">${s.decided_by_someone_else}</dd></div>`);
-    return `<dl class="card decision-summary">${facts.join("")}</dl>`;
+    const s = data.cdr_summary;
+    const facts = [["Open", s.open], ["Due in the next two weeks", s.due_soon], ["Decided", s.decided], ["Reversals", s.reversals]];
+    if (s.outside) facts.push(["Decided outside the agreed list", s.outside]);
+    return `<dl class="card decision-summary">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`).join("")}</dl>`;
   }
 
-  function decisionRecord(d) {
+  const people = (list) => list.map((p) => `${esc(p.name)}${p.role ? ` <span class="role">(${esc(p.role)})</span>` : ""}`).join(", ");
+  const BUILT = { yes: ["completed", "Built"], partly: ["in_progress", "Partly built"], not_yet: ["not_started", "Not built yet"] };
+
+  // One decision: its current row in full, the row it changed, and its history underneath.
+  function decisionRecord(chain) {
+    const d = chain.current;
     const open = d.status === "open";
-    const ch = d.change;
+    const before = chain.history[chain.history.length - 1];
+    const changeBox = before ? `<div class="change-note"><strong>${before.decision ? "Changes" : "Replaces"} ${esc(before.id)}</strong>, which ${before.decision ? `had decided: ${esc(before.decision)}` : `asked: ${esc(before.question)}`}</div>` : "";
     const rows = [
-      ["Owner", esc(d.decision_owner)],
-      d.consulted.length ? ["Consulted", esc(d.consulted.join(", "))] : null,
-      open ? ["Needed by", d.needed_by ? `<span class="num">${midDate(d.needed_by)}</span>` : NO_DATE] : null,
-      d.unlocks ? ["What it unlocks", esc(d.unlocks)] : null,
-      open && d.options.length ? ["Options", `<ul class="options">${d.options.map((o) => `<li>${esc(o)}</li>`).join("")}</ul>`] : null,
-      d.decided_on ? ["Decided by", `${esc(d.decided_by)}, <span class="num">${midDate(d.decided_on)}</span>`] : null,
-      d.locks_at ? ["Fixed from", esc(d.locks_at)] : null,
-      d.reopen_if ? ["Reopened only if", esc(d.reopen_if)] : null,
-      ["Where it was agreed", esc(d.source)],
-      d.replaced_by ? ["Replaced by", esc(d.replaced_by)] : null,
+      ["Who decides", d.deciders.length ? people(d.deciders) : "Not agreed yet"],
+      open ? ["Decide by", d.decide_by ? `<span class="num">${midDate(d.decide_by)}</span>` : NO_DATE] : null,
+      open && d.options ? ["Options", esc(d.options)] : null,
+      open && d.recommendation ? ["Our recommendation", esc(d.recommendation)] : null,
+      !open ? ["Decided by", `${d.decided_by.length ? people(d.decided_by) : "Not recorded"}${d.decided ? `, <span class="num">${midDate(d.decided)}</span>` : ""}`] : null,
+      !open && d.rationale ? ["Why", esc(d.rationale)] : null,
+      !open && d.evidence ? ["Where it was agreed", esc(d.evidence)] : null,
+      d.milestone ? [open ? "Holds up" : "Milestone", esc(d.milestone)] : null,
+      ["Raised", d.raised === "planned" ? "In the plan from the start" : `By ${esc(client)} along the way`],
+      internal && (d.tracker_issue || d.ddrs.length) ? ["Tracker and design records", esc([d.tracker_issue, ...d.ddrs].filter(Boolean).join(", "))] : null,
     ].filter(Boolean);
-    const changeBox = ch ? `<div class="change-note">
-        <strong>Changes ${esc(ch.reverses)}</strong>, which had decided: ${esc(ch.reversed_decision)}
-        <dl class="record-body"><div><dt>Asked for by</dt><dd>${esc(ch.requested_by)}, <span class="num">${midDate(ch.requested_on)}</span></dd></div>
-        <div><dt>Extra work</dt><dd>${ch.rework_days === null ? "Not yet estimated" : plural(ch.rework_days, "day", "days")}</dd></div>
-        ${ch.late ? `<div><dt>Timing</dt><dd>After ${esc(ch.reverses)} was fixed at <span class="num">${esc(ch.late_gate)}</span></dd></div>` : ""}</dl></div>` : "";
     const flags = [
-      d.overdue ? lateFlag(true) : "",
-      ch && ch.late ? flag("check", "Late change") : "",
-      d.decided_by_someone_else ? flag("check", "Not decided by its owner") : "",
+      d.overdue ? lateFlag(true) : d.due_soon ? flag("ask", "Due soon") : "",
+      chain.history.some((h) => h.decision) ? flag("check", "Changed after being decided") : "",
+      d.outside_deciders.length ? flag("check", "Decided outside the agreed list") : "",
+      d.built ? `<span class="chip" data-status="${BUILT[d.built][0]}">${BUILT[d.built][1]}</span>` : "",
     ].join("");
-    return `<article class="record" data-status="${esc(d.status)}"><div class="record-head"><span class="record-id">${esc(d.id)}</span><span class="record-title">${esc(d.title)}</span><span class="chips">${flags}${decisionChip(d.status)}</span></div>
+    const history = chain.history.length ? `<details class="chain-history"><summary>History: ${[...chain.history, d].map((h) => esc(h.id)).join(", then ")}</summary><ol>${chain.history.map((h) =>
+      `<li><span class="record-id">${esc(h.id)}</span> ${h.decision ? `Decided: ${esc(h.decision)}` : `Asked: ${esc(h.question)}`}${h.decided ? `, <span class="num">${midDate(h.decided)}</span>` : ""}${h.decided_by.length ? `, by ${esc(names(h.decided_by))}` : ""}</li>`).join("")}</ol></details>` : "";
+    return `<article class="record" data-status="${esc(d.status)}" data-deciders="${esc(d.deciders.map((p) => p.name).join("|"))}" data-milestone="${esc(d.milestone)}">
+      <div class="record-head"><span class="record-id">${esc(d.id)}</span><span class="record-title">${esc(d.subject)}</span><span class="chips">${flags}${decisionChip(d.status)}</span></div>
+      <p class="record-question">${esc(d.question)}</p>
       ${d.decision ? `<p class="decision-text">${esc(d.decision)}</p>` : ""}${changeBox}
-      <dl class="record-body">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl></article>`;
+      <dl class="record-body">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>${history}</article>`;
   }
 
   function decisionsBlock() {
-    if (!data.decisions.length) {
-      return `<section class="block" id="decisions"><div class="block-head"><h2>Decision record</h2></div>${whoDecides()}<div class="card empty">No decisions have been recorded yet.</div></section>`;
+    if (!data.cdrs.length) {
+      return `<section class="block" id="decisions"><div class="block-head"><h2>Decision record</h2></div><div class="card empty">No client decisions have been recorded yet.</div></section>`;
     }
-    // Open decisions first, then the rest newest first.
-    const order = { open: 0, reopened: 1, decided: 2, withdrawn: 3 };
-    const all = data.decisions.slice().sort((a, b) => order[a.status] - order[b.status] || byDate(b.decided_on) - byDate(a.decided_on));
-    // Settled decisions fold like finished work, but a change or a decision its owner did not make stays open: that is what the record is for.
-    const flagged = (d) => d.status === "decided" && (d.change || d.decided_by_someone_else);
-    const shown = all.filter((d) => d.status === "open" || flagged(d));
-    const settled = all.filter((d) => !shown.includes(d));
+    // Settled decisions fold like finished work; open ones, changes and decisions made outside the agreed list stay in view.
+    const shown = data.cdrs.filter((c) => c.current.status === "open" || c.history.length || c.current.outside_deciders.length);
+    const settled = data.cdrs.filter((c) => !shown.includes(c));
+    const deciders = [...new Set(data.cdrs.flatMap((c) => c.current.deciders.map((p) => p.name)))].sort();
+    const milestones = [...new Set(data.cdrs.map((c) => c.current.milestone).filter(Boolean))];
+    const select = (key, label, all, values) => `<label class="filter"><span>${label}</span><select data-filter="${key}"><option value="">${all}</option>${values.map((v) => `<option>${esc(v)}</option>`).join("")}</select></label>`;
+    const filters = deciders.length > 1 || milestones.length > 1 ? `<div class="filters">${deciders.length > 1 ? select("decider", "Who decides", "Everyone", deciders) : ""}${milestones.length > 1 ? select("milestone", "Milestone", "Every milestone", milestones) : ""}<p class="filter-empty" hidden>No decisions match.</p></div>` : "";
     return `<section class="block" id="decisions"><div class="block-head"><h2>Decision record</h2><p>What ${esc(client)} has decided, who decided it and when, and what is still open.</p></div>
-      ${decisionSummary()}${whoDecides()}
+      ${decisionSummary()}
       </section>
-      ${fold("decision-list", `Every decision <span class="num">(${data.decisions.length})</span>`, "", `<div class="records">${shown.map(decisionRecord).join("")}
+      ${fold("decision-list", `Every decision <span class="num">(${data.cdrs.length})</span>`, "", `${filters}<div class="records">${shown.map(decisionRecord).join("")}
         ${settled.length ? `<div class="done-fold">${finishedFold("settled-decisions", plural(settled.length, "settled decision", "settled decisions"), settled.map(decisionRecord).join(""))}</div>` : ""}</div>`, true)}`;
   }
 
@@ -415,8 +440,8 @@
   const MOVED = [
     ["completed", "Completed"], ["started", "Started"], ["blocked", "Blocked"], ["unblocked", "No longer blocked"],
     ["went_back", "Moved back"], ["replanned", "Dates moved"], ["added", "Added to the plan"], ["removed", "Removed from the plan"],
-    ["decided", "Decided"], ["new_decisions", "New decisions to make"], ["reopened", "Decisions reopened"],
-    ["withdrawn", "Decisions withdrawn"], ["blockers_raised", "Blockers raised"], ["blockers_cleared", "Blockers cleared"],
+    ["decided", "Decided"], ["new_decisions", "New decisions to make"], ["changed", "Decisions changed"],
+    ["blockers_raised", "Blockers raised"], ["blockers_cleared", "Blockers cleared"],
   ];
 
   function movedItem(key, item) {
@@ -428,9 +453,9 @@
       return `<li>${esc(item.name)} <span class="sub">${parts.join("; ")}${item.reason ? `: ${esc(item.reason)}` : ""}</span></li>`;
     }
     if (key === "went_back") return `<li>${esc(item.name)} <span class="sub">${STATUS[item.was]} to ${STATUS[item.now].toLowerCase()}</span></li>`;
-    if (key === "decided") return `<li>${esc(item.title)} <span class="sub">${esc(item.decision)}</span></li>`;
-    if (key === "new_decisions") return `<li>${esc(item.title)} <span class="sub">${item.needed_by ? `Needed by <span class="num">${shortDate(item.needed_by)}</span>` : NO_DATE}</span></li>`;
-    if (key === "reopened" || key === "withdrawn") return `<li>${esc(item.title)}</li>`;
+    if (key === "decided") return `<li>${esc(item.subject)} <span class="sub">${esc(item.decision)}</span></li>`;
+    if (key === "new_decisions") return `<li>${esc(item.subject)} <span class="sub">${item.decide_by ? `Decide by <span class="num">${shortDate(item.decide_by)}</span>` : NO_DATE}</span></li>`;
+    if (key === "changed") return `<li>${esc(item.subject)} <span class="sub">${esc(item.id)} changes ${esc(item.supersedes)}${item.decision ? `: ${esc(item.decision)}` : ""}</span></li>`;
     if (key.startsWith("blockers")) return `<li>${esc(item.summary)}</li>`;
     return `<li>${esc(item.name)}${item.task ? ` <span class="sub">${esc(item.task)}</span>` : ""}</li>`;
   }
@@ -490,6 +515,20 @@
     control.setAttribute("aria-expanded", String(open));
     document.getElementById(control.getAttribute("aria-controls")).dataset.open = String(open);
   }
+
+  // The decision filters: by who decides and by milestone, both at once.
+  app.addEventListener("change", (event) => {
+    if (!event.target.closest("[data-filter]")) return;
+    const want = Object.fromEntries([...app.querySelectorAll("[data-filter]")].map((s) => [s.dataset.filter, s.value]));
+    let matches = 0;
+    app.querySelectorAll("#decision-list .record").forEach((record) => {
+      const match = (!want.decider || record.dataset.deciders.split("|").includes(want.decider))
+        && (!want.milestone || record.dataset.milestone === want.milestone);
+      record.hidden = !match;
+      if (match) matches += 1;
+    });
+    app.querySelector(".filter-empty").hidden = matches > 0;
+  });
 
   app.addEventListener("click", (event) => {
     const target = event.target.closest("[data-stage], [data-fold], [data-update], [data-action]");

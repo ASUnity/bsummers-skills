@@ -14,39 +14,45 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 STATUSES = ("not_started", "in_progress", "completed", "blocked")
 ISSUE_STATES = ("triage", "backlog", "unstarted", "started", "completed", "canceled", "duplicate")
-DECISION_STATUSES = ("open", "decided", "reopened", "withdrawn")
-DECISION_COLUMNS = (
+SIDES = ("client", "unity", "third_party")
+# The registers' formats are CDR-FORMAT.md and KEY-DATES-FORMAT.md in mattpocock-skills' design-decision.
+CDR_COLUMNS = (
     "id",
     "status",
-    "title",
-    "decision_owner",
-    "consulted",
-    "needed_by",
-    "unlocks",
+    "raised",
+    "subject",
+    "question",
     "options",
+    "recommendation",
+    "deciders",
+    "decide_by",
     "decision",
-    "decided_on",
+    "rationale",
+    "decided",
     "decided_by",
-    "locks_at",
-    "reopen_if",
-    "source",
+    "evidence",
+    "milestone",
+    "tracker_issue",
+    "ddrs",
     "supersedes",
-    "requested_by",
-    "requested_on",
-    "rework_days",
+    "superseded_by",
 )
-SIDES = ("client", "unity", "third_party")
+CDR_STATUSES = ("open", "decided", "superseded")
+KEY_DATE_COLUMNS = ("id", "deliverable", "planned_on", "deliver_on", "review_by", "reviewers", "status")
+KEY_DATE_STATUSES = ("planned", "delivered", "reviewed")
+BUILT = ("yes", "partial", "no")
 
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 _ISSUE_ID = re.compile(r"^[A-Z][A-Z0-9]*-[1-9]\d*$")
-_CDR_ID = re.compile(r"^CDR-[1-9]\d*$")
+_CDR_ID = re.compile(r"^C\d+$")
+_KEY_DATE_ID = re.compile(r"^K\d+$")
+_DDR_LIST = re.compile(r"^D\d+(;D\d+)*$")
 _PUBLICATION_ID = re.compile(r"^\d{8}T\d{6}Z$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
-_DAYS = re.compile(r"^\d+(\.\d+)?$")
 
 
 class DataError(ValueError):
@@ -211,15 +217,7 @@ def check_plan(plan: Any, project: dict[str, Any] | None, c: Check, where: str =
     """Check a plan. With a project, every date must also fall inside the engagement; a published
     update's frozen plan is checked without one, so moving the engagement never breaks history."""
     plan = c.mapping(plan, where)
-    c.exact_keys(plan, {"schema_version", "groups", "milestones", "deliverables"}, {"decision_owners"}, where)
-    for o_index, owner_value in enumerate(c.array(plan.get("decision_owners", []), f"{where}.decision_owners")):
-        o_path = f"{where}.decision_owners[{o_index}]"
-        owner = c.mapping(owner_value, o_path)
-        c.exact_keys(owner, {"area", "owner", "consulted"}, set(), o_path)
-        c.text(owner.get("area"), f"{o_path}.area")
-        c.text(owner.get("owner"), f"{o_path}.owner")
-        for n_index, name in enumerate(c.array(owner.get("consulted"), f"{o_path}.consulted")):
-            c.text(name, f"{o_path}.consulted[{n_index}]")
+    c.exact_keys(plan, {"schema_version", "groups", "milestones", "deliverables"}, set(), where)
     if plan.get("schema_version") != SCHEMA_VERSION:
         c.fail(f"{where}.schema_version", f"must be {SCHEMA_VERSION}")
     start = date.fromisoformat(project["start"]) if project else None
@@ -322,30 +320,6 @@ def check_plan(plan: Any, project: dict[str, Any] | None, c: Check, where: str =
         issues(deliverable.get("issues"), f"{d_path}.issues")
 
 
-# --- decisions.csv --------------------------------------------------------------------------------
-
-
-def read_decisions(path: Path, c: Check) -> list[dict[str, str]]:
-    """Read the decision record. The file is required; a project with no decisions has the header only."""
-    if not path.exists():
-        c.fail("decisions.csv", "is missing: create it with the header row")
-        return []
-    # utf-8-sig drops the byte-order mark Excel adds when it saves a CSV
-    with path.open(encoding="utf-8-sig", newline="") as handle:
-        reader = csv.reader(handle)
-        header = next(reader, None)
-        if header is None or tuple(header) != DECISION_COLUMNS:
-            c.fail("decisions.csv", f"the header must be: {','.join(DECISION_COLUMNS)}")
-            return []
-        rows = []
-        for line, row in enumerate(reader, start=2):
-            if len(row) != len(DECISION_COLUMNS):
-                c.fail(f"decisions.csv line {line}", f"has {len(row)} fields, not {len(DECISION_COLUMNS)}")
-                continue
-            rows.append(dict(zip(DECISION_COLUMNS, row, strict=True)))
-    return rows
-
-
 def only_organisation(value: str, client: str) -> bool:
     """Whether an owner names an organisation where a person could be named, such as "Unity and the client"."""
     text = value.casefold()
@@ -355,55 +329,201 @@ def only_organisation(value: str, client: str) -> bool:
     return "\0" in {part.strip() for part in re.split(r",|&|/|\band\b", text)}
 
 
-def check_decisions(rows: list[dict[str, str]], plan: dict[str, Any], c: Check,
-                    where: str = "decisions.csv") -> None:
-    """Check the decision record against a checked plan.
+# --- the registers --------------------------------------------------------------------------------
 
-    A decided row records the decision. To reverse one, the old row becomes `reopened` (keeping
-    what was decided) and a new row, `open` until it is decided again, names it in `supersedes`.
-    That new row is a change: it records who asked for it, when, and the extra work it caused.
+
+def read_register(path: Path, columns: tuple[str, ...], exact: bool, c: Check) -> list[dict[str, str]]:
+    """Read a register CSV whose header is `columns` exactly, or with exact=False includes them."""
+    name = str(path)
+    if not path.is_file():
+        c.fail(name, "is missing")
+        return []
+    # utf-8-sig drops the byte-order mark Excel adds when it saves a CSV
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.reader(handle)
+        header = next(reader, [])
+        if exact and tuple(header) != columns:
+            c.fail(name, f"the header must be: {','.join(columns)}")
+            return []
+        if not set(columns) <= set(header):
+            c.fail(name, f"the header must include: {','.join(columns)}")
+            return []
+        rows = []
+        for line, row in enumerate(reader, start=2):
+            if len(row) != len(header):
+                c.fail(f"{name} line {line}", f"has {len(row)} fields, not {len(header)}")
+                continue
+            rows.append(dict(zip(header, row, strict=True)))
+    return rows
+
+
+def read_records(cdr: Path | None, key_dates: Path | None, ddr: Path | None) -> dict[str, Any]:
+    """Snapshot the client decision and key dates registers for an update.
+
+    A register not given counts as empty. The DDR register is needed only when a CDR names DDRs,
+    and the snapshot keeps the production build state of just those DDRs.
     """
-    milestones = {m["id"] for m in plan["milestones"]}
+    c = Check()
+    cdrs = read_register(cdr, CDR_COLUMNS, True, c) if cdr else []
+    dates = read_register(key_dates, KEY_DATE_COLUMNS, True, c) if key_dates else []
+    c.raise_if_any()
+    check_cdrs(cdrs, c, str(cdr))
+    check_key_dates(dates, c, str(key_dates))
+    c.raise_if_any()
+    named = sorted(named_ddrs(cdrs))
+    built: dict[str, str] = {}
+    if named and ddr is None:
+        c.fail("--ddr", f"is needed, since the CDRs name {', '.join(named)}")
+    elif named and ddr is not None:
+        rows = read_register(ddr, ("id", "built_production"), False, c)
+        c.raise_if_any()
+        register = {row["id"]: row["built_production"] for row in rows}
+        for ddr_id in named:
+            if ddr_id in register:
+                built[ddr_id] = c.one_of(register[ddr_id], BUILT, f"{ddr} {ddr_id}.built_production")
+            else:
+                c.fail(str(ddr), f"has no {ddr_id}, which a CDR names")
+    c.raise_if_any()
+    return {"cdrs": cdrs, "key_dates": dates, "ddr_built": built}
+
+
+def cdr_ddrs(row: dict[str, str]) -> list[str]:
+    """The DDR ids a checked CDR row names."""
+    return row["ddrs"].split(";") if row["ddrs"] else []
+
+
+def named_ddrs(rows: list[dict[str, str]]) -> set[str]:
+    return {ddr_id for row in rows for ddr_id in cdr_ddrs(row)}
+
+
+def cdr_chains(rows: list[dict[str, str]]) -> list[list[dict[str, str]]]:
+    """Each decision's rows, oldest first, ending in its current row. The rows must pass check_cdrs."""
     by_id = {row["id"]: row for row in rows}
+    chains = []
+    for row in rows:
+        if not row["superseded_by"]:
+            chain = [row]
+            while chain[0]["supersedes"]:
+                chain.insert(0, by_id[chain[0]["supersedes"]])
+            chains.append(chain)
+    return chains
+
+
+def check_cdrs(rows: list[dict[str, str]], c: Check, where: str) -> None:
+    """Check the client decision register's rows against CDR-FORMAT.md."""
+    before = len(c.problems)
+    _check_register_ids(rows, _CDR_ID, "C1", c, where)
+    by_id = {row["id"]: row for row in rows}
+    for row in rows:
+        path = f"{where} {row['id'] or '(no id)'}"
+        status = c.one_of(row["status"], CDR_STATUSES, f"{path}.status")
+        c.one_of(row["raised"], ("planned", "requested"), f"{path}.raised")
+        c.text(row["subject"], f"{path}.subject")
+        c.text(row["question"], f"{path}.question")
+        deciders = _people(row["deciders"], c, f"{path}.deciders")
+        decided_by = _people(row["decided_by"], c, f"{path}.decided_by")
+        if row["decide_by"]:
+            c.day(row["decide_by"], f"{path}.decide_by")
+        if row["decided"] or status == "decided":
+            c.day(row["decided"], f"{path}.decided")
+        if status == "open":
+            for column in ("decision", "rationale", "decided", "evidence"):
+                if row[column].strip():
+                    c.fail(f"{path}.{column}", "must be empty while the decision is open")
+            if decided_by:
+                c.fail(f"{path}.decided_by", "must be [] while the decision is open")
+        if status == "decided":
+            c.text(row["decision"], f"{path}.decision")
+            if not deciders:
+                c.fail(f"{path}.deciders", "must name the agreed deciders before the decision is made")
+        if row["ddrs"] and not _DDR_LIST.fullmatch(row["ddrs"]):
+            c.fail(f"{path}.ddrs", "must be DDR ids separated by semicolons, such as D12;D14")
+        for column, partner in (("supersedes", "superseded_by"), ("superseded_by", "supersedes")):
+            target = by_id.get(row[column]) if row[column] else None
+            if row[column] and (target is None or target is row):
+                c.fail(f"{path}.{column}", f"'{row[column]}' is not another row in the register")
+            elif target is not None and target[partner] != row["id"]:
+                c.fail(f"{path}.{column}", f"'{row[column]}' must name {row['id']} in its {partner}")
+        if row["superseded_by"] and status != "superseded":
+            c.fail(f"{path}.status", "must be superseded, since superseded_by names the row that replaced it")
+        if status == "superseded" and not row["superseded_by"]:
+            c.fail(f"{path}.superseded_by", "must name the row that replaced this one")
+    if len(c.problems) == before:
+        # Rows that pair up but loop back on each other never reach a current row, so no page would show them.
+        shown = {row["id"] for chain in cdr_chains(rows) for row in chain}
+        for row in rows:
+            if row["id"] not in shown:
+                c.fail(f"{where} {row['id']}.supersedes", "is part of a loop that never reaches a current row")
+
+
+def check_key_dates(rows: list[dict[str, str]], c: Check, where: str) -> None:
+    """Check the key dates register's rows against KEY-DATES-FORMAT.md."""
+    _check_register_ids(rows, _KEY_DATE_ID, "K1", c, where)
+    for row in rows:
+        path = f"{where} {row['id'] or '(no id)'}"
+        c.text(row["deliverable"], f"{path}.deliverable")
+        for column in ("planned_on", "deliver_on", "review_by"):
+            c.day(row[column], f"{path}.{column}")
+        _people(row["reviewers"], c, f"{path}.reviewers")
+        c.one_of(row["status"], KEY_DATE_STATUSES, f"{path}.status")
+
+
+def check_records(value: Any, c: Check, where: str) -> None:
+    """Check an update's snapshot of the registers, as the records step wrote it."""
+    if value is None:
+        c.fail(where, "is empty: run `progress-updates records` with the project's registers")
+        return
+    records = c.mapping(value, where)
+    c.exact_keys(records, {"cdrs", "key_dates", "ddr_built"}, set(), where)
+    cdrs = _register_rows(records.get("cdrs"), CDR_COLUMNS, c, f"{where}.cdrs")
+    check_cdrs(cdrs, c, f"{where}.cdrs")
+    check_key_dates(_register_rows(records.get("key_dates"), KEY_DATE_COLUMNS, c, f"{where}.key_dates"),
+                    c, f"{where}.key_dates")
+    built = c.mapping(records.get("ddr_built"), f"{where}.ddr_built")
+    named = named_ddrs(cdrs)
+    for ddr_id in sorted(named - built.keys()):
+        c.fail(f"{where}.ddr_built", f"has no {ddr_id}, which a CDR names")
+    for ddr_id, state in built.items():
+        if ddr_id not in named:
+            c.fail(f"{where}.ddr_built.{ddr_id}", "is not named by any CDR")
+        c.one_of(state, BUILT, f"{where}.ddr_built.{ddr_id}")
+
+
+def _register_rows(value: Any, columns: tuple[str, ...], c: Check, path: str) -> list[dict[str, str]]:
+    """Register rows kept in an update; each must have exactly the register's columns, as text."""
+    rows = c.array(value, path)
+    if all(isinstance(row, dict) and set(row) == set(columns) and all(isinstance(v, str) for v in row.values())
+           for row in rows):
+        return rows
+    c.fail(path, "each row must have exactly the register's columns, as text")
+    return []
+
+
+def _check_register_ids(rows: list[dict[str, str]], pattern: re.Pattern[str], example: str, c: Check,
+                        where: str) -> None:
     seen: set[str] = set()
     for row in rows:
         path = f"{where} {row['id'] or '(no id)'}"
-        if not _CDR_ID.fullmatch(row["id"]):
-            c.fail(path, "id must look like CDR-1")
-        if row["id"] in seen:
+        if not pattern.fullmatch(row["id"]):
+            c.fail(path, f"id must look like {example}")
+        elif row["id"] in seen:
             c.fail(path, "id is used twice")
         seen.add(row["id"])
-        status = c.one_of(row["status"], DECISION_STATUSES, f"{path}.status")
-        for column in ("title", "decision_owner", "source"):
-            c.text(row[column], f"{path}.{column}")
-        for column in ("needed_by", "decided_on", "requested_on"):
-            if row[column]:
-                c.day(row[column], f"{path}.{column}")
-        if row["rework_days"] and not _DAYS.fullmatch(row["rework_days"]):
-            c.fail(f"{path}.rework_days", "must be a number of working days, such as 3 or 1.5")
-        if row["supersedes"]:
-            c.text(row["requested_by"], f"{path}.requested_by")
-            c.text(row["requested_on"], f"{path}.requested_on")
-        else:
-            for column in ("requested_by", "requested_on", "rework_days"):
-                if row[column].strip():
-                    c.fail(f"{path}.{column}", "belongs only on a row that changes an earlier decision")
-        if status == "open":
-            for column in ("decision", "decided_on", "decided_by"):
-                if row[column].strip():
-                    c.fail(f"{path}.{column}", "must be empty while the decision is open")
-        if status in ("decided", "reopened"):
-            c.text(row["decision"], f"{path}.decision")
-            c.day(row["decided_on"], f"{path}.decided_on")
-            c.text(row["decided_by"], f"{path}.decided_by")
-        if row["locks_at"] and row["locks_at"] not in milestones:
-            c.fail(f"{path}.locks_at", f"'{row['locks_at']}' is not a milestone in the plan")
-        if row["supersedes"]:
-            replaced = by_id.get(row["supersedes"])
-            if replaced is None or replaced is row:
-                c.fail(f"{path}.supersedes", f"'{row['supersedes']}' is not another row in the record")
-            elif replaced["status"] != "reopened":
-                c.fail(f"{path}.supersedes", f"'{row['supersedes']}' must be marked reopened")
+
+
+def _people(value: str, c: Check, path: str) -> list[Any]:
+    """A register cell holding a JSON list of {"name", "role"}, such as deciders or reviewers."""
+    try:
+        people = json.loads(value)
+    except json.JSONDecodeError:
+        c.fail(path, 'must be a JSON list of {"name": ..., "role": ...}')
+        return []
+    for index, person_value in enumerate(c.array(people, path)):
+        person = c.mapping(person_value, f"{path}[{index}]")
+        c.exact_keys(person, {"name", "role"}, set(), f"{path}[{index}]")
+        c.text(person.get("name"), f"{path}[{index}].name")
+        c.text(person.get("role"), f"{path}[{index}].role")
+    return people if isinstance(people, list) else []
 
 
 # --- updates --------------------------------------------------------------------------------------
@@ -421,10 +541,10 @@ def check_update(update: Any, current_plan: dict[str, Any], project: dict[str, A
     state = c.one_of(update.get("state"), ("draft", "published"), f"{where}.state")
     required = {"schema_version", "kind", "state", "as_of", "generated_at", "published_at",
                 "compared_to", "headline", "changes", "issue_states", "overrides", "blockers",
-                "risks", "questions"}
+                "risks", "questions", "records", "leave"}
     plan = current_plan
     if state == "published":
-        required |= {"plan", "decisions"}
+        required |= {"plan"}
         before = len(c.problems)
         check_plan(update.get("plan"), None, c, f"{where}.plan")
         if len(c.problems) > before:
@@ -520,13 +640,16 @@ def check_update(update: Any, current_plan: dict[str, Any], project: dict[str, A
             if key in question:
                 c.text(question[key], f"{where}.questions[{index}].{key}")
 
-    if state == "published":
-        rows = c.array(update.get("decisions"), f"{where}.decisions")
-        if all(isinstance(r, dict) and set(r) == set(DECISION_COLUMNS)
-               and all(isinstance(v, str) for v in r.values()) for r in rows):
-            check_decisions(rows, plan, c, f"{where}.decisions")
-        else:
-            c.fail(f"{where}.decisions", "each row must have exactly the decision record's columns, as text")
+    check_records(update.get("records"), c, f"{where}.records")
+    leave = _check_items(update.get("leave"), f"{where}.leave", c,
+                         {"id", "name", "side", "start", "end"}, set(), {"name"})
+    for index, entry in enumerate(leave):
+        path = f"{where}.leave[{index}]"
+        c.one_of(entry.get("side"), ("unity", "client"), f"{path}.side")
+        first = c.day(entry.get("start"), f"{path}.start")
+        last = c.day(entry.get("end"), f"{path}.end")
+        if first and last and last < first:
+            c.fail(f"{path}.end", "must not be before start")
 
 
 def _check_items(value: Any, path: str, c: Check, required: set[str], optional: set[str],

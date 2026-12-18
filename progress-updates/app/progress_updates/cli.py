@@ -13,7 +13,7 @@ from typing import Any
 from .build import write_pages
 from .folder import ProgressFolder
 from .history import moved
-from .model import Check, DataError, read_json
+from .model import Check, DataError, check_records, read_json
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -31,6 +31,13 @@ def main(argv: list[str] | None = None) -> int:
                        help="the date the update describes, YYYY-MM-DD")
     tick = step("tick", "record this week's Linear issue states in the draft")
     tick.add_argument("states", type=Path, help='JSON file of {"UA-12": "completed", ...}')
+    records = step("records", "snapshot the client decision and key dates registers into the draft")
+    records.add_argument("--cdr", type=Path, metavar="PATH",
+                         help="the client decision register, docs/cdr/register.csv; omitted means none")
+    records.add_argument("--key-dates", type=Path, metavar="PATH",
+                         help="the key dates register, docs/cdr/key_dates.csv; omitted means none")
+    records.add_argument("--ddr", type=Path, metavar="PATH",
+                         help="the DDR register, docs/ddr/register.csv; needed when a CDR names DDRs")
     step("moved", "print what moved in the draft since the last published update, as JSON")
     build = step("build", "write the client page (once published) and the internal page")
     build.add_argument("--out", type=Path, help="output folder (default: a temporary folder)")
@@ -57,6 +64,9 @@ def main(argv: list[str] | None = None) -> int:
             for item_id in folder.tick(states, now):
                 print(f"Review override '{item_id}': its Linear issues have moved since the last update.")
             print("Recorded this week's Linear states.")
+        elif args.step == "records":
+            snapshot = folder.records(args.cdr, args.key_dates, args.ddr, now)
+            print(f"Recorded {len(snapshot['cdrs'])} client decision rows and {len(snapshot['key_dates'])} key dates.")
         elif args.step == "moved":
             print(json.dumps(moved_in_draft(folder), indent=2, ensure_ascii=False))
         elif args.step == "build":
@@ -84,8 +94,8 @@ def main(argv: list[str] | None = None) -> int:
 def moved_in_draft(folder: ProgressFolder) -> dict[str, list[dict[str, Any]]] | None:
     """What moved in the draft since the last publication, or None before the first publication.
 
-    It runs mid-week, before the headline is written, so it checks only that the folder and the
-    draft's Linear states are sound, not the whole draft.
+    It runs mid-week, before the headline is written, so it checks only that the folder, the
+    draft's Linear states and its register snapshot are sound, not the whole draft.
     """
     folder.check(include_draft=False)
     draft = folder.draft()
@@ -95,10 +105,9 @@ def moved_in_draft(folder: ProgressFolder) -> dict[str, list[dict[str, Any]]] | 
     if not publications:
         return None
     c = Check()
-    before = folder.snapshot(publications[-1][1], c)
-    after = folder.snapshot(draft, c)
+    check_records(draft.get("records"), c, "updates/draft.json.records")
     c.raise_if_any()
-    return moved(before, after)
+    return moved(folder.snapshot(publications[-1][1]), folder.snapshot(draft))
 
 
 if __name__ == "__main__":

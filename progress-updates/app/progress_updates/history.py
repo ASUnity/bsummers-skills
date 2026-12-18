@@ -9,17 +9,16 @@ from typing import Any
 _DATE_KEYS = {"task": ("start", "end"), "deliverable": ("due",), "milestone": ("date",)}
 _ORDER = {"not_started": 0, "in_progress": 1, "blocked": 1, "completed": 2}
 MOVED_KEYS = ("completed", "started", "blocked", "unblocked", "went_back", "replanned", "added",
-              "removed", "decided", "new_decisions", "reopened", "withdrawn", "blockers_raised",
-              "blockers_cleared")
+              "removed", "decided", "new_decisions", "changed", "blockers_raised", "blockers_cleared")
 
 
 @dataclass(frozen=True)
 class Snapshot:
-    """One update with everything needed to compare it: its plan, statuses and decision record."""
+    """One update with everything needed to compare it: its plan, statuses, CDR rows and blockers."""
 
     plan: dict[str, Any]
     statuses: dict[str, dict[str, Any]]
-    decisions: list[dict[str, str]]
+    cdrs: list[dict[str, str]]
     blockers: list[dict[str, Any]]
 
 
@@ -86,20 +85,16 @@ def moved(before: Snapshot, after: Snapshot) -> dict[str, list[dict[str, Any]]]:
         if item_id not in new or new[item_id]["kind"] != item["kind"]:
             result["removed"].append(entry(item_id, item))
 
-    old_decisions = {row["id"]: row for row in before.decisions}
-    for row in after.decisions:
-        previous_row = old_decisions.get(row["id"])
-        if previous_row is not None and previous_row["status"] == row["status"]:
-            continue
-        summary = {"id": row["id"], "title": row["title"]}
-        if row["status"] == "decided":
+    old_cdrs = {row["id"]: row for row in before.cdrs}
+    for row in after.cdrs:
+        was = old_cdrs.get(row["id"])
+        summary = {"id": row["id"], "subject": row["subject"]}
+        if row["status"] == "decided" and (was is None or was["status"] != "decided"):
             result["decided"].append(summary | {"decision": row["decision"]})
-        elif row["status"] == "open" and previous_row is None:
-            result["new_decisions"].append(summary | {"needed_by": row["needed_by"] or None})
-        elif row["status"] == "reopened":
-            result["reopened"].append(summary)
-        elif row["status"] == "withdrawn":
-            result["withdrawn"].append(summary)
+        if was is None and row["supersedes"]:
+            result["changed"].append(summary | {"supersedes": row["supersedes"], "decision": row["decision"] or None})
+        elif was is None:
+            result["new_decisions"].append(summary | {"decide_by": row["decide_by"] or None})
 
     old_blockers = {b["id"] for b in before.blockers}
     new_blockers = {b["id"] for b in after.blockers}

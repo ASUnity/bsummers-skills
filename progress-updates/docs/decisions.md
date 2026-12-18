@@ -21,26 +21,26 @@ alternatives.
 4. **The data lives in the project's repository; the plugin holds none.** Any of the team can run
    the update from the project they are working in, and the skills repository is public. The
    project's client can read its repository, so nothing goes in the data that the client should
-   not see: the internal page differs only in Linear links, reasons for manual statuses, and drafts.
+   not see: the internal page differs only in Linear links, reasons for manual statuses, the CDRs'
+   tracker issues and DDR ids, and drafts.
 
-5. **The decision record is part of this plugin and lives beside the project's other records.**
-   Client decisions are made and reported through the steering committee, and the page is where the
-   client reads them. One CSV register, like the design decision register, filters well and stays
-   reviewable. A decision is never deleted; a reversed one is marked `reopened` and replaced by a new
-   row. The record holds decisions to account, because decisions that were reversed after the
-   work was built, and decisions made by someone other than the agreed owner, have cost delivery
-   time that looked like slow development: each row names one owner and who decided, and a
-   reversal records who asked, when and the extra days it caused, totalled on the page. Extra work
-   is counted in days, not money, because the client can read the record. An open decision may
-   have no options yet: a steering committee usually agrees which decisions
-   are due, and when, before anyone has set out the options, so the old tool's rule that every open
-   decision lists its options is dropped and the page says they are not set out yet.
+5. **Client decisions and key dates live in the mattpocock-skills registers; this tool only reads
+   them.** The client decision register (`docs/cdr/register.csv`, format in `CDR-FORMAT.md`) and the
+   key dates register (`docs/cdr/key_dates.csv`, format in `KEY-DATES-FORMAT.md`), both under
+   mattpocock-skills' `design-decision`, are written by other skills on the project's records
+   branch, so there is one writer and nothing to reconcile. Each week the agent fetches them from
+   that branch and passes them to `progress-updates records`, which checks them against their
+   formats and keeps a snapshot in the update, with the production build state of each DDR a CDR
+   names. The tool never writes a register and needs no git, and the snapshot is frozen with the
+   update, so a past update shows the decisions as they stood. This replaces the tool's own
+   decision record: the registers are design records, not build plans, so they carry no rework
+   estimate in days.
 
 6. **Two pages from one build: internal and client.** The separation is about timing and
    traceability, not secrecy, since the client can read the repository (4). The client page is built
    only from a published update, so an unapproved draft never reaches the client; and it leaves out
-   issue IDs, Linear addresses and the reasons for hand-set statuses, which are working notes for
-   the team rather than secrets. The internal page says "Internal" so it is never screen-shared by
+   issue IDs, Linear addresses, the reasons for hand-set statuses and the CDRs' tracker issues and
+   DDR ids, which are working notes for the team rather than secrets. The internal page says "Internal" so it is never screen-shared by
    mistake.
 
 7. **The skill reads Linear, the main branch and the meetings.** Linear sets the ticks. The main
@@ -61,3 +61,9 @@ alternatives.
 10. **No third-party chart library.** The Gantt chart is plain HTML and CSS, as the old research
     recommended: a few dozen bars against week columns, read-only, with every date repeated as text.
     The page is one self-contained file with no build step, so Folio can host it as it is.
+
+11. **Leave is asked in the weekly grilling and kept in the update.** It is the one thing on the
+    pages that people would enter themselves, and the grilling already asks about what the sources
+    cannot show. Kept in the update, it is frozen with each publication like the rest, and `start`
+    carries forward leave that has not ended. Clashes with reviews and decisions are found by
+    matching names with the registers' reviewers and deciders.

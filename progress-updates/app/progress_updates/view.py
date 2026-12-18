@@ -1,21 +1,23 @@
 """Shape a progress folder into the data one page renders.
 
-The internal page shows the draft if there is one and keeps Linear links and override reasons.
-The client page shows the latest published update only, and those fields are never added to it,
-so they cannot leak through the page's embedded data.
+The internal page shows the draft if there is one and keeps Linear links, override reasons and the
+CDRs' tracker issues and DDR ids. The client page shows the latest published update only, and those
+fields are never added to it, so they cannot leak through the page's embedded data.
 """
 
 from __future__ import annotations
 
+import json
 from datetime import date, timedelta
 from typing import Any, Literal
 
 from .folder import ProgressFolder
 from .history import Snapshot, drift, moved
-from .model import Check, DataError
+from .model import DataError, cdr_chains, cdr_ddrs
 
 Audience = Literal["internal", "client"]
 _WEEKS_AHEAD = 4
+_DUE_SOON_DAYS = 14
 _CHANGED_KEYS = ("completed", "started", "blocked", "unblocked", "went_back", "replanned", "added")
 
 
@@ -23,7 +25,6 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
     internal = audience == "internal"
     # The client page needs only published updates, so an unfinished draft never blocks it.
     folder.check(include_draft=internal)
-    c = Check()
     project = folder.project()
     publications = folder.publications()
     draft = folder.draft() if internal else None
@@ -33,15 +34,13 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
         current = publications[-1][1]
     else:
         current = draft
-    snapshots = [(pid, update, folder.snapshot(update, c)) for pid, update in publications]
-    now = folder.snapshot(current, c)
-    c.raise_if_any()
+    snapshots = [(pid, update, folder.snapshot(update)) for pid, update in publications]
+    now = folder.snapshot(current)
     previous, previous_as_of = _previous(snapshots, current)
     changed = _changed_ids(moved(previous, now)) if previous else set()
 
     as_of = date.fromisoformat(current["as_of"])
     start, end = date.fromisoformat(project["start"]), date.fromisoformat(project["end"])
-    grid = _grid(start, end)
     workspace = project["linear_workspace_url"].rstrip("/")
     blockers = current["blockers"]
     tasks_by_id = {t["id"]: t for g in now.plan["groups"] for t in g["tasks"]}
@@ -118,56 +117,74 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
         "id": m["id"], "name": m["name"], "detail": m.get("detail"), "date": m["date"],
         "when": m.get("when"), "status": now.statuses[m["id"]]["status"],
     } for m in sorted(now.plan["milestones"], key=lambda m: m["date"])]
-    milestone_names = {m["id"]: m["name"] for m in milestones}
-    milestone_dates = {m["id"]: m["date"] for m in milestones}
-    decision_rows = {row["id"]: row for row in now.decisions}
-    replaced_by = {row["supersedes"]: row["id"] for row in now.decisions if row["supersedes"]}
 
-    def change(row: dict[str, str]) -> dict[str, Any] | None:
-        """For a row that reverses an earlier decision: who asked, when, its cost, and whether it was late."""
-        if not row["supersedes"]:
-            return None
-        reversed_row = decision_rows[row["supersedes"]]
-        gate = reversed_row["locks_at"]
-        return {
-            "reverses": reversed_row["id"], "reversed_decision": reversed_row["decision"],
-            "requested_by": row["requested_by"], "requested_on": row["requested_on"],
-            "rework_days": float(row["rework_days"]) if row["rework_days"] else None,
-            # Late: asked for after the gate where the reversed decision was fixed.
-            "late": bool(gate) and row["requested_on"] > milestone_dates[gate],
-            "late_gate": milestone_names[gate] if gate else None,
+    records = current["records"]
+    due_soon_until = (as_of + timedelta(days=_DUE_SOON_DAYS)).isoformat()
+
+    def cdr_view(row: dict[str, str]) -> dict[str, Any]:
+        deciders, decided_by = json.loads(row["deciders"]), json.loads(row["decided_by"])
+        agreed = {_name(person["name"]) for person in deciders}
+        is_open, decide_by = row["status"] == "open", row["decide_by"] or None
+        found = {
+            "id": row["id"], "status": row["status"], "raised": row["raised"], "subject": row["subject"],
+            "question": row["question"], "options": row["options"] or None,
+            "recommendation": row["recommendation"] or None, "deciders": deciders, "decide_by": decide_by,
+            "decision": row["decision"] or None, "rationale": row["rationale"] or None,
+            "decided": row["decided"] or None, "decided_by": decided_by, "evidence": row["evidence"] or None,
+            "milestone": row["milestone"] or None,
+            "built": _built(row, records["ddr_built"]),
+            "outside_deciders": [p["name"] for p in decided_by if _name(p["name"]) not in agreed],
+            "overdue": is_open and decide_by is not None and decide_by < as_of.isoformat(),
+            "due_soon": is_open and decide_by is not None and as_of.isoformat() <= decide_by <= due_soon_until,
         }
+        if internal:
+            found |= {"tracker_issue": row["tracker_issue"] or None, "ddrs": cdr_ddrs(row)}
+        return found
 
-    def decided_by_someone_else(row: dict[str, str]) -> bool:
-        decided_by = row["decided_by"].strip()
-        return bool(decided_by) and decided_by.casefold() != row["decision_owner"].strip().casefold()
-
-    decisions = [{
-        "id": row["id"], "status": row["status"], "title": row["title"],
-        "decision_owner": row["decision_owner"],
-        "consulted": [name.strip() for name in row["consulted"].split(";") if name.strip()],
-        "needed_by": row["needed_by"] or None,
-        "overdue": (row["status"] == "open" and bool(row["needed_by"])
-                    and date.fromisoformat(row["needed_by"]) < as_of),
-        "unlocks": row["unlocks"],
-        "options": [o.strip() for o in row["options"].split(";") if o.strip()],
-        "decision": row["decision"] or None, "decided_on": row["decided_on"] or None,
-        "decided_by": row["decided_by"] or None,
-        "decided_by_someone_else": decided_by_someone_else(row),
-        "locks_at": milestone_names[row["locks_at"]] if row["locks_at"] else None,
-        "reopen_if": row["reopen_if"] or None, "source": row["source"],
-        "change": change(row),
-        "replaced_by": replaced_by.get(row["id"]),
-    } for row in now.decisions]
-    changes = [found for row in now.decisions if (found := change(row))]
-    decision_summary = {
-        "made": sum(row["status"] in ("decided", "reopened") for row in now.decisions),
-        "changed": len(changes),
-        "late_changes": sum(ch["late"] for ch in changes),
-        "rework_days": sum(ch["rework_days"] for ch in changes if ch["rework_days"] is not None),
-        "rework_unknown": sum(ch["rework_days"] is None for ch in changes),
-        "decided_by_someone_else": sum(decided_by_someone_else(row) for row in now.decisions),
+    chains: list[dict[str, Any]] = [{"current": cdr_view(chain[-1]), "history": [cdr_view(row) for row in chain[:-1]]}
+                                    for chain in cdr_chains(records["cdrs"])]
+    # Open decisions by the date they are due, undated last; then decided ones, latest first.
+    cdrs = sorted((ch for ch in chains if ch["current"]["status"] == "open"),
+                  key=lambda ch: (ch["current"]["decide_by"] is None, ch["current"]["decide_by"] or ""))
+    cdrs += sorted((ch for ch in chains if ch["current"]["status"] == "decided"),
+                   key=lambda ch: ch["current"]["decided"], reverse=True)
+    heads = [ch["current"] for ch in cdrs]
+    cdr_summary = {
+        "open": sum(row["status"] == "open" for row in heads),
+        "due_soon": sum(row["due_soon"] for row in heads),
+        "decided": sum(row["status"] == "decided" for row in heads),
+        "reversals": sum(bool(row["supersedes"]) for row in records["cdrs"]),
+        "outside": sum(row["status"] == "decided" and bool(row["outside_deciders"]) for row in heads),
     }
+
+    key_dates: list[dict[str, Any]] = [{
+        "id": row["id"], "deliverable": row["deliverable"], "planned_on": row["planned_on"],
+        "deliver_on": row["deliver_on"], "review_by": row["review_by"],
+        "reviewers": json.loads(row["reviewers"]), "status": row["status"],
+        "slip_days": (date.fromisoformat(row["deliver_on"]) - date.fromisoformat(row["planned_on"])).days,
+        "review_overdue": row["status"] == "delivered" and row["review_by"] < as_of.isoformat(),
+    } for row in sorted(records["key_dates"], key=lambda row: row["deliver_on"])]
+
+    def clashes(entry: dict[str, str]) -> list[dict[str, Any]]:
+        """Reviews and open decisions that fall while this person is away."""
+        name = _name(entry["name"])
+        # A review already done cannot clash with anyone's leave.
+        found = [{"kind": "key_date", "id": k["id"], "text": f"Review of {k['deliverable']}"} for k in key_dates
+                 if k["status"] != "reviewed" and k["deliver_on"] <= entry["end"] and entry["start"] <= k["review_by"]
+                 and name in {_name(p["name"]) for p in k["reviewers"]}]
+        found += [{"kind": "decision", "id": row["id"], "text": f"Decision due: {row['subject']}"} for row in heads
+                  if row["status"] == "open" and row["decide_by"] and entry["start"] <= row["decide_by"] <= entry["end"]
+                  and name in {_name(p["name"]) for p in row["deciders"]}]
+        return found
+
+    leave = [entry | {"clashes": clashes(entry)} for entry in sorted(current["leave"], key=lambda e: e["start"])]
+
+    # The chart spans the engagement and every key date, open decision and leave it shows.
+    shown = [project["start"], project["end"]]
+    shown += [k[key] for k in key_dates for key in ("planned_on", "deliver_on", "review_by")]
+    shown += [row["decide_by"] for row in heads if row["status"] == "open" and row["decide_by"]]
+    shown += [entry[key] for entry in leave for key in ("start", "end")]
+    grid = _grid(date.fromisoformat(min(shown)), date.fromisoformat(max(shown)))
 
     history = [_history_entry(pid, update, snap, before)
                for (pid, update, snap), before in zip(snapshots, [None] + [s for _, _, s in snapshots])]
@@ -175,7 +192,6 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
     if draft is not None:
         history.insert(0, _history_entry("draft", draft, now, previous))
 
-    coming_up = _coming_up(as_of, groups, milestones, deliverables, decisions)
     view: dict[str, Any] = {
         "audience": audience,
         "project": {"name": project["name"], "client": project["client"],
@@ -187,20 +203,21 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
             "headline": current["headline"], "changes": current["changes"],
             # Weeks of the engagement, counted from its first day, as the client was told the length.
             "week": (as_of - start).days // 7 + 1, "weeks": (end - start).days // 7 + 1,
-            "window_end": (date.fromisoformat(coming_up[-1]["start"]) + timedelta(days=6)).isoformat(),
+            # The last day of the four weeks starting with this one.
+            "window_end": (as_of + timedelta(days=7 * _WEEKS_AHEAD - 1 - as_of.weekday())).isoformat(),
         },
         "grid": grid,
         "groups": groups,
         "milestones": milestones,
         "deliverables": deliverables,
-        "decisions": decisions,
-        "decision_summary": decision_summary,
-        "decision_owners": now.plan.get("decision_owners", []),  # optional: agreed at setup
+        "cdrs": cdrs,
+        "cdr_summary": cdr_summary,
+        "key_dates": key_dates,
+        "leave": leave,
         "blockers": [blocker_view(b) for b in blockers],
         "risks": current["risks"],
         "questions": [{"id": q["id"], "question": q["question"], "answer_owner": q.get("answer_owner"),
                        "unlocks": q.get("unlocks")} for q in current["questions"]],
-        "coming_up": coming_up,
         "history": history,
         "drift": drift(now.plan),
     }
@@ -244,37 +261,18 @@ def _grid(start: date, end: date) -> dict[str, Any]:
     return {"start": first.isoformat(), "end": last.isoformat(), "weeks": weeks}
 
 
-def _coming_up(as_of: date, groups: list[dict[str, Any]], milestones: list[dict[str, Any]],
-               deliverables: list[dict[str, Any]], decisions: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """What falls in each of the next four weeks, starting with this one."""
-    monday = as_of - timedelta(days=as_of.weekday())
-    weeks = []
-    for offset in range(_WEEKS_AHEAD):
-        first = monday + timedelta(days=7 * offset)
-        last = first + timedelta(days=6)
+def _name(value: str) -> str:
+    """A person's name as compared: trimmed and case-folded."""
+    return value.strip().casefold()
 
-        def inside(value: str | None, first: date = first, last: date = last) -> bool:
-            return value is not None and first <= date.fromisoformat(value) <= last
 
-        items: list[dict[str, Any]] = []
-        for m in milestones:
-            if inside(m["date"]) and m["status"] != "completed":
-                items.append({"kind": "milestone", "date": m["date"], "when": m["when"],
-                              "text": m["name"], "detail": m["detail"]})
-        for d in deliverables:
-            if inside(d["due"]) and d["status"] != "completed":
-                items.append({"kind": "deliverable", "side": d["from"], "date": d["due"],
-                              "when": d["when"], "text": d["name"], "owner": d["owner"]})
-        for row in decisions:
-            if row["status"] == "open" and inside(row["needed_by"]):
-                items.append({"kind": "decision", "side": "client", "date": row["needed_by"],
-                              "text": row["title"], "owner": row["decision_owner"]})
-        for group in groups:
-            for task in group["tasks"]:
-                if inside(task["start"]) and task["status"] == "not_started":
-                    items.append({"kind": "task_starts", "date": task["start"], "text": task["name"]})
-                if inside(task["end"]) and task["status"] != "completed":
-                    items.append({"kind": "task_ends", "date": task["end"], "text": task["name"]})
-        items.sort(key=lambda item: item["date"])
-        weeks.append({"start": first.isoformat(), "items": items})
-    return weeks
+def _built(row: dict[str, str], ddr_built: dict[str, str]) -> str | None:
+    """How far a decided CDR is built in production, from its DDRs; null until it is decided."""
+    if row["status"] != "decided":
+        return None
+    states = [ddr_built[ddr_id] for ddr_id in cdr_ddrs(row)]
+    if states and all(state == "yes" for state in states):
+        return "yes"
+    if any(state in ("yes", "partial") for state in states):
+        return "partly"
+    return "not_yet"

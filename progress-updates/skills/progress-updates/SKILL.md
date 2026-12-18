@@ -1,6 +1,6 @@
 ---
 name: progress-updates
-description: Prepare, refresh, approve or present a project's steering committee update, a page with the plan as a Gantt chart, deliverables both ways, the client's decision record (CDRs), blockers and risks, and history, built as an internal page and a client page. Use whenever someone asks for a project update, a steerco or steering committee update, a weekly update, a progress page, a client status view or a delivery briefing, to record or update a client decision, to tick off progress, or to set up a new project's update, including from another project's repository.
+description: Prepare, refresh, approve or present a project's steering committee update, a page with a Gantt chart of key dates, decisions due and leave, the plan's stages ticked off, what the client owes, the client's decision record (CDRs, read from the project's register), and history, built as an internal page and a client page. Use whenever someone asks for a project update, a steerco or steering committee update, a weekly update, a progress page, a client status view or a delivery briefing, to tick off progress, or to set up a new project's update, including from another project's repository.
 ---
 
 # Progress updates
@@ -28,18 +28,20 @@ uv run --project <app> progress-updates <step> docs/progress
 | `check` | Checks every file against the data contract and lists every problem |
 | `start --as-of <date>` | Begins this week's draft from the last published update |
 | `tick docs/progress <states.json>` | Records this week's Linear state for every issue the plan names (the states file goes after the folder) |
+| `records docs/progress [--cdr F] [--key-dates F] [--ddr F]` | Reads the client decision, key dates and DDR registers and keeps a copy in the draft; it never writes them |
 | `moved` | Prints what moved since the last published update |
 | `build --out <folder>` | Writes the client page once an update is published, and the internal page; lists anything that stopped a page |
 | `publish` | Freezes the draft as this week's published update |
 
-Edit `project.json`, `plan.json`, `decisions.csv` and `updates/draft.json` directly; run `check`
+Edit `project.json`, `plan.json` and `updates/draft.json` directly; run `check`
 after every edit. Never edit a file in `updates/published/`.
 
 ## Route the request
 
 - **Set up a project, or rebuild its plan:** Setup.
 - **Prepare, refresh or revise this week's update:** Weekly update.
-- **Record or change a client decision:** Decisions.
+- **Record or change a client decision:** not this skill. The `design-decision` skill writes CDRs;
+  this one only reads them (see Client decisions and key dates).
 - **Approve or publish:** Publish. Do not refresh first.
 - **Present to the client:** `build`, then open the client page. The internal page shows drafts and
   Linear links, so it is for the team only. Nothing is read or changed.
@@ -66,11 +68,11 @@ the reading is finished.
      title. Map each sub-task to the issues that prove it. Work with no issues yet gets an override
      ("Planned; not yet in Linear") in the first update.
    - **Milestones** are the releases, stage gates and handover.
-   - **Decision owners:** who the client says owns each kind of decision, and who they consult
-     (see Decisions).
    - **Deliverables** are what each side hands over, with due dates. Anything the client supplies,
      builds, approves or sends is a client deliverable with its owner, never a task in the plan.
      Each deliverable's owner is the person or people who will hand it over, by name where known.
+   - **Client decisions and key dates** are drafted with the delivery plan into the project's CDR and
+     key dates registers by the `design-decision` skill, not here.
 4. **Run the first weekly update** and publish it once approved. It is the baseline: later updates
    are compared with it, and the page's earlier updates start from it.
 
@@ -82,17 +84,24 @@ the reading is finished.
 2. **Read the sources** as [references/sources.md](references/sources.md) describes: every Linear
    issue the plan names, the main branch since the last update, and the meetings since the last
    update. Read everything before asking anything.
-3. **Tick.** Write `{issue: state type}` for every issue the plan names to a file outside the folder
+3. **Read the records.** Fetch the client decision register (`docs/cdr/register.csv`), the key dates
+   register (`docs/cdr/key_dates.csv`) and the DDR register (`docs/ddr/register.csv`) from the
+   project's records branch to files outside the folder, for example
+   `git show origin/<records branch>:docs/cdr/register.csv > <file>`, and run `records` with them. The
+   branch is named in the project's `CLAUDE.md`; ask if it is not. A register the project does not have
+   is left out. `records` refuses a malformed row: report it to the user, since only the skill that
+   writes the register may fix it.
+4. **Tick.** Write `{issue: state type}` for every issue the plan names to a file outside the folder
    and run `tick`. It refuses a plan issue with no state: fetch that issue rather than guess. It
    names any override whose issues have moved, for the grilling.
-4. **Run `moved`** to see what has changed since the last published update.
-5. **Grill**, in one round. Preparing an update must take no longer than it did with the old tool,
+5. **Run `moved`** to see what has changed since the last published update.
+6. **Grill**, in one round. Preparing an update must take no longer than it did with the old tool,
    so ask what it asked: the ticks, statuses held by hand, the headline and changes, blockers,
    decisions and questions. Owners, dates, what a blocker holds up, what a question unlocks: propose
    them from the sources for a yes or no, and leave them out when nobody knows. Only the summary
-   and side of a blocker, and the words of a question, are required. Owners of decisions and
-   deliverables are the exception: name the person wherever the sources or the user can (see
-   Decisions), and ask for each one `check` lists as only an organisation.
+   and side of a blocker, and the words of a question, are required. Owners of deliverables are the
+   exception: name the person wherever the sources or the user can, and ask for each one `check`
+   lists as only an organisation.
    - **Ticks to confirm.** A sub-task whose issues disagree with each other or with its name, an
      override `tick` named, an item whose issues are all cancelled, a Linear state that looks stale.
    - **What moved outside Linear,** from the code and the meetings: access granted, approvals, work
@@ -101,20 +110,23 @@ the reading is finished.
    - **Plan changes, proposed and never applied silently:** a new, renamed, split or removed item;
      open issues that map to nothing; a date that has to move. A moved task date always needs its
      reason.
-   - **Client decisions heard in meetings,** as proposed decision record rows (see Decisions),
-     each with its owner and who decided. Ask about any decision made by someone other than its
-     owner, and any request to undo something already decided.
+   - **Client decisions the register lacks,** heard in meetings or seen in the code, and register
+     rows that look out of date. Name each for the user to record with the `design-decision` skill;
+     this skill never writes the register.
+   - **Leave** in the next eight weeks, ours and the client's, and any change to leave already listed.
+     It goes in the draft's `leave`, with each person's name, side and dates.
    - **Blockers raised or cleared.** When the team is waiting on the client, record it once, as a
      client blocker, naming the client deliverable it waits for, what it holds up and since when
      where the sources say.
    - **Risks and questions** to add or close.
    - **The headline and up to three changes,** with your proposed wording, and how the user wants to
      present it.
-6. **Apply only what the user confirmed.** A moved task gets a `changes` entry holding its old dates
+7. **Apply only what the user confirmed.** A moved task gets a `changes` entry holding its old dates
    and the reason before its dates change; `check` refuses a moved task without one. Run `check`
    until it passes.
-7. **Build and look.** `build`, open the internal page, and read it top to bottom: the headline,
-   each stage card against the plan, what the client is asked for, the timeline, the decisions. Report what ticked,
+8. **Build and look.** `build`, open the internal page, and read it top to bottom: the headline,
+   the timeline's key dates, decisions due and leave, each stage card against the plan, what the
+   client is asked for, the decisions. Report what ticked,
    what moved and why, each override held, and anything left open. Give the page's path.
 
 Everything except Linear IDs and links and the reasons for hand-set statuses reaches the client page,
@@ -123,38 +135,22 @@ so write every other field for the client to read.
 Use plain UK English a senior client reader can follow, with names where the person owns the action,
 as the team presents them. Keep the client's own terms from the project's `CLAUDE.md`.
 
-## Decisions
+## Client decisions and key dates
 
-The decision record is `docs/progress/decisions.csv`: one row per decision the client makes or
-needs to make, in the columns the data contract lists. Decisions are proposed from meetings and
-confirmed by the user before a row is written. A decided row records who decided, when, and where it
-was agreed. A row is never deleted. To reverse a decision, mark its row `reopened` (it keeps what was
-decided) and add a new `open` row that names it in `supersedes`; decide that new row when the client
-does. A decision no longer needed is `withdrawn`. The page's decision record and the timeline's
-decision markers read this file.
+The page reads two registers the project keeps with its other records, in the formats the
+mattpocock-skills plugin defines (`design-decision/CDR-FORMAT.md` and `KEY-DATES-FORMAT.md`):
 
-The record is how the client is held to its decisions, so keep it exact:
+- **Client decisions (CDRs).** Each decision the client owns, its agreed deciders, its decide-by date
+  and the milestone it holds up; once decided, what was chosen, why, who actually decided and where.
+  A change is a new row that supersedes the old one, so the page shows each decision's history and
+  counts every superseding row as a reversal. A decision made by anyone outside the agreed deciders
+  is flagged. Whether a decision is built comes from the DDRs it led to.
+- **Key dates.** What the client will be shown to review and when, with the date first agreed, so
+  every slip shows.
 
-- **Only the client's decisions.** The record exists so a decision has one person at the client
-  to point to, and a later reversal by someone else there shows as a change with its cost. A
-  decision the team makes itself is not a row here, even when it is labelled a decision in Linear:
-  it belongs in the project's own design records. When the sources show the team deciding ("agree
-  the design with the tech lead"), ask whether the client must decide anything, and record only that.
-- **One owner per decision,** the named person or people at the client who make it and are held
-  to it, so the client knows whom to ask without a round of finding out. Take the name from the issue or meeting that raised the decision ("agree
-  the design with Sam", "the head of product decides"), then from the who-decides table, and ask
-  only when neither says. When nobody knows yet, the organisation will do: `check` lists every
-  owner given only as an organisation, and the next grilling asks for the name.
-  Record who else was consulted. If someone other than the owner decided, record who actually
-  did: the page flags it.
-- **A reversal is a change.** Record who asked for it and when, and the extra work it caused in
-  days (`rework_days`), estimated with the person who built the work being undone. Leave it empty
-  until it is estimated, and ask for the estimate in the next grilling. Never record money.
-- **Agree the owners early.** At setup, ask who owns each kind of decision (screen designs, data
-  and privacy, contact rules, sign-off of each release, and so on) and who they consult, and write
-  them into `plan.json` as `decision_owners`. Ask again whenever a decision of a new kind comes up.
-  Each row's `decision_owner` then comes from that table, and its `reopen_if` from what the client
-  agreed counts as a late change.
+This skill never writes either register; the `design-decision` skill does. When the sources show a
+decision or a key date the registers lack or have wrong, name it in the grilling for the user to
+record there.
 
 ## Publish
 

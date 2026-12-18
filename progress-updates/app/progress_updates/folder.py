@@ -17,7 +17,6 @@ from .model import (
     SCHEMA_VERSION,
     Check,
     DataError,
-    check_decisions,
     check_plan,
     check_project,
     check_update,
@@ -25,8 +24,8 @@ from .model import (
     only_organisation,
     plan_issues,
     publication_id_ok,
-    read_decisions,
     read_json,
+    read_records,
 )
 from .status import resolve
 
@@ -46,9 +45,6 @@ class ProgressFolder:
     def plan(self) -> dict[str, Any]:
         return read_json(self.root / "plan.json", "plan.json")
 
-    def decisions(self, c: Check) -> list[dict[str, str]]:
-        return read_decisions(self.root / "decisions.csv", c)
-
     def draft(self) -> dict[str, Any] | None:
         return read_json(self.draft_path, "updates/draft.json") if self.draft_path.exists() else None
 
@@ -66,15 +62,11 @@ class ProgressFolder:
     # --- checking ---------------------------------------------------------------------------------
 
     def unnamed_owners(self) -> list[str]:
-        """Owners and deciders given only as an organisation, for the next grilling to put a name to.
+        """Owners given only as an organisation, for the next grilling to put a name to.
         Allowed, since the person may not be known yet; run after a passing check."""
         client = self.project()["client"]
-        c = Check()
-        found = [f"decisions.csv {row['id']}.{column}: {row[column]}"
-                 for row in self.decisions(c) for column in ("decision_owner", "decided_by")
-                 if row[column] and only_organisation(row[column], client)]
-        found += [f"plan.json deliverable {d['id']}.owner: {d['owner']}"
-                  for d in self.plan()["deliverables"] if d.get("owner") and only_organisation(d["owner"], client)]
+        found = [f"plan.json deliverable {d['id']}.owner: {d['owner']}"
+                 for d in self.plan()["deliverables"] if d.get("owner") and only_organisation(d["owner"], client)]
         publications = self.publications()
         latest, where = (self.draft(), "updates/draft.json") if self.draft() is not None else (
             (publications[-1][1], f"updates/published/{publications[-1][0]}.json") if publications else (None, ""))
@@ -93,10 +85,6 @@ class ProgressFolder:
         c.raise_if_any()
         plan = self.plan()
         check_plan(plan, project, c)
-        c.raise_if_any()
-        rows = self.decisions(c)
-        c.raise_if_any()
-        check_decisions(rows, plan, c)
         c.raise_if_any()
 
         previous: tuple[str, dict[str, Any]] | None = None
@@ -156,22 +144,20 @@ class ProgressFolder:
                            f"moved from {was_start} - {was_end} since the last update: add a changes "
                            f"entry with those dates and the reason")
 
-    def snapshot(self, update: dict[str, Any], c: Check) -> Snapshot:
+    def snapshot(self, update: dict[str, Any]) -> Snapshot:
         """An update with its statuses resolved, against its frozen plan if it is published."""
-        if update["state"] == "published":
-            plan, decisions = update["plan"], update["decisions"]
-        else:
-            plan, decisions = self.plan(), self.decisions(c)
-        return Snapshot(plan, resolve(plan, update), decisions, update["blockers"])
+        plan = update["plan"] if update["state"] == "published" else self.plan()
+        return Snapshot(plan, resolve(plan, update), update["records"]["cdrs"], update["blockers"])
 
     # --- the weekly steps -------------------------------------------------------------------------
 
     def start(self, as_of: date, now: datetime) -> dict[str, Any]:
         """Begin this week's draft from the last published update.
 
-        Blockers, risks, questions and overrides carry forward for the grilling to confirm or
-        clear. The headline, changes and issue states start empty: the skill writes them from
-        this week's sources, and `check` fails until it has.
+        Blockers, risks, questions, overrides, the register snapshot and leave not yet over carry
+        forward for the grilling to confirm or clear. The headline, changes and issue states start
+        empty, and the first draft has no register snapshot: the skill fills them from this week's
+        sources, and `check` fails until it has.
         """
         if self.draft_path.exists():
             raise FileExistsError("updates/draft.json already exists: carry on with it, or delete it to start again")
@@ -192,9 +178,23 @@ class ProgressFolder:
             "blockers": list(last[1]["blockers"]) if last else [],
             "risks": list(last[1]["risks"]) if last else [],
             "questions": list(last[1]["questions"]) if last else [],
+            "records": last[1]["records"] if last else None,
+            "leave": [entry for entry in last[1]["leave"] if entry["end"] >= as_of.isoformat()] if last else [],
         }
         self._write(self.draft_path, draft)
         return draft
+
+    def records(self, cdr: Path | None, key_dates: Path | None, ddr: Path | None, now: datetime) -> dict[str, Any]:
+        """Snapshot the client decision and key dates registers into the draft.
+
+        The person's agent fetches the registers from the project's records branch and passes their
+        paths. This step only reads them; the registers are written by other skills.
+        """
+        draft = self._require_draft()
+        draft["records"] = read_records(cdr, key_dates, ddr)
+        draft["generated_at"] = _utc(now)
+        self._write(self.draft_path, draft)
+        return draft["records"]
 
     def tick(self, issue_states: dict[str, str], now: datetime) -> list[str]:
         """Record this week's Linear states for every issue the plan names.
@@ -225,15 +225,12 @@ class ProgressFolder:
         """Freeze the draft as a published update. Returns its publication ID."""
         self.check()
         draft = self._require_draft()
-        c = Check()
         published_at = now.astimezone(UTC)
         publication_id = published_at.strftime("%Y%m%dT%H%M%SZ")
         frozen = dict(draft)
         frozen["state"] = "published"
         frozen["published_at"] = _utc(published_at)
         frozen["plan"] = self.plan()
-        frozen["decisions"] = self.decisions(c)
-        c.raise_if_any()
         self.published.mkdir(parents=True, exist_ok=True)
         final = self.published / f"{publication_id}.json"
         temporary = self.published / f"{publication_id}.json.tmp"

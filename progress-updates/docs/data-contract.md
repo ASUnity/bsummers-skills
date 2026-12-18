@@ -1,15 +1,15 @@
 # Data contract
 
-A project's progress data is a folder of JSON and CSV files in the project's own repository,
+A project's progress data is a folder of JSON files in the project's own repository,
 `docs/progress/` by default. The skill writes it, the `progress-updates` command checks it and
 builds the pages from it, and nothing else edits it. Git is the store: every change is a commit, and
-published updates are never edited.
+published updates are never edited. Client decisions and key dates are not kept here: each update
+holds a snapshot of the project's registers (see "The registers").
 
 ```text
 docs/progress/
 ├── project.json          # settings: name, client, dates, Linear and Folio addresses
 ├── plan.json             # the approved plan: groups, tasks, sub-tasks, milestones, deliverables
-├── decisions.csv         # the client decision record (CDRs)
 └── updates/
     ├── draft.json        # this week's update, edited until it is published
     └── published/
@@ -19,14 +19,14 @@ docs/progress/
 All text is UTF-8. Dates are exactly `YYYY-MM-DD`; timestamps are exactly `YYYY-MM-DDTHH:MM:SSZ`
 (UTC). IDs are lowercase letters, digits and hyphens. A value the data should supply is never
 defaulted: a missing or malformed field fails `progress-updates check` with the field's path. The
-check runs in stages (project, plan, decision record, published updates, draft) because each relies
-on the one before, and it lists every problem in the first stage that has any.
+check runs in stages (project, plan, published updates, draft) because each relies on the one
+before, and it lists every problem in the first stage that has any.
 
 ## project.json
 
 | Field | Rules |
 | --- | --- |
-| `schema_version` | `2` |
+| `schema_version` | `3` |
 | `id` | The project's ID, used in file and page names |
 | `name` | The client-facing project name, such as "Booking assistant" |
 | `client` | The client's name as the page shows it, such as "Harbour & Vale" |
@@ -44,7 +44,7 @@ in the past.
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "groups": [
     {
       "id": "assistant",
@@ -78,9 +78,6 @@ in the past.
 }
 ```
 
-- **Decision owners** (`decision_owners`, optional) say who to go to for each kind of decision, as
-  agreed with the client at setup: `{"area": "Screen designs", "owner": "<name>", "consulted":
-  ["<name>", ...]}`. The Decisions tab shows them as a table so both sides know who decides what.
 - **Groups** are the Gantt's row headings, in the order shown. A plan has at least one group, and
   each group at least one task.
 - **Tasks** are the bars. `start` and `end` are inclusive dates inside the engagement. `changes` is the
@@ -101,52 +98,58 @@ in the past.
   `owner` (a name or a role, as the team presents it). `task` optionally ties it to a task.
   `issues` follows the sub-task rule.
 
-## decisions.csv: the client decision record
+## The registers: client decisions and key dates
 
-One row per decision the client makes or has to make. The file is required; a project with no
-decisions yet has the header row only. Every field is double-quoted, and a byte-order mark (as
-Excel saves) is accepted.
+Client decisions and key dates live in the project's registers, written by the mattpocock-skills
+skills and kept on the project's records branch:
 
-Rows are never deleted. To reverse a decision, its row becomes `reopened`, keeping what was decided,
-and a new row, `open` until it is decided again, names it in `supersedes`. Only a `reopened` row can
-be superseded, and a row cannot supersede itself. `withdrawn` marks a decision that is no longer
-needed. The page lists `open` rows as decisions needed; the others are the record.
+| Register | Where | Format |
+| --- | --- | --- |
+| Client decisions (CDRs) | `docs/cdr/register.csv` | `CDR-FORMAT.md`, in mattpocock-skills' `design-decision` |
+| Key dates | `docs/cdr/key_dates.csv` | `KEY-DATES-FORMAT.md`, beside it |
+| Design decisions (DDRs), for built status | `docs/ddr/register.csv` | `DDR-FORMAT.md`, in `domain-modeling` |
 
-The record exists to hold decisions to account. Each row names one owner; a decision recorded as
-decided by someone else is flagged on the page. A row that reverses an earlier decision is a
-**change**: it records who asked for it, when, and the extra work it caused, and the page totals
-changes and extra days. A change asked for after the gate where the reversed decision was fixed
-(its `locks_at` milestone) is flagged as a late change. Extra work is counted in days, never money:
-the client can read this file, and the commercial conversation quotes it.
+This tool never writes them, and stays free of git. Each week the person's agent fetches them, for
+example with `git show origin/records:docs/cdr/register.csv`, and passes the files to:
 
-| Column | Values |
-| --- | --- |
-| `id` | `CDR-1`, `CDR-2`, ... never reused |
-| `status` | `open`, `decided`, `reopened`, `withdrawn` |
-| `title` | The question, short: "Which booking details the assistant may show" |
-| `decision_owner` | The one person accountable for the decision, named as the team presents them |
-| `consulted` | People asked for their view before it was decided, separated by semicolons, or empty |
-| `needed_by` | The date the plan needs it by, or empty when none has been agreed |
-| `unlocks` | What waits on it |
-| `options` | The options still open, separated by semicolons, or empty until they are set out |
-| `decision` | What was decided. Required when `decided` or `reopened`; empty while `open` |
-| `decided_on` | The date it was decided. Required when `decided` or `reopened`; empty while `open` |
-| `decided_by` | Who decided it. Required when `decided` or `reopened`; empty while `open`. Written the same way as `decision_owner`, since a difference is flagged |
-| `locks_at` | The stage gate at which it is locked, matching a milestone ID, or empty |
-| `reopen_if` | What counts as a late change worth reopening it, or empty |
-| `source` | Where it was agreed: a meeting and date, an email, a document |
-| `supersedes` | The CDR it replaced, or empty |
-| `requested_by` | On a change only: who asked for it. Required on a change |
-| `requested_on` | On a change only: the date they asked. Required on a change |
-| `rework_days` | On a change only: working days of extra work it caused, such as `3` or `1.5`, or empty until estimated |
+```text
+progress-updates records <folder> [--cdr PATH] [--key-dates PATH] [--ddr PATH]
+```
+
+The step reads and checks the registers and writes a snapshot into the draft's `records`:
+`{"cdrs": [...], "key_dates": [...], "ddr_built": {"D12": "yes", ...}}`. Each row is kept as the
+register holds it, every value text. `ddr_built` holds only the DDRs some CDR names in its `ddrs`
+column, with their `built_production` (`yes`, `partial` or `no`). An omitted `--cdr` or
+`--key-dates` means none; `--ddr` is needed when any CDR names DDRs, and a named DDR missing from it
+fails. A file with only its header row is fine, and a byte-order mark (as Excel saves) is accepted.
+
+The `records` step, and `check` on every update's snapshot, hold the registers to their formats:
+
+- **CDRs**: the 19 columns in the format's order; `id` is `C` and a number, used once; `status` is
+  `open`, `decided` or `superseded`; `raised` is `planned` or `requested`; `subject` and `question`
+  are filled in; `deciders` and `decided_by` are JSON lists of `{"name", "role"}`; `decide_by` and
+  `decided` are dates when present. An `open` row has no `decision`, `rationale`, `decided` or
+  `evidence`, and `decided_by` is `[]`. A `decided` row has a `decision`, a `decided` date and at
+  least one decider. `supersedes` and `superseded_by` name other rows and pair up (A's
+  `superseded_by` is B exactly when B's `supersedes` is A); a row is `superseded` exactly when it
+  has a `superseded_by`, and every chain ends in a current row. `ddrs` is empty or DDR ids
+  separated by semicolons, such as `D12;D14`.
+- **Key dates**: the 7 columns in the format's order; `id` is `K` and a number, used once;
+  `deliverable` is filled in; `planned_on`, `deliver_on` and `review_by` are dates; `reviewers` is
+  a JSON list like `deciders`; `status` is `planned`, `delivered` or `reviewed`.
 
 ## updates/draft.json and published updates
 
-An update is this week's view of the plan: statuses, the story for the client, and the blockers,
-risks and questions. A draft is edited until it is published. Publishing freezes it: the command
-adds the publication time and copies in the plan and the decision record as they stood, so a past
-update always shows the plan it was written against. A published update is checked only against
-its own frozen plan, so a later change to the plan or the engagement dates never invalidates it.
+An update is this week's view of the plan: statuses, the story for the client, the blockers, risks
+and questions, the register snapshot and planned leave. A draft is edited until it is published.
+Publishing freezes it: the command adds the publication time and copies in the plan as it stood,
+so a past update always shows the plan, decisions and leave it was written against. A published
+update is checked only against its own frozen plan, so a later change to the plan or the
+engagement dates never invalidates it.
+
+`start` begins a draft from the last published update, carrying forward its `records` and the
+leave that has not ended before the new `as_of`. The first draft has `records` null until the
+`records` step runs, and `check` fails until it has.
 
 Updates form a chain: each one's `compared_to` names the publication just before it (null only for
 the first), its `as_of` is not earlier than that publication's, and a published file's name is its
@@ -154,7 +157,7 @@ the first), its `as_of` is not earlier than that publication's, and a published 
 
 | Field | Rules |
 | --- | --- |
-| `schema_version` | `2` |
+| `schema_version` | `3` |
 | `kind` | `progress-update` |
 | `state` | `draft` or `published` |
 | `as_of` | The date the update describes. The page's "today" line sits here. |
@@ -168,7 +171,9 @@ the first), its `as_of` is not earlier than that publication's, and a published 
 | `blockers` | `{id, summary, side, owner, since, holds_up, deliverable, why_it_matters}`. `side` is `client`, `unity` or `third_party`. `since` is not after `as_of`. `holds_up` lists task IDs. `deliverable` optionally names the client deliverable it is waiting for, so the page shows it on that deliverable; several blockers may name the same one, and none may name a deliverable that is complete. |
 | `risks` | `{id, summary, impact, mitigation, owner}` |
 | `questions` | `{id, question, answer_owner, unlocks}` |
-| `plan`, `decisions` | Published updates only: the plan and decision record as they stood |
+| `records` | The register snapshot the `records` step wrote: `{cdrs, key_dates, ddr_built}` (see "The registers") |
+| `leave` | Planned leave, ours and the client's, asked in the weekly grilling: `{id, name, side, start, end}`. `side` is `unity` or `client`; `end` is not before `start`; IDs are unique. Write `name` as the registers write the person, since clashes are found by name. |
+| `plan` | Published updates only: the plan as it stood |
 
 ### How statuses are worked out
 
@@ -188,6 +193,23 @@ the first), its `as_of` is not earlier than that publication's, and a published 
 
 Every status shows as words beside its colour.
 
+### How decisions, key dates and leave are shown
+
+- **CDRs** are shown as chains: each current row (one nothing supersedes) with the rows it replaced,
+  oldest first. Open chains come first, by `decide_by` with undated ones last, then decided chains,
+  latest decision first. An open CDR is **overdue** when `decide_by` is before `as_of`, and **due
+  soon** when it falls from `as_of` to 14 days after. Anyone in `decided_by` who is not among the
+  `deciders` (names compared trimmed and ignoring case) is shown as deciding **outside** the agreed
+  list. A decided CDR is **built** when it names DDRs and every one is built in production,
+  **partly** built when any is built or partly built, and **not yet** otherwise. Every row that
+  supersedes another counts as a **reversal**.
+- **Key dates** are listed by `deliver_on`, with the **slip** in days from `planned_on`. A delivered
+  key date is **late for review** once `review_by` is before `as_of`.
+- **Leave** **clashes** with a key date whose delivery-to-review window overlaps it, when the person
+  is one of its reviewers, and with an open CDR whose `decide_by` falls inside it, when the person
+  is one of its deciders.
+- The chart's weeks cover the engagement and every key date, open CDR's `decide_by` and leave.
+
 ## The pages
 
 `progress-updates build` writes two self-contained HTML files from the folder:
@@ -199,9 +221,10 @@ Every status shows as words beside its colour.
   An unfinished draft stops this page, and `build` lists why.
 
 The client page carries everything in the update and the plan except Linear issue IDs and
-addresses and the reasons for hand-set statuses. Everything else is written for the client to read:
-names, re-planning reasons, every blocker (whichever side), risks with their mitigation, open
-questions and where each decision was agreed. Write those fields for a client reader.
+addresses, the reasons for hand-set statuses, and each CDR's tracker issue and DDR ids. Everything
+else is written for the client to read: names, re-planning reasons, every blocker (whichever side),
+risks with their mitigation, open questions, leave and every cell of the registers shown. Write
+those fields for a client reader.
 
 Both pages carry a summary of every published update for the History tab: what moved each week and
 how each task's dates have changed against the original plan.

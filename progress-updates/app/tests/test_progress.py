@@ -5,6 +5,8 @@ Run from progress-updates/app: uv run python -m unittest discover -s tests
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import tempfile
 import unittest
@@ -13,10 +15,23 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from fixture import DECISIONS, DRAFT, PLAN, REVERSAL, make_folder, write_decisions
+from fixture import (
+    C2,
+    C3,
+    DDRS,
+    DRAFT,
+    KEY_DATES,
+    PLAN,
+    RECORDS,
+    SECOND,
+    make_folder,
+    people,
+    write_register,
+    write_registers,
+)
 
 from progress_updates.build import render, write_pages
-from progress_updates.cli import moved_in_draft
+from progress_updates.cli import main, moved_in_draft
 from progress_updates.folder import ProgressFolder
 from progress_updates.model import DataError
 from progress_updates.status import resolve
@@ -94,16 +109,27 @@ class CheckTest(FolderTest):
         self.edit("updates/draft.json", lambda d: d["blockers"][0].update({"deliverable": "data-map"}))
         self.assertIn("only a client blocker can point at a client deliverable", self.problems())
 
-    def test_decision_rows_follow_their_status(self) -> None:
-        rows = deepcopy(DECISIONS)
-        rows[0]["decision"] = ""
-        rows[1]["decided_by"] = "Operations director"
-        rows[1]["locks_at"] = "release-9"
-        write_decisions(self.folder.root / "decisions.csv", rows)
+    def test_the_register_snapshot_in_each_update_is_checked(self) -> None:
+        self.edit("updates/published/20270122T150000Z.json",
+                  lambda u: u["records"]["cdrs"][2].update({"decided": "soon"}))
+        self.assertIn("20270122T150000Z.json.records.cdrs C3.decided: must be a date", self.problems())
+        self.edit("updates/published/20270122T150000Z.json", lambda u: u["records"]["cdrs"][2].update({"decided": ""}))
+        self.edit("updates/draft.json", lambda d: d["records"]["ddr_built"].pop("D7"))
+        self.edit("updates/draft.json", lambda d: d["records"]["key_dates"][0].pop("status"))
         found = self.problems()
-        self.assertIn("CDR-1.decision: must be non-empty text", found)
-        self.assertIn("CDR-2.decided_by: must be empty while the decision is open", found)
-        self.assertIn("CDR-2.locks_at: 'release-9' is not a milestone", found)
+        self.assertIn("draft.json.records.ddr_built: has no D7, which a CDR names", found)
+        self.assertIn("draft.json.records.key_dates: each row must have exactly the register's columns", found)
+
+    def test_leave_is_checked(self) -> None:
+        def bad_leave(d: dict[str, Any]) -> None:
+            d["leave"][0].update({"side": "third_party", "end": "2027-02-01"})
+            d["leave"][1]["id"] = d["leave"][0]["id"]
+
+        self.edit("updates/draft.json", bad_leave)
+        found = self.problems()
+        self.assertIn("leave[0].side: must be one of unity, client", found)
+        self.assertIn("leave[0].end: must not be before start", found)
+        self.assertIn("leave[1].id: 'robin-feb' is used twice", found)
 
     def test_a_published_update_is_checked_against_its_own_plan(self) -> None:
         # The draft's plan has moved the answer engine; the published updates keep the old dates.
@@ -145,6 +171,20 @@ class StepsTest(FolderTest):
         self.assertEqual((draft["headline"], draft["changes"], draft["issue_states"]), ("", [], {}))
         self.assertIn("headline: must be non-empty text", self.problems())
 
+    def test_start_carries_the_registers_and_leave_not_yet_over(self) -> None:
+        (self.folder.root / "updates" / "draft.json").unlink()
+        draft = self.folder.start(date(2027, 2, 5), NOW)
+        self.assertEqual(draft["records"], SECOND["records"])
+        self.assertEqual([entry["id"] for entry in draft["leave"]], ["robin-feb"])
+
+    def test_the_first_draft_needs_the_registers(self) -> None:
+        for path in (self.folder.root / "updates" / "published").glob("*.json"):
+            path.unlink()
+        (self.folder.root / "updates" / "draft.json").unlink()
+        draft = self.folder.start(date(2027, 1, 8), NOW)
+        self.assertEqual((draft["records"], draft["leave"]), (None, []))
+        self.assertIn("updates/draft.json.records: is empty: run `progress-updates records`", self.problems())
+
     def test_start_refuses_to_replace_a_draft(self) -> None:
         with self.assertRaises(FileExistsError):
             self.folder.start(date(2027, 2, 5), NOW)
@@ -165,14 +205,14 @@ class StepsTest(FolderTest):
         moved = self.folder.tick(DRAFT["issue_states"] | {"BA-4": "completed"}, NOW)
         self.assertEqual(moved, ["answer-rules"])
 
-    def test_publish_freezes_the_plan_and_decisions(self) -> None:
+    def test_publish_freezes_the_plan_registers_and_leave(self) -> None:
         publication_id = self.folder.publish(NOW)
         self.assertEqual(publication_id, "20270205T160000Z")
         self.assertIsNone(self.folder.draft())
         frozen = self.folder.publications()[-1][1]
         self.assertEqual(frozen["state"], "published")
         self.assertEqual(frozen["plan"]["groups"][1]["tasks"][0]["end"], "2027-03-26")
-        self.assertEqual([row["id"] for row in frozen["decisions"]], ["CDR-1", "CDR-2"])
+        self.assertEqual((frozen["records"], frozen["leave"]), (RECORDS, DRAFT["leave"]))
         self.folder.check()
 
     def test_publish_refuses_an_unfinished_draft(self) -> None:
@@ -214,29 +254,177 @@ class ViewTest(FolderTest):
 
     def test_items_with_no_agreed_date_are_kept_and_listed_last(self) -> None:
         self.edit("plan.json", lambda p: p["deliverables"][1].update({"due": None}))
-        rows = deepcopy(DECISIONS)
-        rows[1]["needed_by"] = ""
-        write_decisions(self.folder.root / "decisions.csv", rows)
+        self.edit("updates/draft.json", lambda d: d["records"]["cdrs"][2].update({"decide_by": ""}))
         view = build_view(self.folder, "internal")
         accounts = view["deliverables"][-1]
         self.assertEqual((accounts["id"], accounts["due"], accounts["overdue"]), ("test-accounts", None, False))
-        self.assertEqual(view["decisions"][1]["needed_by"], None)
+        undated = view["cdrs"][1]["current"]
+        self.assertEqual((undated["id"], undated["decide_by"], undated["overdue"]), ("C3", None, False))
 
     def test_a_display_form_needs_a_date(self) -> None:
         self.edit("plan.json", lambda p: p["deliverables"][1].update({"due": None, "when": "Soon"}))
         self.assertIn("deliverables[1].when: needs a due date to stand for", self.problems())
 
-    def test_coming_up_covers_four_weeks_from_the_update(self) -> None:
-        weeks = build_view(self.folder, "internal")["coming_up"]
-        self.assertEqual([w["start"] for w in weeks], ["2027-02-01", "2027-02-08", "2027-02-15", "2027-02-22"])
-        self.assertEqual([i["kind"] for i in weeks[1]["items"]], ["decision"])
-        self.assertEqual([i["text"] for i in weeks[2]["items"]], ["Staff screen"])
+    def test_the_chart_covers_key_dates_decisions_and_leave(self) -> None:
+        view = build_view(self.folder, "internal")
+        # Jo's leave runs past the engagement's end, so the chart runs to the end of that week.
+        self.assertEqual((view["grid"]["start"], view["grid"]["end"]), ("2027-01-04", "2027-05-09"))
+        self.assertEqual(view["grid"]["weeks"][-1], "2027-05-03")
+        self.assertEqual(view["update"]["window_end"], "2027-02-28")
 
     def test_history_reports_what_moved(self) -> None:
-        moved = build_view(self.folder, "internal")["history"][0]["moved"]
+        history = build_view(self.folder, "internal")["history"]
+        moved = history[0]["moved"]
         self.assertEqual([i["id"] for i in moved["completed"]], ["map-booking-data", "field-map", "data-map"])
         self.assertEqual(moved["replanned"][0]["reason"], "Test accounts arrived three weeks late.")
-        self.assertEqual([d["id"] for d in moved["new_decisions"]], ["CDR-2"])
+        self.assertEqual([d["id"] for d in moved["decided"]], ["C4", "C5"])
+        self.assertEqual(moved["new_decisions"], [{"id": "C5", "subject": "Greeting wording", "decide_by": "2027-02-01"}])
+        self.assertEqual(moved["changed"], [{"id": "C4", "subject": "Booking details shown", "supersedes": "C1",
+                                             "decision": "Dates, rooms, prices and transfers."}])
+        earlier = history[1]["moved"]
+        self.assertEqual([d["id"] for d in earlier["decided"]], ["C1"])
+        self.assertEqual([d["id"] for d in earlier["new_decisions"]], ["C3"])
+        self.assertNotIn("reopened", moved)
+
+
+class RecordsTest(FolderTest):
+    def refused(self, cdr: Path | None, key_dates: Path | None, ddr: Path | None) -> str:
+        """The problems the records step reports, which leave the draft as it was."""
+        with self.assertRaises(DataError) as caught:
+            self.folder.records(cdr, key_dates, ddr, NOW)
+        self.assertEqual(self.folder.draft(), DRAFT)
+        return str(caught.exception)
+
+    def test_the_registers_are_snapshot_into_the_draft(self) -> None:
+        self.edit("updates/draft.json", lambda d: d.update({"records": None}))
+        cdr, key_dates, ddr = write_registers(self.root, RECORDS["cdrs"])
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = main(["records", str(self.folder.root), "--cdr", str(cdr), "--key-dates", str(key_dates),
+                         "--ddr", str(ddr)])
+        self.assertEqual((code, out.getvalue()), (0, "Recorded 5 client decision rows and 3 key dates.\n"))
+        draft = self.folder.draft()
+        assert draft is not None
+        # D9 is in the DDR register, but no CDR names it, so the snapshot leaves it out.
+        self.assertEqual(draft["records"], RECORDS)
+        self.folder.check()
+
+    def test_an_omitted_register_is_empty_and_a_header_only_file_is_fine(self) -> None:
+        cdr, _, _ = write_registers(self.root, [])
+        self.assertEqual(self.folder.records(cdr, None, None, NOW), {"cdrs": [], "key_dates": [], "ddr_built": {}})
+        self.folder.check()
+
+    def test_a_byte_order_mark_is_accepted(self) -> None:
+        cdr, key_dates, ddr = write_registers(self.root, RECORDS["cdrs"])
+        cdr.write_bytes(b"\xef\xbb\xbf" + cdr.read_bytes())
+        self.assertEqual(self.folder.records(cdr, key_dates, ddr, NOW), RECORDS)
+
+    def test_the_ddrs_a_cdr_names_must_be_in_the_ddr_register(self) -> None:
+        cdr, key_dates, ddr = write_registers(self.root, RECORDS["cdrs"], ddrs=DDRS[:2])
+        self.assertIn("--ddr: is needed, since the CDRs name D2, D5, D7", self.refused(cdr, key_dates, None))
+        self.assertIn("ddr_register.csv: has no D7, which a CDR names", self.refused(cdr, key_dates, ddr))
+
+    def test_a_missing_file_or_a_wrong_header_is_reported(self) -> None:
+        old = write_register(self.root / "old.csv", ("id", "status", "title"), [])
+        self.assertIn("old.csv: the header must be: id,status,raised,", self.refused(old, None, None))
+        self.assertIn("nowhere.csv: is missing", self.refused(None, self.root / "nowhere.csv", None))
+
+    def test_malformed_cdr_rows_are_reported(self) -> None:
+        rows = deepcopy(RECORDS["cdrs"])
+        rows[0]["superseded_by"] = "C2"
+        rows[1] |= {"decision": "Always.", "decided_by": people("Kit Vale")}
+        rows[2] |= {"status": "closed", "raised": "asked", "decide_by": "29/01/2027"}
+        rows[3] |= {"deciders": "Robin Harbour", "decided_by": '[{"name": "Kit Vale"}]'}
+        rows[4] |= {"deciders": "[]", "ddrs": "D7, D9", "decided": ""}
+        rows.append(C3 | {"id": "C2"})
+        rows.append(C3 | {"id": "c7"})
+        found = self.refused(*write_registers(self.root, rows))
+        for problem in ("C1.superseded_by: 'C2' must name C1 in its supersedes",
+                        "C4.supersedes: 'C1' must name C4 in its superseded_by",
+                        "C2.decision: must be empty while the decision is open",
+                        "C2.decided_by: must be [] while the decision is open",
+                        "C3.status: must be one of open, decided, superseded",
+                        "C3.raised: must be one of planned, requested",
+                        "C3.decide_by: must be a date",
+                        'C4.deciders: must be a JSON list of {"name": ..., "role": ...}',
+                        "C4.decided_by[0].role: is missing",
+                        "C5.deciders: must name the agreed deciders before the decision is made",
+                        "C5.ddrs: must be DDR ids separated by semicolons",
+                        "C5.decided: must be a date",
+                        " C2: id is used twice",
+                        " c7: id must look like C1"):
+            self.assertIn(problem, found)
+
+    def test_rows_that_supersede_each_other_in_a_loop_are_reported(self) -> None:
+        rows = [C2 | {"status": "superseded", "supersedes": "C3", "superseded_by": "C3"},
+                C3 | {"status": "superseded", "supersedes": "C2", "superseded_by": "C2"}]
+        cdr, _, _ = write_registers(self.root, rows)
+        self.assertIn("C2.supersedes: is part of a loop that never reaches a current row", self.refused(cdr, None, None))
+
+    def test_malformed_key_dates_are_reported(self) -> None:
+        dates = deepcopy(KEY_DATES)
+        dates[0] |= {"id": "KD1", "deliver_on": "next week", "status": "late"}
+        dates[1] |= {"deliverable": " ", "reviewers": '[{"name": "Kit Vale"}]'}
+        dates[2]["id"] = "K2"
+        found = self.refused(*write_registers(self.root, RECORDS["cdrs"], dates))
+        for problem in (" KD1: id must look like K1", "KD1.deliver_on: must be a date",
+                        "KD1.status: must be one of planned, delivered, reviewed", "K2.deliverable: must be non-empty text",
+                        "K2.reviewers[0].role: is missing", " K2: id is used twice"):
+            self.assertIn(problem, found)
+
+
+class RegisterViewTest(FolderTest):
+    def test_cdrs_are_chains_open_by_due_date_then_decided_latest_first(self) -> None:
+        cdrs = build_view(self.folder, "internal")["cdrs"]
+        self.assertEqual([ch["current"]["id"] for ch in cdrs], ["C3", "C2", "C4", "C5"])
+        self.assertEqual([[row["id"] for row in ch["history"]] for ch in cdrs], [[], [], ["C1"], []])
+        overdue, due_soon = cdrs[0]["current"], cdrs[1]["current"]
+        self.assertEqual((overdue["overdue"], overdue["due_soon"]), (True, False))
+        self.assertEqual((due_soon["overdue"], due_soon["due_soon"]), (False, True))
+        self.assertEqual((overdue["decision"], overdue["deciders"]), (None, [{"name": "Lee Moor", "role": "IT manager"}]))
+
+    def test_a_decided_cdr_shows_how_far_it_is_built_and_who_decided_outside_the_list(self) -> None:
+        cdrs = build_view(self.folder, "internal")["cdrs"]
+        reversal, greeting = cdrs[2], cdrs[3]["current"]
+        self.assertEqual((reversal["current"]["built"], greeting["built"]), ("partly", "yes"))
+        self.assertEqual((reversal["history"][0]["built"], cdrs[0]["current"]["built"]), (None, None))
+        self.assertEqual((reversal["current"]["outside_deciders"], greeting["outside_deciders"]), (["Sam Pier"], []))
+        self.edit("updates/draft.json", lambda d: d["records"]["ddr_built"].update({"D7": "no"}))
+        self.assertEqual(build_view(self.folder, "internal")["cdrs"][3]["current"]["built"], "not_yet")
+
+        def no_ddrs(d: dict[str, Any]) -> None:
+            d["records"]["cdrs"][4]["ddrs"] = ""
+            d["records"]["ddr_built"].pop("D7")
+
+        self.edit("updates/draft.json", no_ddrs)
+        self.assertEqual(build_view(self.folder, "internal")["cdrs"][3]["current"]["built"], "not_yet")
+
+    def test_the_summary_counts_current_decisions_and_every_reversal(self) -> None:
+        self.assertEqual(build_view(self.folder, "internal")["cdr_summary"],
+                         {"open": 2, "due_soon": 1, "decided": 2, "reversals": 1, "outside": 1})
+
+    def test_key_dates_show_their_slip_and_late_reviews(self) -> None:
+        dates = build_view(self.folder, "internal")["key_dates"]
+        self.assertEqual([(k["id"], k["slip_days"], k["review_overdue"]) for k in dates],
+                         [("K1", 0, True), ("K2", 14, False), ("K3", 0, False)])
+        self.assertEqual(dates[1]["reviewers"][1], {"name": "Kit Vale", "role": "Operations director"})
+
+    def test_leave_shows_the_reviews_and_decisions_it_clashes_with(self) -> None:
+        leave = build_view(self.folder, "internal")["leave"]
+        self.assertEqual([entry["id"] for entry in leave], ["kit-half-term", "robin-feb", "jo-may"])
+        self.assertEqual([entry["clashes"] for entry in leave], [
+            [{"kind": "decision", "id": "C2", "text": "Decision due: Staff editing of answers"}],
+            [{"kind": "key_date", "id": "K2", "text": "Review of Answer engine prototype"}],
+            [],
+        ])
+
+    def test_the_client_view_carries_no_tracker_issues_or_ddr_ids(self) -> None:
+        client = build_view(self.folder, "client")
+        self.assertEqual([ch["current"]["id"] for ch in client["cdrs"]], ["C3", "C2", "C1"])
+        text = json.dumps(client)
+        for leak in ("tracker_issue", '"ddrs"', "BA-20", "BA-21", "BA-22", "D2"):
+            self.assertNotIn(leak, text)
+        decided = build_view(self.folder, "internal")["cdrs"][2]["current"]
+        self.assertEqual((decided["tracker_issue"], decided["ddrs"]), ("BA-23", ["D2", "D5"]))
 
 
 class PageTest(FolderTest):
@@ -284,60 +472,6 @@ class EdgeTest(FolderTest):
         (self.folder.root / "project.json").write_text("[]", encoding="utf-8")
         self.assertIn("project.json: must be an object", self.problems())
 
-    def test_the_decision_record_is_required(self) -> None:
-        (self.folder.root / "decisions.csv").unlink()
-        self.assertIn("decisions.csv: is missing", self.problems())
-
-    def test_a_byte_order_mark_in_the_decision_record_is_accepted(self) -> None:
-        path = self.folder.root / "decisions.csv"
-        path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())
-        self.folder.check()
-
-    def test_every_decision_date_is_checked_and_replacements_point_at_reopened_rows(self) -> None:
-        rows = deepcopy(DECISIONS)
-        rows[1] |= {"status": "withdrawn", "decided_on": "soon"}
-        rows.append(DECISIONS[1] | {"id": "CDR-3", "supersedes": "CDR-1"})
-        rows.append(DECISIONS[1] | {"id": "CDR-4", "supersedes": "CDR-4"})
-        write_decisions(self.folder.root / "decisions.csv", rows)
-        found = self.problems()
-        self.assertIn("CDR-2.decided_on: must be a date", found)
-        self.assertIn("CDR-3.supersedes: 'CDR-1' must be marked reopened", found)
-        self.assertIn("CDR-4.supersedes: 'CDR-4' is not another row in the record", found)
-
-    def test_a_change_records_who_asked_and_when(self) -> None:
-        rows = deepcopy(REVERSAL)
-        rows[2] |= {"requested_by": "", "requested_on": "", "rework_days": "a lot"}
-        rows[1] |= {"requested_by": "Operations director"}
-        write_decisions(self.folder.root / "decisions.csv", rows)
-        found = self.problems()
-        self.assertIn("CDR-3.requested_by: must be non-empty text", found)
-        self.assertIn("CDR-3.requested_on: must be non-empty text", found)
-        self.assertIn("CDR-3.rework_days: must be a number of working days", found)
-        self.assertIn("CDR-2.requested_by: belongs only on a row that changes an earlier decision", found)
-
-    def test_a_change_shows_its_cost_its_timing_and_who_decided(self) -> None:
-        write_decisions(self.folder.root / "decisions.csv", REVERSAL)
-        view = build_view(self.folder, "internal")
-        change = view["decisions"][2]["change"]
-        self.assertEqual((change["reverses"], change["requested_by"], change["rework_days"], change["late"]),
-                         ("CDR-1", "Operations director", 4.5, True))
-        self.assertTrue(view["decisions"][2]["decided_by_someone_else"])
-        self.assertFalse(view["decisions"][0]["decided_by_someone_else"])
-        self.assertEqual(view["decisions"][0]["consulted"], ["Data protection lead"])
-        self.assertEqual(view["decisions"][0]["replaced_by"], "CDR-3")
-        self.assertEqual(view["decision_summary"], {"made": 2, "changed": 1, "late_changes": 1, "rework_days": 4.5,
-                                                    "rework_unknown": 0, "decided_by_someone_else": 1})
-
-    def test_who_decides_what_is_shown_and_checked(self) -> None:
-        owners = [{"area": "Screen designs", "owner": "Operations director", "consulted": ["Team leads"]}]
-        self.edit("plan.json", lambda p: p.update({"decision_owners": owners}))
-        self.assertEqual(build_view(self.folder, "client")["decision_owners"], [])
-        self.assertEqual(build_view(self.folder, "internal")["decision_owners"], owners)
-        self.edit("plan.json", lambda p: p.update({"decision_owners": [{"area": "Screens", "owner": ""}]}))
-        found = self.problems()
-        self.assertIn("decision_owners[0].owner: must be non-empty text", found)
-        self.assertIn("decision_owners[0].consulted: is missing", found)
-
     def test_moving_the_engagement_leaves_published_updates_valid(self) -> None:
         self.edit("project.json", lambda p: p.update({"start": "2027-01-11"}))
         self.edit("plan.json", lambda p: p["groups"][0]["tasks"][0].update({"start": "2027-01-11"}))
@@ -380,11 +514,10 @@ class EdgeTest(FolderTest):
     def test_an_owner_given_only_as_an_organisation_is_allowed_and_listed_for_naming(self) -> None:
         for owner in ("Harbour & Vale", "Unity and Harbour & Vale", "unity advisory"):
             with self.subTest(owner=owner):
-                write_decisions(self.folder.root / "decisions.csv", [dict(DECISIONS[1], decision_owner=owner)])
+                self.edit("plan.json", lambda p, owner=owner: p["deliverables"][1].update({"owner": owner}))
                 self.folder.check()
-                self.assertEqual(self.folder.unnamed_owners(), [f"decisions.csv CDR-2.decision_owner: {owner}"])
-        named = dict(DECISIONS[1], decision_owner="Operations director and Harbour & Vale IT")
-        write_decisions(self.folder.root / "decisions.csv", [named])
+                self.assertEqual(self.folder.unnamed_owners(), [f"plan.json deliverable test-accounts.owner: {owner}"])
+        self.edit("plan.json", lambda p: p["deliverables"][1].update({"owner": "IT manager and Harbour & Vale IT"}))
         self.assertEqual(self.folder.unnamed_owners(), [])
         self.edit("updates/draft.json", lambda d: d["blockers"][0].update({"owner": "Harbour & Vale"}))
         self.assertEqual(self.folder.unnamed_owners(), ["updates/draft.json blockers test-accounts.owner: Harbour & Vale"])
