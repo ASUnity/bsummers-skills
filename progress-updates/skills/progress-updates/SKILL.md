@@ -30,8 +30,10 @@ uv run --project <app> progress-updates <step> docs/progress
 | `tick docs/progress <states.json>` | Records this week's Linear state for every issue the plan names (the states file goes after the folder) |
 | `records docs/progress [--cdr F \| --no-cdr] [--key-dates F \| --no-key-dates] [--ddr F]` | Reads the client decision, key dates and DDR registers and keeps a copy in the draft; it never writes them |
 | `moved` | Prints what moved since the last published update |
-| `build --out <folder>` | Writes the client page once an update is published, and the internal page; lists anything that stopped a page |
+| `build --fonts <brand fonts> --out <folder>` | Writes the client page once an update is published, and the internal page; lists anything that stopped a page |
 | `publish` | Freezes the draft as this week's published update |
+
+`build` needs Unity's brand fonts, which are licensed and so never kept in this repo: pass the `brand/assets/fonts` folder of the Unity Credentials plugin's `marketing-materials` skill (under `~/.claude/plugins/`). If it is not installed, ask the user to install that plugin.
 
 Edit `project.json`, `plan.json` and `updates/draft.json` directly; run `check`
 after every edit. Never edit a file in `updates/published/`.

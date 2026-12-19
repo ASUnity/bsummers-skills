@@ -47,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     step("moved", "print what moved in the draft since the last published update, as JSON")
     build = step("build", "write the client page (once published) and the internal page")
     build.add_argument("--out", type=Path, help="output folder (default: a temporary folder)")
+    build.add_argument("--fonts", type=Path, required=True, help="the Unity brand pack's fonts folder (UA Saans and UA Saans Mono)")
     step("publish", "freeze the draft as this week's published update")
 
     args = parser.parse_args(argv)
@@ -79,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.step == "build":
             folder.check(include_draft=False)
             out = args.out or Path(tempfile.gettempdir()) / "progress-updates" / folder.project()["id"]
-            written, problems = write_pages(folder, out)
+            written, problems = write_pages(folder, out, args.fonts)
             for path in written:
                 print(path)
             for problem in problems:

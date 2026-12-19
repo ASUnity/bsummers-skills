@@ -55,6 +55,14 @@ class FolderTest(unittest.TestCase):
         change(value)
         path.write_text(json.dumps(value), encoding="utf-8")
 
+    def fonts(self) -> Path:
+        """Stand-in font files: the tests check the page, not the brand fonts themselves."""
+        folder = self.root / "fonts"
+        folder.mkdir(exist_ok=True)
+        for name in ("UASaansSaansVF.ttf", "UASaansMono-Medium.otf"):
+            (folder / name).write_bytes(b"font")
+        return folder
+
     def problems(self) -> str:
         with self.assertRaises(DataError) as caught:
             self.folder.check()
@@ -517,25 +525,36 @@ class PageTest(FolderTest):
     def test_embedded_data_cannot_open_or_close_a_tag(self) -> None:
         headline = "Ends </script><b>early <!--<script>"
         self.edit("updates/draft.json", lambda d: d.update({"headline": headline}))
-        page = render(build_view(self.folder, "internal"))
+        page = render(build_view(self.folder, "internal"), self.fonts())
         self.assertNotIn("</script><b>", page)
         self.assertNotIn("<!--<script>", page)
         self.assertIn("\\u003c/script>\\u003cb>early \\u003c!--\\u003cscript>", page)
 
     def test_template_slots_are_filled_once(self) -> None:
         self.edit("project.json", lambda p: p.update({"name": "Assistant {{data}}"}))
-        page = render(build_view(self.folder, "internal"))
+        page = render(build_view(self.folder, "internal"), self.fonts())
         self.assertIn("<title>Harbour &amp; Vale: Assistant {{data}} - progress</title>", page)
 
+    def test_the_build_refuses_a_fonts_folder_without_the_brand_fonts(self) -> None:
+        empty = self.root / "no-fonts"
+        empty.mkdir()
+        with self.assertRaises(DataError) as caught:
+            write_pages(self.folder, self.root / "pages", empty)
+        self.assertIn("UASaansSaansVF.ttf, UASaansMono-Medium.otf", str(caught.exception))
+
+    def test_the_page_carries_the_brand_fonts(self) -> None:
+        page = render(build_view(self.folder, "internal"), self.fonts())
+        self.assertIn('font-family: "UA Saans"; src: url(data:font/ttf;base64,', page)
+
     def test_both_pages_are_written_once_an_update_is_published(self) -> None:
-        written, problems = write_pages(self.folder, self.root / "pages")
+        written, problems = write_pages(self.folder, self.root / "pages", self.fonts())
         self.assertEqual(problems, [])
         self.assertEqual([p.name for p in written],
                          ["booking-assistant-client.html", "booking-assistant-internal.html"])
 
     def test_an_unfinished_draft_stops_only_the_internal_page(self) -> None:
         self.edit("updates/draft.json", lambda d: d.update({"headline": ""}))
-        written, problems = write_pages(self.folder, self.root / "pages")
+        written, problems = write_pages(self.folder, self.root / "pages", self.fonts())
         self.assertEqual([p.name for p in written], ["booking-assistant-client.html"])
         self.assertIn("internal page not built: updates/draft.json.headline: must be non-empty text", problems)
 
@@ -543,7 +562,7 @@ class PageTest(FolderTest):
         for path in (self.folder.root / "updates" / "published").glob("*.json"):
             path.unlink()
         self.edit("updates/draft.json", lambda d: d.update({"compared_to": None}))
-        written, _ = write_pages(self.folder, self.root / "pages")
+        written, _ = write_pages(self.folder, self.root / "pages", self.fonts())
         self.assertEqual([p.name for p in written], ["booking-assistant-internal.html"])
 
 
