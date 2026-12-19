@@ -12,7 +12,7 @@ skill's core is unchanged: the team owns the plan's shape and wording, and a ref
 
 ## The page
 
-One page, talked through top to bottom:
+Two pages, as tabs, each talked through top to bottom: **Delivery** (the top, timeline, plan and what the client owes, with deliverables and earlier updates under the plan) and **Decisions** (the decision record). The layout fits the frame Unity OS shows it in: three stage cards a row there, four on a full screen.
 
 | Part | Shows |
 | --- | --- |

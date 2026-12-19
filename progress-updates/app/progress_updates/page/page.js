@@ -507,10 +507,16 @@
       <div class="mast-meta">${badges}<span class="mast-date">Update for <strong>${longDate(update.as_of)}</strong></span>
         <button class="mast-button" type="button" data-action="print">Print or save as PDF</button></div>
     </div></header>
-    <main>${top()}
-      ${timeline()}
-      <div class="layout">${plan()}${rail()}</div>
-      ${decisionsBlock()}${deliverablesFold()}${historyFold()}
+    <nav class="tabbar" aria-label="Pages"><div class="tabbar-inner" role="tablist">
+      <button class="tab" type="button" role="tab" id="tab-delivery" aria-controls="panel-delivery" aria-selected="true" data-tab="delivery">Delivery</button>
+      <button class="tab" type="button" role="tab" id="tab-decisions" aria-controls="panel-decisions" aria-selected="false" tabindex="-1" data-tab="decisions">Decisions${openDecisions.length ? ` <span class="tab-count num">${openDecisions.length} open</span>` : ""}</button>
+    </div></nav>
+    <main>
+      <section class="tab-panel" id="panel-delivery" role="tabpanel" aria-labelledby="tab-delivery">${top()}
+        ${timeline()}
+        <div class="layout">${plan()}${rail()}<div class="layout-more">${deliverablesFold()}${historyFold()}</div></div>
+      </section>
+      <section class="tab-panel" id="panel-decisions" role="tabpanel" aria-labelledby="tab-decisions" hidden>${decisionsBlock()}</section>
     </main>
     <footer class="footer"><span>${stamp}</span><span>${linearLink}</span></footer>`;
   document.title = `${client}: ${data.project.name} - ${isDraft ? "draft update" : "update"}, ${midDate(update.as_of)}`;
@@ -540,7 +546,28 @@
     if (settledHead && visible("#settled-decisions .record") && !visible("#decision-list .records > .record")) toggle(settledHead, true);
   });
 
+  // Two pages, as the spec asks: delivery tracking, then the client's decisions.
+  const tabs = [...app.querySelectorAll("[role=tab]")];
+  function show(name, focus = false) {
+    tabs.forEach((tab) => {
+      const on = tab.dataset.tab === name;
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+      if (on && focus) tab.focus();
+      document.getElementById(tab.getAttribute("aria-controls")).hidden = !on;
+    });
+    if (name === "delivery") layoutMarkers(app);
+  }
+  app.querySelector("[role=tablist]").addEventListener("keydown", (event) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    const at = tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true");
+    show(tabs[(at + step + tabs.length) % tabs.length].dataset.tab, true);
+  });
+
   app.addEventListener("click", (event) => {
+    const tab = event.target.closest("[data-tab]");
+    if (tab) { show(tab.dataset.tab); window.scrollTo(0, 0); return; }
     const target = event.target.closest("[data-stage], [data-fold], [data-update], [data-action]");
     if (!target || event.target.closest("a.issue-link")) return;
     if (!target.dataset.action) { toggle(target, target.getAttribute("aria-expanded") !== "true"); return; }
@@ -564,5 +591,6 @@
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => layoutMarkers(app), 120);
   });
-  layoutMarkers(app);
+  // A link to #decisions opens that page; anything else opens on delivery.
+  show(location.hash === "#decisions" ? "decisions" : "delivery");
 })();

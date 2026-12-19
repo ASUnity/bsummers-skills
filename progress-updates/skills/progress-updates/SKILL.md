@@ -125,7 +125,7 @@ the reading is finished.
 7. **Apply only what the user confirmed.** A moved task gets a `changes` entry holding its old dates
    and the reason before its dates change; `check` refuses a moved task without one. Run `check`
    until it passes.
-8. **Build and look.** `build`, open the internal page, and read it top to bottom: the headline,
+8. **Build and look.** `build`, open the internal page, and read both pages top to bottom: the headline,
    the timeline's key dates, decisions due and leave, each stage card against the plan, what the
    client is asked for, the decisions. Report what ticked,
    what moved and why, each override held, and anything left open. Give the page's path.
