@@ -139,7 +139,7 @@
         <div class="stage-grid">${group.tasks.map(stageCard).join("")}</div></section>`;
     }).join("");
     return `<section class="plan" id="plan"><div class="plan-head"><h2>Delivery plan</h2><div class="legend" aria-label="Key">${legend}</div>
-        ${anySteps ? `<button class="button" type="button" data-action="expand-all" aria-pressed="false">Show every step</button>` : ""}</div>${phases}</section>`;
+        ${anySteps ? `<button class="button" type="button" data-action="expand-all" aria-pressed="true">Fold finished stages</button>` : ""}</div>${phases}</section>`;
   }
 
   function stageCard(task) {
@@ -159,12 +159,11 @@
       return `<article class="stage" data-status="${esc(task.status)}"><div class="stage-head">${title}<span class="stage-meta">${meta}</span></div>
         ${summary || sources(task.source) ? `<div class="stage-body">${summary}${sources(task.source)}</div>` : ""}</article>`;
     }
-    // Finished stages start folded so the room sees what is left; every card opens with one click.
-    const open = task.status !== "completed";
+    // Every card starts open, finished ones included; "Fold finished stages" folds the finished ones.
     const steps = task.subtasks.map((s) => `<li data-status="${esc(s.status)}">${icon(s.status)}<span class="step-name">${esc(s.name)}<span class="visually-hidden">, ${STATUS[s.status]}</span>${s.changed ? ` ${changedFlag(s)}` : ""}</span>${sources(s.source)}</li>`).join("");
     return `<article class="stage" data-status="${esc(task.status)}">
-        <button class="stage-head" type="button" aria-expanded="${open}" aria-controls="steps-${esc(task.id)}" data-stage>${title}${caret}<span class="stage-meta">${meta}</span></button>
-        <div class="collapse" id="steps-${esc(task.id)}" data-open="${open}"><div><div class="stage-body">${summary}<ul class="steps">${steps}</ul></div></div></div></article>`;
+        <button class="stage-head" type="button" aria-expanded="true" aria-controls="steps-${esc(task.id)}" data-stage>${title}${caret}<span class="stage-meta">${meta}</span></button>
+        <div class="collapse" id="steps-${esc(task.id)}" data-open="true"><div><div class="stage-body">${summary}<ul class="steps">${steps}</ul></div></div></div></article>`;
   }
 
   // --- The side column: blockers, what the client owes, questions, decisions -----------------
@@ -594,10 +593,19 @@
   window.addEventListener("beforeprint", () => layoutMarkers(app));
   window.addEventListener("afterprint", () => layoutMarkers(app));
 
+  // The side column sticks below the tab bar, or, when taller than the window, with its foot just above the window's foot.
+  const sideColumn = app.querySelector(".rail");
+  const placeRail = () => {
+    if (!sideColumn) return;
+    const below = (document.querySelector(".tabbar")?.offsetHeight || 0) + 24;
+    sideColumn.style.setProperty("--rail-top", `${Math.min(below, innerHeight - sideColumn.offsetHeight - 24)}px`);
+  };
+  if (sideColumn) new ResizeObserver(placeRail).observe(sideColumn);
+
   let resizeTimer;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => layoutMarkers(app), 120);
+    resizeTimer = setTimeout(() => { layoutMarkers(app); placeRail(); }, 120);
   });
   // A link to #decisions opens that page; anything else opens on delivery.
   show(location.hash === "#decisions" ? "decisions" : "delivery");

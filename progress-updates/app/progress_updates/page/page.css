@@ -41,7 +41,7 @@
 body { margin: 0; font-size: 15px; line-height: 1.5; }
 h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
-h1, h2, h3, h4 { color: var(--dark); text-wrap: balance; }
+h1, h2, h3, h4 { color: var(--dark); text-wrap: pretty; }
 button { font: inherit; color: inherit; }
 a { color: var(--forest); }
 [hidden] { display: none !important; }
@@ -397,10 +397,11 @@ td.name .sources, td.name .source-note { margin-top: 4px; }
 .phase-count[data-status="completed"] { color: var(--done); }
 /* Cards in a row share one height; an opened card takes its own full row, its steps in columns. */
 .stage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; align-items: stretch; }
-.stage:has(> .stage-head[aria-expanded="true"]) { grid-column: 1 / -1; }
-.stage:has(> .stage-head[aria-expanded="true"]) .steps { columns: 3 240px; column-gap: 32px; }
-.steps li { break-inside: avoid; }
-.stage { border: 1.5px solid var(--rule); border-radius: var(--radius-panel); background: var(--white); }
+.stage { display: flex; flex-direction: column; border: 1.5px solid var(--rule); border-radius: var(--radius-panel); background: var(--white); }
+/* Cards in a row share one height, so each card's inner panel runs to the bottom too. */
+.stage > .collapse { flex: 1; }
+.stage > .collapse > div { display: flex; flex-direction: column; }
+.stage .stage-body { flex: 1; }
 .stage[data-status="completed"] { background: var(--done-tint); border-color: var(--done-edge); }
 .stage[data-status="in_progress"] { background: var(--active-tint); border-color: var(--active-edge); }
 .stage[data-status="blocked"] { background: var(--blocked-tint); border-color: var(--blocked); }
@@ -438,6 +439,8 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
 /* --- Side column: what we need from the client ------------------------------------------------ */
 
 .rail { display: grid; gap: 32px; }
+/* Beside a long plan the column travels with the reader, so the asks stay in view instead of leaving a blank strip. */
+@media (min-width: 1101px) { .rail { position: sticky; top: var(--rail-top, 72px); } }
 .rail > h2 { color: var(--forest); font-size: 20px; font-weight: 600; line-height: 1.5; }
 .rail-clear { display: flex; align-items: center; gap: 8px; color: var(--done); font-weight: 600; }
 .rail-group h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
@@ -529,6 +532,7 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
   .lockup-client { color: var(--muted); }
   .mast-badge { border-color: var(--edge); color: var(--dark); }
   main { max-width: none; padding: 0; }
+  .rail { position: static; }
   /* Two columns split badly across pages, so on paper the asks follow the plan, in two columns of their own. */
   .layout { display: block; }
   .tabbar, .page-next { display: none; }
