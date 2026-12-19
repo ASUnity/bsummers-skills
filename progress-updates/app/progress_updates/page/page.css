@@ -95,7 +95,7 @@ html { scroll-behavior: smooth; }
 /* The asks column runs beside the plan; everything after them spans the full width. */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 0 40px; align-items: start; }
 .layout + .block.fold { margin-top: 88px; }
-.risk-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1px; background: var(--rule); }
+.risk-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 1px; background: var(--rule); }
 .risk-list .rail-item { border-top: 0; }
 .tab-panel > .block:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .tab-panel:not([hidden]) { animation: panel-in 260ms var(--ease); }
