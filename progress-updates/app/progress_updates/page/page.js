@@ -515,6 +515,7 @@
       <section class="tab-panel" id="panel-delivery" role="tabpanel" aria-labelledby="tab-delivery">${top()}
         ${timeline()}
         <div class="layout">${plan()}${rail()}<div class="layout-more">${deliverablesFold()}${historyFold()}</div></div>
+        <div class="page-next"><button class="button" type="button" data-tab="decisions">Next: Decisions${openDecisions.length ? ` <span class="tab-count num">${openDecisions.length} open</span>` : ""} <span aria-hidden="true">→</span></button></div>
       </section>
       <section class="tab-panel" id="panel-decisions" role="tabpanel" aria-labelledby="tab-decisions" hidden>${decisionsBlock()}</section>
     </main>

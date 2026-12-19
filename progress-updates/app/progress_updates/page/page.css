@@ -116,6 +116,8 @@ html { scroll-behavior: smooth; }
 .tab[aria-selected="true"] { color: var(--dark); }
 .tab[aria-selected="true"]::after { background: var(--forest); }
 .tab:focus-visible { outline-offset: -3px; }
+/* The end of the Delivery page hands on to Decisions, for whoever is presenting. */
+.page-next { display: flex; justify-content: flex-end; margin-top: 48px; padding-top: 24px; border-top: 1px solid rgba(27, 39, 29, .14); }
 .tab-count { padding: 1px 8px; border-radius: 999px; background: var(--active-tint); color: var(--active); font-size: 12px; font-weight: 700; }
 .block-head { margin-bottom: 16px; }
 .block-head h2, .plan-head h2, .fold-name { font-size: 26px; line-height: 1.2; letter-spacing: -.015em; color: var(--dark); }
@@ -520,7 +522,7 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
   main { max-width: none; padding: 0; }
   /* Two columns split badly across pages, so on paper the asks follow the plan, in two columns of their own. */
   .layout { display: block; }
-  .tabbar { display: none; }
+  .tabbar, .page-next { display: none; }
   .tab-panel[hidden] { display: block !important; }
   #panel-decisions { break-before: page; }
   .rail { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; margin-top: 28px; break-before: page; }
