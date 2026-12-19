@@ -30,7 +30,7 @@ the client. Each later week's upload is a new version of the same page, and the 
 the user publishes the update in Unity OS (the deliverable's History). Unity OS's guide "Attach a
 Folio page as a deliverable" walks through it.
 
-**Through a Folio link (until Unity OS offers Folio deliverables in production).** On the user's go,
+**Through a Folio link (only when Unity OS is not an option for this client).** On the user's go,
 `share_page` with `mode: email_link` and the client readers' email addresses or their domain. Each
 reader gets a code by email. Links expire, at most 365 days after they are made, so set
 `expires_in_days` to cover the engagement and say when it ends. Tell the user exactly who can open
