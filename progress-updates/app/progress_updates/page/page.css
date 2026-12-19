@@ -91,18 +91,15 @@ html { scroll-behavior: smooth; }
 .card { background: var(--white); border-radius: var(--radius-panel); box-shadow: var(--shadow); }
 .empty { padding: 20px; color: var(--muted); }
 /* Each top-level section starts well clear of the last, under a hairline, so it reads as its own section. */
-.block, .layout { margin-top: 72px; padding-top: 40px; border-top: 1px solid rgba(27, 39, 29, .14); }
-/* The asks column runs beside the plan; deliverables and earlier updates fill the space under the plan. */
-.layout {
-  display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto 1fr;
-  grid-template-areas: "plan rail" "more rail"; gap: 0 36px; align-items: start;
-}
-.layout > .plan { grid-area: plan; }
-.layout > .rail { grid-area: rail; }
-.layout > .layout-more { grid-area: more; }
-.layout-more > .fold:first-child { margin-top: 32px; }
-.layout-more .two-col { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.block, .layout { margin-top: 88px; padding-top: 48px; border-top: 1px solid rgba(27, 39, 29, .14); }
+/* The asks column runs beside the plan; everything after them spans the full width. */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 0 40px; align-items: start; }
+.layout + .block.fold { margin-top: 88px; }
+.risk-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1px; background: var(--rule); }
+.risk-list .rail-item { border-top: 0; }
 .tab-panel > .block:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.tab-panel:not([hidden]) { animation: panel-in 260ms var(--ease); }
+@keyframes panel-in { from { opacity: 0; transform: translateY(6px); } }
 .tabbar { position: sticky; top: 0; z-index: 20; background: var(--white); border-bottom: 1px solid var(--rule); }
 .tabbar-inner { display: flex; gap: 4px; max-width: 1440px; margin: 0 auto; padding: 0 var(--gutter); }
 .tab {
@@ -360,7 +357,7 @@ td.name .sources, td.name .source-note { margin-top: 4px; }
 
 /* --- Top: headline, phase tiles, this week ---------------------------------------------------- */
 
-.headline { max-width: 1100px; font-size: clamp(24px, 2.4vw, 32px); font-weight: 600; line-height: 1.4; }
+.headline { font-size: clamp(24px, 2.4vw, 32px); font-weight: 600; line-height: 1.4; }
 .headline[data-length="long"] { font-size: clamp(20px, 1.9vw, 26px); line-height: 1.45; }
 .hero-meta { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 14px; color: var(--muted); font-size: 15px; }
 .hero-meta strong { color: var(--dark); }
@@ -381,7 +378,7 @@ td.name .sources, td.name .source-note { margin-top: 4px; }
 .seg[data-status="completed"] { background: var(--forest); }
 .seg[data-status="in_progress"] { background: var(--active-edge); }
 .seg[data-status="blocked"] { background: var(--blocked); }
-.this-week { margin-top: 40px; }
+.this-week { margin-top: 56px; }
 .this-week h2 { margin-bottom: 12px; color: var(--dark); font-size: 20px; font-weight: 600; }
 .change-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
 .change { padding: 16px 18px; }
@@ -392,13 +389,17 @@ td.name .sources, td.name .source-note { margin-top: 4px; }
 
 .plan-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 8px; }
 .plan-head .button { margin-left: auto; }
-.phase { margin-top: 36px; scroll-margin-top: 16px; }
+.phase { margin-top: 56px; scroll-margin-top: 64px; }
 .phase-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 24px; margin-bottom: 12px; }
 .phase-head h3 { color: var(--dark); font-size: 20px; font-weight: 600; line-height: 1.5; }
 .phase-head p { margin-top: 2px; color: var(--muted); font-size: 14px; }
 .phase-count { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; font-weight: 600; }
 .phase-count[data-status="completed"] { color: var(--done); }
-.stage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; align-items: start; }
+/* Cards in a row share one height; an opened card takes its own full row, its steps in columns. */
+.stage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; align-items: stretch; }
+.stage:has(> .stage-head[aria-expanded="true"]) { grid-column: 1 / -1; }
+.stage:has(> .stage-head[aria-expanded="true"]) .steps { columns: 3 240px; column-gap: 32px; }
+.steps li { break-inside: avoid; }
 .stage { border: 1.5px solid var(--rule); border-radius: var(--radius-panel); background: var(--white); }
 .stage[data-status="completed"] { background: var(--done-tint); border-color: var(--done-edge); }
 .stage[data-status="in_progress"] { background: var(--active-tint); border-color: var(--active-edge); }
@@ -436,7 +437,7 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
 
 /* --- Side column: what we need from the client ------------------------------------------------ */
 
-.rail { display: grid; gap: 22px; }
+.rail { display: grid; gap: 32px; }
 .rail > h2 { color: var(--forest); font-size: 20px; font-weight: 600; line-height: 1.5; }
 .rail-clear { display: flex; align-items: center; gap: 8px; color: var(--done); font-weight: 600; }
 .rail-group h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
@@ -474,7 +475,7 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
 
 .block.fold { margin-top: 20px; padding-top: 0; border-top: 0; border-radius: var(--radius-panel); background: var(--panel); }
 .block:not(.fold) + .fold { margin-top: 56px; }
-.block.fold + .block.fold { margin-top: 32px; }
+.block.fold + .block.fold { margin-top: 40px; }
 #decision-list { margin-top: 16px; }
 .fold-title { font-size: inherit; }
 .fold-head {
@@ -497,7 +498,7 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
 
 @media (max-width: 1100px) {
   .two-col { grid-template-columns: minmax(0, 1fr); }
-  .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "plan" "rail" "more"; grid-template-rows: auto; gap: 40px 0; }
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 56px 0; }
 }
 @media (max-width: 640px) {
   :root { --label: 150px; }

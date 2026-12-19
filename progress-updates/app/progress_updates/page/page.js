@@ -192,8 +192,6 @@
     const owner = (b) => (b.owner ? `<span>${esc(b.owner)}</span>` : "");
     const askItems = data.blockers.filter((b) => b.side === "client")
       .map((b) => railItem("ask", esc(b.summary), [owner(b)], waitText(b), "ask"));
-    const ourBlockers = data.blockers.filter((b) => b.side !== "client").map((b) => railItem("blocked", esc(b.summary),
-      [owner(b), `<span>${b.side === "unity" ? "On our side" : "Outside both teams"}</span>`], waitText(b), "blocked"));
     // Open work first, soonest first; finished work folds into one ticked line, as finished stages do.
     const openWork = fromClient.filter((d) => d.status !== "completed")
       .sort((a, b) => Number(b.overdue) - Number(a.overdue) || byDate(a.due) - byDate(b.due))
@@ -214,15 +212,23 @@
     const reviewItems = data.key_dates.filter((k) => k.status === "delivered").map((k) => railItem("in_progress", esc(k.deliverable),
       [k.review_overdue ? lateFlag(true) : "", k.reviewers.length ? `<span>${esc(names(k.reviewers))}</span>` : "",
         `<span>Review by <span class="num">${midDate(k.review_by)}</span></span>`], ""));
-    const riskItems = data.risks.map((r) => railItem("in_progress", esc(r.summary), [`<span>${esc(r.owner)}</span>`],
-      `${esc(r.impact)} <strong>What we're doing:</strong> ${esc(r.mitigation)}`, "risk"));
 
     const group = (title, items, count = items.length) => (items.length ? `<section class="rail-group"><h3>${title} <span class="rail-count num">${count}</span></h3><ul class="rail-list">${items.join("")}</ul></section>` : "");
     const asks = askItems.length + reviewItems.length + questionItems.length + decisionItems.length + fromClient.filter((d) => d.status !== "completed").length;
     return `<aside class="rail" aria-labelledby="rail-title"><h2 id="rail-title">What we need from ${esc(client)}</h2>
       ${asks ? "" : `<p class="rail-clear">${icon("completed")}Nothing is waiting on ${esc(client)} right now.</p>`}
       ${group("Blockers", askItems)}${group("Reviews due", reviewItems)}${group(`${esc(client)}'s work`, workItems, fromClient.length)}${group("Decisions needed", decisionItems)}${group("Questions", questionItems)}
-      ${group("Other blockers and risks", ourBlockers.concat(riskItems))}</aside>`;
+      </aside>`;
+  }
+
+  // Our own blockers and risks are not asks of the client, so they sit in their own full-width section.
+  function risksFold() {
+    const owner = (b) => (b.owner ? `<span>${esc(b.owner)}</span>` : "");
+    const items = data.blockers.filter((b) => b.side !== "client").map((b) => railItem("blocked", esc(b.summary),
+      [owner(b), `<span>${b.side === "unity" ? "On our side" : "Outside both teams"}</span>`], waitText(b), "blocked"))
+      .concat(data.risks.map((r) => railItem("in_progress", esc(r.summary), [`<span>${esc(r.owner)}</span>`],
+        `${esc(r.impact)} <strong>What we're doing:</strong> ${esc(r.mitigation)}`, "risk")));
+    return items.length ? fold("risks", "Our blockers and risks", plural(items.length, "item", "items"), `<ul class="rail-list risk-list">${items.join("")}</ul>`, true) : "";
   }
 
   // --- Timeline (Gantt) ----------------------------------------------------------------------
@@ -514,7 +520,8 @@
     <main>
       <section class="tab-panel" id="panel-delivery" role="tabpanel" aria-labelledby="tab-delivery">${top()}
         ${timeline()}
-        <div class="layout">${plan()}${rail()}<div class="layout-more">${deliverablesFold()}${historyFold()}</div></div>
+        <div class="layout">${plan()}${rail()}</div>
+        ${risksFold()}${deliverablesFold()}${historyFold()}
         <div class="page-next"><button class="button" type="button" data-tab="decisions">Next: Decisions${openDecisions.length ? ` <span class="tab-count num">${openDecisions.length} open</span>` : ""} <span aria-hidden="true">→</span></button></div>
       </section>
       <section class="tab-panel" id="panel-decisions" role="tabpanel" aria-labelledby="tab-decisions" hidden>${decisionsBlock()}</section>
