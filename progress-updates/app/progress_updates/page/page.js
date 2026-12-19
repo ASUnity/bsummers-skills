@@ -431,8 +431,8 @@
     const table = (items, side) => {
       const open = items.filter((d) => d.status !== "completed");
       const done = items.filter((d) => d.status === "completed");
-      return `<div class="card table-card">${open.length ? `<table>${head}<tbody>${rows(open, side)}</tbody></table>` : ""}
-        ${done.length ? `<div class="done-fold">${finishedFold(`done-${side}`, `${plural(done.length, "item", "items")} finished`, `<table>${head}<tbody>${rows(done, side)}</tbody></table>`)}</div>` : ""}</div>`;
+      return `<div class="card table-card">${open.length ? `<table class="deliverable-table">${head}<tbody>${rows(open, side)}</tbody></table>` : ""}
+        ${done.length ? `<div class="done-fold">${finishedFold(`done-${side}`, `${plural(done.length, "item", "items")} finished`, `<table class="deliverable-table">${head}<tbody>${rows(done, side)}</tbody></table>`)}</div>` : ""}</div>`;
     };
     // A side with nothing to hand over is left out, so the two are never set against each other as a score.
     const sides = [[fromUs, "unity", "Unity"], [fromClient, "client", client]].filter(([items]) => items.length);
