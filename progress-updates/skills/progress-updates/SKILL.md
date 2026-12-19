@@ -159,7 +159,8 @@ Only after the user approves the draft they have seen:
 
 1. `publish`, then `build`. Report the publication ID.
 2. Put the pages online as [references/publishing.md](references/publishing.md) describes: the
-   internal page for the team, then the client page where the client reads it. Anything sent to the
-   client goes only on the user's go.
+   internal page for the team, then the client page into Unity OS, through its MCP when it is
+   connected and through the portal link otherwise. Anything sent to the client goes only on the
+   user's go.
 3. Commit the folder in the project's repository on a branch, following the repository's own rules.
    Never push without the user's go.

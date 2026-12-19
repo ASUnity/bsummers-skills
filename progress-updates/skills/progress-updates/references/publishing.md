@@ -24,11 +24,19 @@ the page. Tell the user exactly who can open it.
 
 ## The client page
 
-**Through Unity OS (preferred).** When a Folio call returns `sendToUnityOsUrl`, give the user that
-link. In Unity OS they attach the page to the project's service as a deliverable, then publish it to
-the client. Each later week's upload is a new version of the same page, and the client sees it once
-the user publishes the update in Unity OS (the deliverable's History). Unity OS's guide "Attach a
-Folio page as a deliverable" walks through it.
+**Through the Unity OS MCP, when it is connected.** Only after the user has seen this week's page and
+said yes. Use the MCP's tools for whatever they offer: attaching this week's Folio page to the
+project's service as a deliverable, sharing it with the client, and setting the service's milestones
+and progress from this week's ticks. Read its tool list each time rather than assuming a step exists,
+and never report a change as made unless the MCP confirms Unity OS accepted it. Any step it cannot do
+falls to the portal, below.
+
+**Through the Unity OS portal (until then).** When a Folio call returns `sendToUnityOsUrl`, give the
+user that link. In Unity OS they choose the project's service and press **Add here**, then **Attach
+Folio page**: it becomes a draft only the team can see. When they say yes, they choose **Share with
+client** from the deliverable's **More** menu. Each later week's upload is a new version of the same
+Folio page; the deliverable's **History** shows them, and the client sees a version only once it is
+shared.
 
 **Through a Folio link (only when Unity OS is not an option for this client).** On the user's go,
 `share_page` with `mode: email_link` and the client readers' email addresses or their domain. Each
