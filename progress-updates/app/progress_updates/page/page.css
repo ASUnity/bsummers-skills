@@ -12,8 +12,9 @@
   --edge: #8d928d;           /* deep-green-60: outlines that reach 3:1 */
   --rule: #e6e0d7;           /* equilibrium-cream-90 */
   --wash: #faf8f5;           /* equilibrium-cream-98: hover and inset ground */
-  --zebra: #f6f2ec;          /* every other row in a white list, so rows read apart */
-  --band: #eee8df;           /* table header band: lighter than the grey box around the card */
+  --zebra: #f3f4f3;          /* every other row in a white list: a neutral light grey, never the page's cream */
+  --band: #dfe1df;           /* deep-green-90: header bands of tables and the timeline, a grey set apart from the page's cream */
+  --band-edge: #d3d5d3;      /* deep-green-85: the line under a header band */
   --card-edge: #d6cdc0;      /* outline of a white card on a grey box */
   --panel: #e6e0d7;          /* a box that holds white rows: never white on white */
   --done: #0a6e0a;           /* success-green-40 */
@@ -182,14 +183,15 @@ html { scroll-behavior: smooth; }
   background-size: calc(100% / var(--weeks)) 100%;
 }
 .g-head .g-time { min-height: 78px; background-image: none; }
-.g-head, .g-head .g-label { background: var(--idle-tint); }
+.g-head, .g-head .g-label, .g-group, .g-group .g-label { background: var(--band); }
+.g-task:nth-child(even), .g-task:nth-child(even) .g-label { background: var(--zebra); }
 .g-head .g-label { color: var(--dark); font-size: 12.5px; font-weight: 600; justify-content: end; }
 .month {
   position: absolute; top: 8px; padding-left: 6px; border-left: 1px solid var(--sage);
   color: var(--dark); font-size: 13px; font-weight: 600; white-space: nowrap;
 }
 .week-tick { position: absolute; top: 30px; color: var(--muted); font-size: 12px; transform: translateX(3px); }
-.g-group .g-label { padding-top: 14px; padding-bottom: 6px; }
+.g-group .g-label { padding-top: 8px; padding-bottom: 8px; }
 
 .g-group .g-time { min-height: 0; }
 .g-task .g-label { padding-top: 6px; padding-bottom: 6px; }
@@ -280,7 +282,7 @@ html { scroll-behavior: smooth; }
 .table-card { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 th {
-  padding: 11px 16px; border-bottom: 1px solid var(--card-edge); background: var(--band); color: var(--dark); font-size: 12.5px;
+  padding: 11px 16px; border-bottom: 1px solid var(--band-edge); background: var(--band); color: var(--dark); font-size: 12.5px;
   font-weight: 600; text-align: left; white-space: nowrap;
 }
 td { padding: 14px 16px; border-top: 1px solid var(--rule); vertical-align: top; }
