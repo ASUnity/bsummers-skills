@@ -99,8 +99,10 @@ html { scroll-behavior: smooth; }
 /* The asks column runs beside the plan; everything after them spans the full width. */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 0 40px; align-items: start; }
 .layout + .block.fold { margin-top: 88px; }
-.risk-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 1px; background: var(--rule); }
-.risk-list .rail-item { border-top: 0; }
+.rail-list.risk-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 1px; background: var(--band-edge); }
+/* Risks are white rows on the box, like every other list; the yellow icon marks them, since a pale yellow row blurs into the cream box. */
+.risk-list .rail-item { border-top: 0; padding: 18px 20px; }
+.risk-list .rail-item[data-tone="risk"] { background: var(--white); }
 .tab-panel > .block:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .tab-panel:not([hidden]) { animation: panel-in 260ms var(--ease); }
 @keyframes panel-in { from { opacity: 0; transform: translateY(6px); } }
@@ -169,20 +171,22 @@ html { scroll-behavior: smooth; }
 .legend-diamond[data-kind="decision"] { background: var(--white); border: 2px solid var(--forest); }
 .legend-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--forest); background: var(--white); }
 .gantt-wrap { overflow-x: auto; border-radius: var(--radius-panel); background: var(--white); box-shadow: var(--shadow); }
-.gantt { --weeks: 26; position: relative; min-width: calc(var(--label) + var(--weeks) * 30px); }
-.g-row { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); border-top: 1px solid var(--rule); }
+/* Week lines run through the header too, so each date sits on its column; darker on the grey bands so they still show. */
+.gantt { --weeks: 26; --grid-line: #dfe1df; position: relative; min-width: calc(var(--label) + var(--weeks) * 30px); }
+.g-row { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); border-top: 1px solid var(--grid-line); }
+.g-head, .g-group { --grid-line: #bfc2c0; }
 .g-row:first-child { border-top: 0; }
 .g-label {
   position: sticky; left: 0; z-index: 3; display: flex; flex-direction: column; justify-content: center;
-  min-width: 0; padding: 10px 16px; background: inherit; border-right: 1px solid var(--rule);
+  min-width: 0; padding: 10px 16px; background: inherit; border-right: 1px solid var(--grid-line);
 }
 .g-row, .g-label { background: var(--white); }
 .g-time {
   position: relative; min-height: 48px;
-  background-image: linear-gradient(to right, var(--rule) 1px, transparent 1px);
+  background-image: linear-gradient(to right, var(--grid-line) 1px, transparent 1px);
   background-size: calc(100% / var(--weeks)) 100%;
 }
-.g-head .g-time { min-height: 78px; background-image: none; }
+.g-head .g-time { min-height: 78px; }
 .g-head, .g-head .g-label, .g-group, .g-group .g-label { background: var(--band); }
 .g-task:nth-child(even), .g-task:nth-child(even) .g-label { background: var(--zebra); }
 .g-head .g-label { color: var(--dark); font-size: 12.5px; font-weight: 600; justify-content: end; }
@@ -469,7 +473,7 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
 .rail-item > .state-icon { margin-top: 2px; }
 .rail-item[data-tone="blocked"] { background: var(--blocked-tint); border-top-color: rgba(168, 50, 45, .18); }
 .rail-item[data-tone="risk"] { background: var(--active-tint); }
-.rail-text { display: grid; gap: 4px; min-width: 0; }
+.rail-text { display: grid; align-content: start; gap: 4px; min-width: 0; }
 .rail-title { color: var(--dark); font-size: 14.5px; font-weight: 600; line-height: 1.35; }
 .rail-item[data-tone="done"] .rail-title { color: var(--muted); font-weight: 500; }
 .rail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--muted); font-size: 13px; }
