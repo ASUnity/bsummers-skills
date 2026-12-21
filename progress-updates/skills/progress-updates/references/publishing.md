@@ -34,9 +34,14 @@ falls to the portal, below.
 **Through the Unity OS portal (until then).** When a Folio call returns `sendToUnityOsUrl`, give the
 user that link. In Unity OS they choose the project's service and press **Add here**, then **Attach
 Folio page**: it becomes a draft only the team can see. When they say yes, they choose **Share with
-client** from the deliverable's **More** menu. Each later week's upload is a new version of the same
-Folio page; the deliverable's **History** shows them, and the client sees a version only once it is
-shared.
+client** from the deliverable's **More** menu.
+
+Each later week's upload is a new version of the same Folio page, but the deliverable stays on the
+version it had until someone moves it. Give the user the new `sendToUnityOsUrl`. In Unity OS they
+press **Add here** on the same service; it says the page is already attached, so they press **Review
+existing attachment**, then **Preview Folio version N**, then **Use Folio version N as draft**. That
+replaces the team's draft and adds a version to the deliverable's **History**; the client keeps seeing
+the last shared version until they choose **Share with client** again.
 
 **Through a Folio link (only when Unity OS is not an option for this client).** On the user's go,
 `share_page` with `mode: email_link` and the client readers' email addresses or their domain. Each
