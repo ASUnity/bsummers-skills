@@ -16,7 +16,7 @@ from typing import Any
 
 SCHEMA_VERSION = 3
 STATUSES = ("not_started", "in_progress", "completed", "blocked")
-ISSUE_STATES = ("triage", "backlog", "unstarted", "started", "completed", "canceled", "duplicate")
+ISSUE_STATES = ("triage", "backlog", "unstarted", "started", "completed", "canceled", "duplicate", "deleted")
 SIDES = ("client", "unity", "third_party")
 # The registers' formats are CDR-FORMAT.md and KEY-DATES-FORMAT.md in mattpocock-skills' design-decision.
 CDR_COLUMNS = (
@@ -363,11 +363,13 @@ def read_register(path: Path, columns: tuple[str, ...], exact: bool, c: Check) -
     return rows
 
 
-def read_records(cdr: Path | None, key_dates: Path | None, ddr: Path | None) -> dict[str, Any]:
+def read_records(cdr: Path | None, key_dates: Path | None, ddr: Path | None,
+                 no_ddr: bool = False) -> dict[str, Any]:
     """Snapshot the client decision and key dates registers for an update.
 
     A register not given counts as empty. The DDR register is needed only when a CDR in force names
     DDRs, and the snapshot keeps the production build state of just those DDRs that it still holds.
+    With no_ddr the project keeps no DDR register, so `ddr_built` is null: build state is not tracked.
     """
     c = Check()
     cdrs = read_register(cdr, CDR_COLUMNS, True, c) if cdr else []
@@ -377,10 +379,11 @@ def read_records(cdr: Path | None, key_dates: Path | None, ddr: Path | None) -> 
     check_key_dates(dates, c, str(key_dates))
     c.raise_if_any()
     named = sorted(named_ddrs(cdrs))
-    built: dict[str, str] = {}
-    if named and ddr is None:
-        c.fail("--ddr", f"is needed, since the CDRs name {', '.join(named)}")
-    elif named and ddr is not None:
+    built: dict[str, str] | None = None if no_ddr else {}
+    if built is not None and named and ddr is None:
+        c.fail("--ddr", f"is needed, since the CDRs name {', '.join(named)}: pass the DDR register, "
+                        "or --no-ddr if the project keeps none")
+    elif built is not None and named and ddr is not None:
         rows = read_register(ddr, ("id", "built_production"), False, c)
         c.raise_if_any()
         register = {row["id"]: row["built_production"] for row in rows}
@@ -494,6 +497,8 @@ def check_records(value: Any, c: Check, where: str) -> None:
     check_cdrs(cdrs, c, f"{where}.cdrs")
     check_key_dates(_register_rows(records.get("key_dates"), KEY_DATE_COLUMNS, c, f"{where}.key_dates"),
                     c, f"{where}.key_dates")
+    if records.get("ddr_built") is None:
+        return  # the project keeps no DDR register, so build state is not tracked
     built = c.mapping(records.get("ddr_built"), f"{where}.ddr_built")
     named = named_ddrs(cdrs)
     for ddr_id, state in built.items():
@@ -604,7 +609,7 @@ def check_update(update: Any, current_plan: dict[str, Any], project: dict[str, A
         c.fail(f"{where}.issue_states", f"has no state for {', '.join(missing)}: read them from Linear")
     for issue, state_type in issue_states.items():
         if issue not in wanted:
-            c.fail(f"{where}.issue_states.{issue}", "is not named in the plan")
+            c.fail(f"{where}.issue_states.{issue}", "is not named in the plan: after a plan change, run tick again")
         c.one_of(state_type, ISSUE_STATES, f"{where}.issue_states.{issue}")
 
     ids = plan_ids(plan)

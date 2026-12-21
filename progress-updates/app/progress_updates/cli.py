@@ -30,7 +30,8 @@ def main(argv: list[str] | None = None) -> int:
     start.add_argument("--as-of", required=True, type=date.fromisoformat,
                        help="the date the update describes, YYYY-MM-DD")
     tick = step("tick", "record this week's Linear issue states in the draft")
-    tick.add_argument("states", type=Path, help='JSON file of {"UA-12": "completed", ...}')
+    tick.add_argument("states", type=Path,
+                      help='JSON file of {"UA-12": "completed", ...}; "deleted" for an issue Linear no longer has')
     records = step("records", "snapshot the client decision and key dates registers into the draft")
     cdr = records.add_mutually_exclusive_group()
     cdr.add_argument("--cdr", type=Path, metavar="PATH",
@@ -42,8 +43,11 @@ def main(argv: list[str] | None = None) -> int:
                            help="the key dates register, docs/cdr/key_dates.csv")
     key_dates.add_argument("--no-key-dates", action="store_true",
                            help="the project has no key dates register; needed if the draft holds rows from one")
-    records.add_argument("--ddr", type=Path, metavar="PATH",
-                         help="the DDR register, docs/ddr/register.csv; needed when a CDR names DDRs")
+    ddr = records.add_mutually_exclusive_group()
+    ddr.add_argument("--ddr", type=Path, metavar="PATH",
+                     help="the DDR register, docs/ddr/register.csv; needed when a CDR names DDRs")
+    ddr.add_argument("--no-ddr", action="store_true",
+                     help="the project keeps no DDR register, so the page shows build state as not tracked")
     step("moved", "print what moved in the draft since the last published update, as JSON")
     build = step("build", "write the client page (once published) and the internal page")
     build.add_argument("--out", type=Path, help="output folder (default: a temporary folder)")
@@ -68,12 +72,12 @@ def main(argv: list[str] | None = None) -> int:
             states = read_json(args.states, str(args.states))
             if not isinstance(states, dict):
                 raise DataError([f"{args.states}: must hold one JSON object"])
-            for item_id in folder.tick(states, now):
-                print(f"Review override '{item_id}': its Linear issues have moved since the last update.")
+            for note in folder.tick(states, now):
+                print(note)
             print("Recorded this week's Linear states.")
         elif args.step == "records":
             snapshot = folder.records(args.cdr, args.key_dates, args.ddr, now, no_cdr=args.no_cdr,
-                                      no_key_dates=args.no_key_dates)
+                                      no_key_dates=args.no_key_dates, no_ddr=args.no_ddr)
             print(f"Recorded {len(snapshot['cdrs'])} client decision rows and {len(snapshot['key_dates'])} key dates.")
         elif args.step == "moved":
             print(json.dumps(moved_in_draft(folder), indent=2, ensure_ascii=False))

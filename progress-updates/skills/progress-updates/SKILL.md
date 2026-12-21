@@ -20,20 +20,20 @@ every file. Read it before the first step of any run.
 `app` folder inside it. Run every step from the project's repository:
 
 ```
-uv run --project <app> progress-updates <step> docs/progress
+uv run --project <app> progress-updates <step and its arguments, as in the table>
 ```
 
-| Step | Does |
+| Step, as written after `progress-updates` | Does |
 | --- | --- |
-| `check` | Checks every file against the data contract and lists every problem |
-| `start --as-of <date>` | Begins this week's draft from the last published update |
-| `tick docs/progress <states.json>` | Records this week's Linear state for every issue the plan names (the states file goes after the folder) |
-| `records docs/progress [--cdr F \| --no-cdr] [--key-dates F \| --no-key-dates] [--ddr F]` | Reads the client decision, key dates and DDR registers and keeps a copy in the draft; it never writes them |
-| `moved` | Prints what moved since the last published update |
-| `build --fonts <brand fonts> --out <folder>` | Writes the client page once an update is published, and the internal page; lists anything that stopped a page |
-| `publish` | Freezes the draft as this week's published update |
+| `check docs/progress` | Checks every file against the data contract and lists every problem |
+| `start docs/progress --as-of <date>` | Begins this week's draft from the last published update |
+| `tick docs/progress <states.json>` | Records this week's Linear state for every issue the plan names, and prints notes for the grilling |
+| `records docs/progress [--cdr F \| --no-cdr] [--key-dates F \| --no-key-dates] [--ddr F \| --no-ddr]` | Reads the client decision, key dates and DDR registers and keeps a copy in the draft; it never writes them |
+| `moved docs/progress` | Prints what moved since the last published update |
+| `build docs/progress --fonts <brand fonts> --out <folder>` | Writes the client page once an update is published, and the internal page; lists anything that stopped a page |
+| `publish docs/progress` | Freezes the draft as this week's published update |
 
-`build` needs Unity's brand fonts, which are licensed and so never kept in this repo: pass the `brand/assets/fonts` folder of the Unity Credentials plugin's `marketing-materials` skill (under `~/.claude/plugins/`). If it is not installed, ask the user to install that plugin.
+`build` needs Unity's brand fonts, which are licensed and so never kept in this repo: pass the `brand/assets/fonts` folder of the Unity Credentials plugin's `marketing-materials` skill. A synced plugin keeps it at `~/.claude/plugins/synced/<id>/unity-credentials/skills/marketing-materials/brand/assets/fonts`, so find it with a search for `unity-credentials/skills/marketing-materials/brand/assets/fonts` under `~/.claude/plugins/`. If it is not installed, ask the user to install that plugin.
 
 Edit `project.json`, `plan.json` and `updates/draft.json` directly; run `check`
 after every edit. Never edit a file in `updates/published/`.
@@ -90,13 +90,17 @@ the reading is finished.
    register (`docs/cdr/key_dates.csv`) and the DDR register (`docs/ddr/register.csv`) from the
    project's records branch to files outside the folder, for example
    `git show origin/<records branch>:docs/cdr/register.csv > <file>`, and run `records` with them. The
-   branch is named in the project's `CLAUDE.md`; ask if it is not. A register the project does not have
-   is passed as `--no-cdr` or `--no-key-dates`. `records` refuses a malformed row, and a register that
-   has lost a decision an earlier update showed: report either to the user, since only the skill that
-   writes the register may fix it.
+   branch is named in the project's `CLAUDE.md`. If it is not, look for `docs/cdr/` on the default
+   branch; failing that, ask in the grilling and run `records` once answered, before `check` in step 7.
+   A register the project does not have is passed as `--no-cdr`, `--no-key-dates` or `--no-ddr`; with
+   no DDR register the team's page says a decision's build is not tracked and the client page makes no
+   claim. `records` refuses a malformed row, and a register that has lost a decision an earlier update
+   showed: report either to the user, since only the skill that writes the register may fix it.
 4. **Tick.** Write `{issue: state type}` for every issue the plan names to a file outside the folder
-   and run `tick`. It refuses a plan issue with no state: fetch that issue rather than guess. It
-   names any override whose issues have moved, for the grilling.
+   and run `tick`. It refuses a plan issue with no state: fetch that issue rather than guess. An issue
+   Linear no longer has (`get_issue` cannot find it) goes in as `deleted`. `tick` prints notes for the
+   grilling: deleted issues to remove from the plan, overrides whose issues have moved or now disagree
+   with them, and items now ticked from fewer issues because some were cancelled or deleted.
 5. **Run `moved`** to see what has changed since the last published update.
 6. **Grill**, in one round. Preparing an update must take no longer than it did with the old tool,
    so ask what it asked: the ticks, statuses held by hand, the headline and changes, blockers,
@@ -105,8 +109,8 @@ the reading is finished.
    and side of a blocker, and the words of a question, are required. Owners of deliverables are the
    exception: name the person wherever the sources or the user can, and ask for each one `check`
    lists as only an organisation.
-   - **Ticks to confirm.** A sub-task whose issues disagree with each other or with its name, an
-     override `tick` named, an item whose issues are all cancelled, a Linear state that looks stale.
+   - **Ticks to confirm.** Every note `tick` printed, a sub-task whose issues disagree with each other
+     or with its name, an item whose issues are all cancelled, a Linear state that looks stale.
    - **What moved outside Linear,** from the code and the meetings: access granted, approvals, work
      the client finished or started. Each becomes an override with a dated reason, or a Linear
      change if the user says so.
@@ -121,15 +125,17 @@ the reading is finished.
    - **Blockers raised or cleared.** When the team is waiting on the client, record it once, as a
      client blocker, naming the client deliverable it waits for, what it holds up and since when
      where the sources say.
-   - **Risks and questions** to add or close.
+   - **Risks and questions** to add or close, including any the ticks now contradict (a risk that work
+     has not started, when it has).
    - **The headline and up to three changes,** with your proposed wording, and how the user wants to
      present it.
 7. **Apply only what the user confirmed.** A moved task gets a `changes` entry holding its old dates
-   and the reason before its dates change; `check` refuses a moved task without one. Run `check`
-   until it passes.
+   and the reason before its dates change; `check` refuses a moved task without one. After any change
+   to the plan's issues, run `tick` again with the same states file. Run `check` until it passes.
 8. **Build and look.** `build`, open the internal page, and read both pages top to bottom: the headline,
    the timeline's key dates, decisions due and leave, each stage card against the plan, what the
-   client is asked for, the decisions. Report what ticked,
+   client is asked for, the decisions. Check that nothing the client page shows carries a guest's
+   details, such as a name or booking reference, quoted from a source. Report what ticked,
    what moved and why, each override held, and anything left open. Give the page's path.
 
 Everything except Linear IDs and links and the reasons for hand-set statuses reaches the client page,
@@ -164,5 +170,6 @@ Only after the user approves the draft they have seen:
    internal page for the team, then the client page into Unity OS, through its MCP when it is
    connected and through the portal link otherwise. Anything sent to the client goes only on the
    user's go.
-3. Commit the folder in the project's repository on a branch, following the repository's own rules.
-   Never push without the user's go.
+3. Commit the folder in the project's repository on a branch named `progress/<as_of>`, following the
+   repository's own rules, once the page IDs are in `project.json`. If the pages do not go online in
+   this run, commit without them and again when they do. Never push without the user's go.

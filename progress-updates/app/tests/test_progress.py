@@ -216,8 +216,24 @@ class StepsTest(FolderTest):
     def test_tick_flags_overrides_whose_issues_moved(self) -> None:
         override = {"status": "completed", "reason": "Signed off in the meeting", "since": "2027-02-04"}
         self.edit("updates/draft.json", lambda d: d["overrides"].update({"answer-rules": override}))
-        moved = self.folder.tick(DRAFT["issue_states"] | {"BA-4": "completed"}, NOW)
-        self.assertEqual(moved, ["answer-rules"])
+        notes = self.folder.tick(DRAFT["issue_states"] | {"BA-4": "completed"}, NOW)
+        self.assertEqual(notes, ["Review override 'answer-rules': its Linear issues have moved since the last update."])
+
+    def test_tick_takes_deleted_issues_and_names_them_for_the_grilling(self) -> None:
+        notes = self.folder.tick(DRAFT["issue_states"] | {"BA-3": "deleted"}, NOW)
+        self.assertIn("Linear no longer has BA-3: propose removing them from the plan.", notes)
+        # BA-2 still counts, so the step keeps a status, but the grilling is told what it now rests on.
+        self.assertIn("Check 'field-map': BA-3 no longer counts (deleted), so its other issues decide its status.", notes)
+        self.folder.check()
+
+    def test_tick_names_an_override_its_issues_contradict(self) -> None:
+        held = {"status": "in_progress", "reason": "Waiting for sign-off", "since": "2027-02-01"}
+        self.edit("updates/draft.json", lambda d: d["overrides"].update({"list-sources": held}))
+        notes = self.folder.tick(DRAFT["issue_states"], NOW)
+        self.assertIn("Review override 'list-sources': it holds in_progress, but its Linear issues say completed.", notes)
+        # Linear cannot show blocked, so a blocked override is never contradicted.
+        self.edit("updates/draft.json", lambda d: d["overrides"]["list-sources"].update({"status": "blocked"}))
+        self.assertFalse([n for n in self.folder.tick(DRAFT["issue_states"], NOW) if "list-sources" in n])
 
     def test_publish_freezes_the_plan_registers_and_leave(self) -> None:
         publication_id = self.folder.publish(NOW)
@@ -396,11 +412,19 @@ class RecordsTest(FolderTest):
         rows[0]["ddrs"] = "D1;D2"  # C1 is superseded, so D1 is never looked up
         cdr, key_dates, ddr = write_registers(self.root, rows, ddrs=DDRS[:2])
         self.assertIn("--ddr: is needed, since the CDRs name D2, D5, D7", self.refused(cdr, key_dates, None))
-        # D7 was replaced and so deleted from the DDR register: C5 has nothing built to show.
+        # D7 was replaced and so deleted from the DDR register: nothing says how far C5 is built.
         self.assertEqual(self.folder.records(cdr, key_dates, ddr, NOW)["ddr_built"], {"D2": "yes", "D5": "partial"})
         self.folder.check()
         greeting = build_view(self.folder, "internal")["cdrs"][3]["current"]
-        self.assertEqual((greeting["id"], greeting["built"], greeting["ddrs"]), ("C5", "not_yet", ["D7"]))
+        self.assertEqual((greeting["id"], greeting["built"], greeting["ddrs"]), ("C5", "untracked", ["D7"]))
+
+    def test_a_project_without_a_ddr_register_shows_build_state_as_not_tracked(self) -> None:
+        cdr, key_dates, _ = write_registers(self.root, RECORDS["cdrs"])
+        self.assertIn("or --no-ddr if the project keeps none", self.refused(cdr, key_dates, None))
+        self.assertIsNone(self.folder.records(cdr, key_dates, None, NOW, no_ddr=True)["ddr_built"])
+        self.folder.check()
+        cdrs = build_view(self.folder, "internal")["cdrs"]
+        self.assertEqual((cdrs[2]["current"]["built"], cdrs[3]["current"]["built"]), ("untracked", "untracked"))
 
     def test_a_missing_file_or_a_wrong_header_is_reported(self) -> None:
         old = write_register(self.root / "old.csv", ("id", "status", "title"), [])
@@ -476,7 +500,7 @@ class RegisterViewTest(FolderTest):
             d["records"]["ddr_built"].pop("D7")
 
         self.edit("updates/draft.json", no_ddrs)
-        self.assertEqual(build_view(self.folder, "internal")["cdrs"][3]["current"]["built"], "not_yet")
+        self.assertEqual(build_view(self.folder, "internal")["cdrs"][3]["current"]["built"], "untracked")
 
     def test_the_summary_counts_current_decisions_and_every_reversal(self) -> None:
         self.assertEqual(build_view(self.folder, "internal")["cdr_summary"],
@@ -673,8 +697,8 @@ class EdgeTest(FolderTest):
     def test_tick_flags_task_overrides_too(self) -> None:
         override = {"status": "blocked", "reason": "Waiting on accounts", "since": "2027-02-01"}
         self.edit("updates/draft.json", lambda d: d["overrides"].update({"answer-engine": override}))
-        moved = self.folder.tick(DRAFT["issue_states"], NOW)
-        self.assertIn("answer-engine", moved)
+        notes = self.folder.tick(DRAFT["issue_states"], NOW)
+        self.assertIn("Review override 'answer-engine': its Linear issues have moved since the last update.", notes)
 
     def test_a_publication_is_never_replaced(self) -> None:
         draft = (self.folder.root / "updates" / "draft.json").read_text(encoding="utf-8")

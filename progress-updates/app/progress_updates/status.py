@@ -9,7 +9,20 @@ from typing import Any
 
 from .model import Check
 
-_IGNORED = ("canceled", "duplicate")
+# Issues that no longer count towards an item's status: "deleted" is one Linear no longer holds.
+IGNORED = ("canceled", "duplicate", "deleted")
+
+
+def issue_status(issues: list[str], states: dict[str, str]) -> str | None:
+    """The status an item's live issues give it, or None when none is live."""
+    live = [states[issue] for issue in issues if issue in states and states[issue] not in IGNORED]
+    if not live:
+        return None
+    if all(state == "completed" for state in live):
+        return "completed"
+    if any(state in ("started", "completed") for state in live):
+        return "in_progress"
+    return "not_started"
 
 
 def resolve(plan: dict[str, Any], update: dict[str, Any], c: Check | None = None,
@@ -29,20 +42,14 @@ def resolve(plan: dict[str, Any], update: dict[str, Any], c: Check | None = None
         if unknown:
             check.fail(f"{where}: {label} '{item_id}'",
                        f"has no Linear state for {', '.join(unknown)}: run tick first")
-        live = [states[issue] for issue in issues if issue in states and states[issue] not in _IGNORED]
+        status = issue_status(issues, states)
         if not issues:
             check.fail(f"{where}: {label} '{item_id}'",
                        "has no Linear issues, so the update needs an override for it")
-        elif not unknown and not live:
+        elif not unknown and status is None:
             check.fail(f"{where}: {label} '{item_id}'",
-                       "every issue is cancelled or a duplicate: set an override or change the plan")
-        if live and all(state == "completed" for state in live):
-            status = "completed"
-        elif any(state in ("started", "completed") for state in live):
-            status = "in_progress"
-        else:
-            status = "not_started"
-        return {"status": status,
+                       "every issue is cancelled, a duplicate or deleted: set an override or change the plan")
+        return {"status": status or "not_started",
                 "issues": [{"id": i, "state": states[i]} for i in issues if i in states]}
 
     for group in plan["groups"]:

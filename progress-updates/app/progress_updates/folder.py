@@ -28,7 +28,7 @@ from .model import (
     read_json,
     read_records,
 )
-from .status import resolve
+from .status import IGNORED, issue_status, resolve
 
 
 class ProgressFolder:
@@ -190,7 +190,7 @@ class ProgressFolder:
         return draft
 
     def records(self, cdr: Path | None, key_dates: Path | None, ddr: Path | None, now: datetime, *,
-                no_cdr: bool = False, no_key_dates: bool = False) -> dict[str, Any]:
+                no_cdr: bool = False, no_key_dates: bool = False, no_ddr: bool = False) -> dict[str, Any]:
         """Snapshot the client decision and key dates registers into the draft.
 
         The person's agent fetches the registers from the project's records branch and passes their
@@ -206,7 +206,7 @@ class ProgressFolder:
                 c.fail(f"--{flag}", f"is not given, but the draft holds {len(held[key])} rows from that register: "
                                     f"pass it, or --no-{flag} if the project really has none")
         c.raise_if_any()
-        records = read_records(cdr, key_dates, ddr)
+        records = read_records(cdr, key_dates, ddr, no_ddr)
         publications = self.publications()
         if publications:
             check_cdrs_kept(publications[-1][1]["records"], records, c, str(cdr) if cdr else "--no-cdr")
@@ -220,9 +220,10 @@ class ProgressFolder:
         """Record this week's Linear states for every issue the plan names.
 
         `issue_states` may hold more issues than the plan names; only the plan's are kept. An issue
-        the plan names but the map lacks is an error: fetch it rather than guess. Returns the IDs
-        of carried-forward overrides whose issues have moved since the last published update,
-        so the grilling can ask whether each still holds.
+        the plan names but the map lacks is an error: fetch it rather than guess, and give one Linear
+        no longer has as "deleted". Returns notes for the grilling: deleted issues to drop from the
+        plan, overrides whose issues have moved or now disagree with them, and items whose status
+        now rests on fewer issues because some were cancelled.
         """
         draft = self._require_draft()
         plan = self.plan()
@@ -234,12 +235,28 @@ class ProgressFolder:
         draft["issue_states"] = {issue: issue_states[issue] for issue in wanted}
         draft["generated_at"] = _utc(now)
         self._write(self.draft_path, draft)
-        if not publications:
-            return []
-        previous = publications[-1][1]["issue_states"]
-        issues_of = item_issues(plan)
-        return [item_id for item_id in draft["overrides"] if item_id in issues_of
-                and any(previous.get(i) != draft["issue_states"][i] for i in issues_of[item_id])]
+        states = draft["issue_states"]
+        previous = publications[-1][1]["issue_states"] if publications else {}
+        notes = []
+        deleted = [issue for issue in wanted if states[issue] == "deleted"]
+        if deleted:
+            notes.append(f"Linear no longer has {', '.join(deleted)}: propose removing them from the plan.")
+        tasks = {task["id"] for group in plan["groups"] for task in group["tasks"]}
+        for item_id, issues in item_issues(plan).items():
+            override = draft["overrides"].get(item_id)
+            if override:
+                said = issue_status(issues, states)
+                if publications and any(previous.get(i) != states[i] for i in issues):
+                    notes.append(f"Review override '{item_id}': its Linear issues have moved since the last update.")
+                elif item_id not in tasks and said and override["status"] not in (said, "blocked"):
+                    notes.append(f"Review override '{item_id}': it holds {override['status']}, "
+                                 f"but its Linear issues say {said}.")
+            elif item_id not in tasks:
+                dropped = [i for i in issues if states[i] in IGNORED and previous.get(i) != states[i]]
+                if dropped and issue_status(issues, states):
+                    notes.append(f"Check '{item_id}': {', '.join(dropped)} no longer counts "
+                                 f"({', '.join(states[i] for i in dropped)}), so its other issues decide its status.")
+        return notes
 
     def publish(self, now: datetime) -> str:
         """Freeze the draft as a published update. Returns its publication ID."""

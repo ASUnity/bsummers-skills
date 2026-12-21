@@ -113,7 +113,7 @@ This tool never writes them, and stays free of git. Each week the person's agent
 example with `git show origin/records:docs/cdr/register.csv`, and passes the files to:
 
 ```text
-progress-updates records <folder> [--cdr PATH | --no-cdr] [--key-dates PATH | --no-key-dates] [--ddr PATH]
+progress-updates records <folder> [--cdr PATH | --no-cdr] [--key-dates PATH | --no-key-dates] [--ddr PATH | --no-ddr]
 ```
 
 The step reads and checks the registers and writes a snapshot into the draft's `records`:
@@ -125,7 +125,9 @@ header row is fine, blank lines and rows of empty fields are skipped, and a byte
 Excel saves) is accepted.
 
 `ddr_built` holds the DDRs named in the `ddrs` column of CDRs in force (not `superseded`), with
-their `built_production` (`yes`, `partial` or `no`). `--ddr` is needed when any such CDR names DDRs.
+their `built_production` (`yes`, `partial` or `no`). `--ddr` is needed when any such CDR names DDRs,
+unless `--no-ddr` says the project keeps no DDR register; `ddr_built` is then `null`, meaning build
+state is not tracked.
 A named DDR the register no longer holds is left out without failing: the DDR format deletes a DDR
 when a newer one replaces it, while a CDR's `ddrs` only grows.
 
@@ -177,7 +179,7 @@ the first), its `as_of` is not earlier than that publication's, and a published 
 | `compared_to` | The previous publication's `id` and `published_at`, or null for the first update |
 | `headline` | One sentence, change first |
 | `changes` | Up to three `{summary, why_it_matters}` items: what moved since the last update and why it matters to the client |
-| `issue_states` | Every Linear issue the plan names, mapped to its Linear state type: `triage`, `backlog`, `unstarted`, `started`, `completed`, `canceled`, `duplicate` |
+| `issue_states` | Every Linear issue the plan names, mapped to its Linear state type: `triage`, `backlog`, `unstarted`, `started`, `completed`, `canceled`, `duplicate`, or `deleted` for an issue Linear no longer has |
 | `overrides` | Status the team sets where Linear cannot show it: `{"<sub-task, deliverable, task or milestone id>": {"status", "reason", "since"}}` |
 | `blockers` | `{id, summary, side, owner, since, holds_up, deliverable, why_it_matters}`. `side` is `client`, `unity` or `third_party`. `since` is not after `as_of`. `holds_up` lists task IDs. `deliverable` optionally names the client deliverable it is waiting for, so the page shows it on that deliverable; several blockers may name the same one, and none may name a deliverable that is complete. |
 | `risks` | `{id, summary, impact, mitigation, owner}` |
@@ -190,8 +192,8 @@ the first), its `as_of` is not earlier than that publication's, and a published 
 
 - A **sub-task** or **deliverable** with an override takes the override. Otherwise it takes its
   issues: `completed` when every live issue is completed, `in_progress` when any is started or
-  completed, `not_started` otherwise. Cancelled and duplicate issues are ignored, and an item whose
-  issues are all cancelled fails the check until the team decides what it shows.
+  completed, `not_started` otherwise. Cancelled, duplicate and deleted issues are ignored, and an
+  item whose issues are all ignored fails the check until the team decides what it shows.
 - A **task** with an override takes it. Otherwise it is `completed` when every sub-task is,
   `blocked` when any sub-task is blocked, `not_started` while no sub-task has moved, and
   `in_progress` otherwise. A task with no sub-tasks needs an override.
@@ -212,8 +214,9 @@ Every status shows as words beside its colour.
   soon** when it falls from `as_of` to 14 days after. Anyone in `decided_by` who is not among the
   `deciders` (names compared trimmed and ignoring case) is shown as deciding **outside** the agreed
   list. A decided CDR is **built** when every DDR it names that `ddr_built` holds is built in
-  production, **partly** built when any is built or partly built, and **not yet** otherwise,
-  including when `ddr_built` holds none of them. Every row that supersedes another counts as a
+  production, **partly** built when any is built or partly built, and **not yet** when those it holds
+  are all unbuilt. It is **not tracked** when `ddr_built` is `null` or holds none of its DDRs (or it
+  names none): the client page then makes no claim, and the team's page says so. Every row that supersedes another counts as a
   **reversal**.
 - **Key dates** are listed by `deliver_on`, with the **slip** in days from `planned_on`. A
   `planned` key date is **late for delivery** (`delivery_overdue`) once `deliver_on` is before

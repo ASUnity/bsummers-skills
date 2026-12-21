@@ -227,7 +227,7 @@
       [owner(b), `<span>${b.side === "unity" ? "On our side" : "Outside both teams"}</span>`], waitText(b), "blocked"))
       .concat(data.risks.map((r) => railItem("in_progress", esc(r.summary), [`<span>${esc(r.owner)}</span>`],
         `${esc(r.impact)} <strong>What we're doing:</strong> ${esc(r.mitigation)}`, "risk")));
-    return items.length ? fold("risks", "Our blockers and risks", plural(items.length, "item", "items"), `<ul class="rail-list risk-list">${items.join("")}</ul>`, true) : "";
+    return items.length ? fold("risks", "Blockers and risks", plural(items.length, "item", "items"), `<ul class="rail-list risk-list">${items.join("")}</ul>`, true) : "";
   }
 
   // --- Timeline (Gantt) ----------------------------------------------------------------------
@@ -280,7 +280,11 @@
       clientMarkers.some((m) => m.kind === "decision") && `<span><span class="legend-diamond" data-kind="decision"></span>Decision due</span>`,
     ].filter(Boolean).join("");
 
-    return `<section class="block" id="timeline"><div class="block-head"><h2>Timeline</h2><p>What ${esc(client)} will see and decide, who is away, and each stage, from ${midDate(data.project.start)} to handover on ${midDate(data.project.end)}.</p></div>
+    // The subtitle names only what the chart holds this week.
+    const sees = [data.key_dates.length && "see", clientMarkers.some((m) => m.kind === "decision") && "decide"].filter(Boolean);
+    const parts = [sees.length && `what ${esc(client)} will ${sees.join(" and ")}`, data.leave.length && "who is away", "each stage"].filter(Boolean);
+    const said = parts.length > 1 ? `${parts.slice(0, -1).join(", ")}${parts.length > 2 ? "," : ""} and ${parts.at(-1)}` : parts[0];
+    return `<section class="block" id="timeline"><div class="block-head"><h2>Timeline</h2><p>${said.charAt(0).toUpperCase()}${said.slice(1)}, from ${midDate(data.project.start)} to handover on ${midDate(data.project.end)}.</p></div>
       <div class="legend timeline-legend" aria-label="Key">${legendItems}</div>
       <div class="gantt-wrap"><div class="gantt" style="--weeks:${data.grid.weeks.length}">
         <div class="g-row g-head" aria-hidden="true"><div class="g-label">Week of</div><div class="g-time">${monthLabels}${weekTicks}<span class="today-label" data-edge="${todayAt < 6 ? "start" : todayAt > 94 ? "end" : ""}" style="left:${todayAt}%">Today, <span class="num">${shortDate(update.as_of)}</span></span></div></div>
@@ -362,7 +366,8 @@
   }
 
   const people = (list) => list.map((p) => `${esc(p.name)}${p.role ? ` <span class="role">(${esc(p.role)})</span>` : ""}`).join(", ");
-  const BUILT = { yes: ["completed", "Built"], partly: ["in_progress", "Partly built"], not_yet: ["not_started", "Not built yet"] };
+  // "untracked": no register says how far it is built, so the client page makes no claim and the team page says so.
+  const BUILT = { yes: ["completed", "Built"], partly: ["in_progress", "Partly built"], not_yet: ["not_started", "Not built yet"], untracked: ["not_started", "Build not tracked"] };
 
   // One decision: its current row in full, the row it changed, and its history underneath.
   function decisionRecord(chain) {
@@ -386,7 +391,7 @@
       d.overdue ? lateFlag(true) : d.due_soon ? flag("ask", "Due soon") : "",
       chain.history.some((h) => h.decision) ? flag("check", "Changed after being decided") : "",
       d.outside_deciders.length ? flag("check", "Decided outside the agreed list") : "",
-      d.built ? `<span class="chip" data-status="${BUILT[d.built][0]}">${BUILT[d.built][1]}</span>` : "",
+      d.built && (d.built !== "untracked" || internal) ? `<span class="chip" data-status="${BUILT[d.built][0]}">${BUILT[d.built][1]}</span>` : "",
     ].join("");
     const history = chain.history.length ? `<details class="chain-history"><summary>History: ${[...chain.history, d].map((h) => esc(h.id)).join(", then ")}</summary><ol>${chain.history.map((h) =>
       `<li><span class="record-id">${esc(h.id)}</span> ${h.decision ? `Decided: ${esc(h.decision)}` : `Asked: ${esc(h.question)}`}${h.decided ? `, <span class="num">${midDate(h.decided)}</span>` : ""}${h.decided_by.length ? `, by ${esc(names(h.decided_by))}` : ""}</li>`).join("")}</ol></details>` : "";

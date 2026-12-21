@@ -13,14 +13,17 @@ the file from disk:
 
 1. `create_upload_link` with `page_id` for an existing page, or `title` and `folder` for a new one
    (for example "Clients/<client>").
-2. Run the returned `curlCommand` with the page file. If it cannot run, give the user the
-   `fallbackUrl` from the same response.
-3. A new page is a private draft. Record its ID in `project.json` under `folio`.
+2. Run the returned `curlCommand` with the page file. Its reply gives the `pageId`, the `pageUrl`
+   and, for a client page, the `sendToUnityOsUrl` used below. If it cannot run, give the user the
+   `fallbackUrl` from the link's response.
+3. A new page is a private draft. Record its ID in `project.json` under `folio`. Unity OS attaches a
+   private draft, so a page bound for Unity OS never needs `go_live`.
 
-The internal page is for the team only. On the user's go, `share_page` with `mode: email_link` and
-the team's email addresses (or the firm's domain), which lets them view it after signing in.
-`mode: colleagues` makes people editors and notifies them, so use it only for someone who will edit
-the page. Tell the user exactly who can open it.
+The internal page is for the team only. Ask in the grilling who in the team should see it. On the
+user's go, `share_page` with `mode: email_link` and those people's email addresses (or the firm's
+domain), which lets them view it after signing in. `mode: colleagues` makes people editors and
+notifies them, so use it only for someone who will edit the page. Tell the user exactly who can open
+it.
 
 ## The client page
 
@@ -49,6 +52,7 @@ reader gets a code by email. Links expire, at most 365 days after they are made,
 `expires_in_days` to cover the engagement and say when it ends. Tell the user exactly who can open
 it.
 
-After every upload, open the page the client uses and check it shows this week's date.
+After every upload, open the `pageUrl` and check it shows this week's date. In Unity OS, the user
+checks the deliverable's **History** lists the new version before sharing it.
 
 Never make a public link, and never share the internal page with the client.

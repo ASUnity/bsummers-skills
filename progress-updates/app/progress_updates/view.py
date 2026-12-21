@@ -273,12 +273,17 @@ def _name(value: str) -> str:
     return value.strip().casefold()
 
 
-def _built(row: dict[str, str], ddr_built: dict[str, str]) -> str | None:
-    """How far a decided CDR is built in production, from its DDRs still in the register; null until decided."""
+def _built(row: dict[str, str], ddr_built: dict[str, str] | None) -> str | None:
+    """How far a decided CDR is built in production, from its DDRs still in the register; null until decided.
+
+    "untracked" when nothing says: no DDR register, or none of the CDR's DDRs in it. Never "not yet" by default.
+    """
     if row["status"] != "decided":
         return None
-    states = [ddr_built[ddr_id] for ddr_id in cdr_ddrs(row) if ddr_id in ddr_built]
-    if states and all(state == "yes" for state in states):
+    states = [ddr_built[ddr_id] for ddr_id in cdr_ddrs(row) if ddr_id in ddr_built] if ddr_built is not None else []
+    if not states:
+        return "untracked"
+    if all(state == "yes" for state in states):
         return "yes"
     if any(state in ("yes", "partial") for state in states):
         return "partly"
