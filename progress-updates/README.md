@@ -18,13 +18,13 @@ Two pages, as tabs, each talked through top to bottom: **Delivery** (the top, ti
 | --- | --- |
 | Top | The headline, the week, how many stages are complete, the next milestone, one tile per phase with a bar per stage, and what changed since the last update |
 | Timeline | A Gantt chart by week: milestones, then what matters to the client (each key date's delivery and review, with the date first agreed when it has moved, the dates decisions are due, and everyone's leave, with any clash flagged), then each stage, with a today line and the original dates where a stage has moved |
-| Delivery plan | Every stage as a card tinted by its state (green complete, amber in progress, red blocked, white not started), with its steps ticked. Finished stages start folded, so the room sees what is left; one click, or "Show every step", opens them |
-| Beside the plan | What we need from the client, where the old app had it, in a calm blue rather than red: blockers on their side and what each unlocks, reviews due, their own work (finished items fold into one line), decisions needed and questions, then other blockers and risks. On a phone it follows the plan |
+| Delivery plan | Every stage as a card tinted by its state (green complete, amber in progress, red blocked, grey not started), with its steps ticked. Every card starts open; one click folds a card, and "Fold finished stages" folds the finished ones |
+| Beside the plan | What we need from the client, where the old app had it, in a calm blue rather than red: blockers on their side and what each unlocks, reviews due, their own work (finished items fold into one line), decisions needed and questions. It moves down the page with the reader; on a phone it follows the plan |
 | Decision record | Read from the client decision register: open decisions, those due in the next two weeks, decided and reversals, then each decision with its question, options, recommendation, who decides, decide-by date and the milestone it holds up, or once decided what was chosen, why, who actually decided (flagged when outside the agreed deciders), where it was agreed, whether it is built, and its history. Filters by who decides and by milestone; settled decisions fold into one line |
-| At the end | Deliverables (a side with none is left out; finished ones fold into one line), and earlier updates with what moved each week and how dates have moved. Each sits in its own box, open, and folds with one click |
+| At the end | Our own blockers and the risks, then deliverables (a side with none is left out; finished ones fold into one line), and earlier updates with what moved each week and how dates have moved. Each sits in its own box, open, and folds with one click |
 
 Every status is written in words as well as its colour. The page prints or saves as a PDF as it
-stands on screen (A4 landscape), so open a stage or section first to include it.
+stands on screen (A4 landscape), so what is folded stays out: fold or open a stage or section first.
 
 The **internal** page shows this week's draft, links every step to its Linear issues, and says why
 any status was set by hand. The **client** page shows the latest published update only; issue IDs,
@@ -38,7 +38,7 @@ project repository
         │
         │  the skill: read Linear, main and meetings → tick → grill → write
         ▼
-progress-updates check │ start │ tick │ moved │ build │ publish        (app/, Python)
+progress-updates check │ start │ records │ tick │ moved │ build │ publish        (app/, Python)
         │
         ▼
 <id>-internal.html, <id>-client.html → Folio → Unity OS (client portal)
@@ -51,8 +51,8 @@ progress-updates check │ start │ tick │ moved │ build │ publish       
 
 ## Install on a machine
 
-Nothing beyond [uv](https://docs.astral.sh/uv/) and Python 3.13. The app has no dependencies; `uv`
-makes its environment on first use. The skill also uses the Linear, Microsoft 365, Notion and Unity
+[uv](https://docs.astral.sh/uv/) and Python 3.13; the app has no dependencies, and `uv` makes its
+environment on first use. `build` also needs Unity's brand fonts, from the Unity Credentials plugin. The skill also uses the Linear, Microsoft 365, Notion and Unity
 Folio connectors where they are signed in.
 
 ## Development

@@ -112,7 +112,7 @@ the reading is finished.
    - **Ticks to confirm.** Every note `tick` printed, a sub-task whose issues disagree with each other
      or with its name, an item whose issues are all cancelled, a Linear state that looks stale.
    - **What moved outside Linear,** from the code and the meetings: access granted, approvals, work
-     the client finished or started. Each becomes an override with a dated reason, or a Linear
+     the client finished or started, work that is built but waiting on a deploy. Each becomes an override with a dated reason, or a Linear
      change if the user says so.
    - **Plan changes, proposed and never applied silently:** a new, renamed, split or removed item;
      open issues that map to nothing; a date that has to move. A moved task date always needs its

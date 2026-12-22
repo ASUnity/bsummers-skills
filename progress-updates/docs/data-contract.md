@@ -250,5 +250,5 @@ else is written for the client to read: names, re-planning reasons, every blocke
 risks with their mitigation, open questions, leave and every cell of the registers shown. Write
 those fields for a client reader.
 
-Both pages carry a summary of every published update for the History tab: what moved each week and
+Both pages carry a summary of every published update for Earlier updates: what moved each week and
 how each task's dates have changed against the original plan.

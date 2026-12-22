@@ -11,7 +11,7 @@ alternatives.
 2. **The plan carries real dates, and a moved date keeps its old dates and the reason.** The old
    timeline needed a relative-week table in a Linear document, and without one it showed no
    timeline at all. The plan the client is given has calendar dates; recording each move with
-   its reason is what lets the History tab show slippage honestly.
+   its reason is what lets Earlier updates show slippage honestly.
 
 3. **Git is the store, not a database.** The pages are static files on Folio and cannot read a
    database while open; the data is a few small files. Git gives the history, review in pull
@@ -54,9 +54,9 @@ alternatives.
    deliverable instead of listing it twice as both a blocker and client work.
 
 9. **Delivered through Folio and Unity OS.** Unity OS shows a Folio page to the client as a
-   deliverable on their service, with its own version history. Until Folio deliverables reach Unity
-   OS in production, the client page is shared as a Folio link that sends each reader a code by
-   email.
+   deliverable on their service, with its own version history. It goes there through Unity OS's MCP
+   where that is connected and through its portal otherwise; a Folio link that sends each reader a
+   code by email is only for a client who has no Unity OS service.
 
 10. **No third-party chart library.** The Gantt chart is plain HTML and CSS, as the old research
     recommended: a few dozen bars against week columns, read-only, with every date repeated as text.

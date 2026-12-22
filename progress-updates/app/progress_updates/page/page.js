@@ -116,7 +116,7 @@
     // The first update has nothing to compare with, so its changes show as this week's news.
     const changes = !since && !update.changes.length ? "" : `<section class="this-week"><h2>${since ? `Since ${esc(since)}` : "This week"}</h2>${update.changes.length
       ? `<div class="change-list">${update.changes.map((c) => `<article class="card change"><strong>${esc(c.summary)}</strong><p>${esc(c.why_it_matters)}</p></article>`).join("")}</div>`
-      : `<div class="card empty">Nothing material has moved since the last update.</div>`}</section>`;
+      : `<div class="card empty">${Object.values(data.history[0].moved).some((items) => items.length) ? "What moved is listed under Earlier updates." : "Nothing has moved since the last update."}</div>`}</section>`;
 
     return `<section class="hero"><h2 class="headline" data-length="${update.headline.length > 120 ? "long" : "short"}">${esc(update.headline)}</h2>
         <div class="hero-meta"><span>Week <strong class="num">${update.week}</strong> of ${update.weeks}</span>
@@ -243,7 +243,7 @@
       const iso = new Date(t).toISOString().slice(0, 10);
       if (iso.endsWith("-01") || t === gridStart) months.push(iso);
     }
-    const monthLabels = months.map((iso) => `<span class="month" style="left:${pct(iso)}%">${format(iso, { month: "short" })}${iso.endsWith("-01-01") || iso === months[0] ? ` ${format(iso, { year: "numeric" })}` : ""}</span>`).join("");
+    const monthLabels = months.map((iso) => `<span class="month" style="left:${pct(iso)}%">${format(iso, { month: "short" })}${iso.endsWith("-01-01") || iso === months[0] ? `<span class="month-year"> ${format(iso, { year: "numeric" })}</span>` : ""}</span>`).join("");
     const weekTicks = data.grid.weeks.map((iso) => `<span class="week-tick num" style="left:${pct(iso)}%">${format(iso, { day: "numeric" })}</span>`).join("");
     const todayAt = pct(update.as_of);
     const todayLeft = `calc(var(--label) + (100% - var(--label)) * ${todayAt / 100})`;
@@ -335,7 +335,8 @@
   function layoutMarkers(root) {
     fitBars(root);
     root.querySelectorAll("[data-markers] .g-time").forEach((lane) => {
-      const width = lane.clientWidth;
+      // Rows are packed for a lane no wider than paper, and labels hang off their marker's %, so print keeps them in place.
+      const width = Math.min(lane.clientWidth, 800);
       if (!width) return;
       const rows = [];
       lane.querySelectorAll(".marker-label").forEach((label) => {
@@ -347,7 +348,8 @@
         let row = rows.findIndex((spans) => spans.every(([a, b]) => to + 10 < a || from > b + 10));
         if (row === -1) { row = rows.length; rows.push([]); }
         rows[row].push([from, to]);
-        label.style.left = `${left}px`;
+        label.style.left = left < x ? "auto" : `calc(${label.dataset.at}% + 12px)`;
+        label.style.right = left < x ? `calc(${100 - label.dataset.at}% + 12px)` : "auto";
         label.style.top = `${10 + row * 40}px`;
         label.previousElementSibling.style.top = `${14 + row * 40}px`;
       });
