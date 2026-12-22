@@ -250,7 +250,7 @@
 
     const milestoneRow = data.milestones.length ? `<div class="g-row g-markers" data-markers>
         <div class="g-label"><span class="task-name">Milestones</span></div>
-        <div class="g-time">${data.milestones.map((m) => `<span class="milestone" data-status="${esc(m.status)}" style="left:${pct(m.date)}%"></span><span class="marker-label" data-at="${pct(m.date)}"><strong>${esc(m.name)}</strong>${m.detail ? `<small>${esc(m.detail)}</small>` : ""}<small>${m.status === "completed" ? "Reached" : `${m.when ? esc(m.when) : shortDate(m.date)}${m.overdue ? ", past its date" : ""}`}</small></span>`).join("")}</div></div>` : "";
+        <div class="g-time">${data.milestones.map((m) => `<span class="milestone" data-status="${esc(m.status)}" style="left:${pct(m.date)}%"></span><span class="marker-label" data-at="${pct(m.date)}"><strong>${esc(m.name)}</strong><small>${m.detail ? `${esc(m.detail)}, ` : ""}${m.status === "completed" ? (m.detail ? "reached" : "Reached") : `${m.when ? esc(m.when) : shortDate(m.date)}${m.overdue ? ", past its date" : ""}`}</small></span>`).join("")}</div></div>` : "";
     const heading = (title) => `<div class="g-row g-group"><div class="g-label"><h3>${esc(title)}</h3></div><div class="g-time"></div></div>`;
     const groups = data.groups.map((group) => `${heading(group.name)}${group.tasks.map(taskRow).join("")}`).join("");
     // What matters to the client comes first: what they will be shown and when, then who is away.
