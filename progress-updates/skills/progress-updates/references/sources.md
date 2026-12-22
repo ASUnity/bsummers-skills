@@ -7,20 +7,21 @@ repository that is not on this machine) is skipped too: carry on with the rest, 
 name each one not read and why, so the user can supply it or accept the gap. Linear sets the ticks. The code and the meetings only produce
 candidate items for the grilling; nothing from them reaches the page until the user confirms it.
 
-"Since the last update" means since the `as_of` date of the latest file in `updates/published/`.
+"Since the last update" means since `generated_at` in the latest file in `updates/published/`: when its
+sources were last read, so nothing falls between two updates.
 
 ## Linear
 
-Through the Linear MCP:
+Through the Linear MCP, whose tool names change, so read its list and use what does each of these:
 
-- `get_project` with milestones and documents, for milestone target dates and any risks document.
-- `list_issues` for the project with `includeArchived: true` and `fields` including `statusType`,
-  every page until `hasNextPage` is false. Finished issues get archived, and the plan still points at
-  them. The default response gives only the state's display name, which `tick` must not be given.
+- The project, with its milestones and documents, for milestone target dates and any risks document.
+- Every issue in the project, archived ones included, with each state's **type**, to the last page.
+  Finished issues get archived, and the plan still points at them. A default listing may leave out
+  archived issues and give only the state's display name, which `tick` must not be given.
   Read large results from the saved file with a short script; never guess at what was not read.
-- `get_issue` with relations for any issue labelled as a dependency or decision, and for any issue
-  the plan names that the list did not return. One `get_issue` cannot find has been deleted from
-  Linear: give it to `tick` as `deleted`, and `tick` names it for the grilling.
+- One by one, with relations: any issue labelled as a dependency or decision, and any issue the plan
+  names that the listing did not return. One Linear cannot find, or shows as trashed, has been deleted:
+  give it to `tick` as `deleted`, and `tick` names it for the grilling.
 - Every open issue labelled as a decision, a dependency or waiting on a person is a candidate for the
   grilling: a client decision the register lacks (for the user to record with `design-decision`), a
   blocker or a question for the client. Propose each one.
@@ -40,7 +41,7 @@ and have misled past updates.
 
 ```
 git -C <repo> fetch --quiet origin
-git -C <repo> log origin/<default branch> --first-parent --since=<last as_of> --format="%ad %s" --date=short
+git -C <repo> log origin/<default branch> --first-parent --since=<last generated_at> --format="%ad %s" --date=short
 ```
 
 Look for finished work a sub-task describes, releases and deployments, and anything that suggests a

@@ -39,6 +39,9 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
     previous, previous_as_of = _previous(snapshots, current)
     changed = _changed_ids(moved(previous, now)) if previous else set()
 
+    # A published update keeps the name and dates it was published with; only the addresses are today's.
+    if current["state"] == "published":
+        project = project | current["project"]
     as_of = date.fromisoformat(current["as_of"])
     start, end = date.fromisoformat(project["start"]), date.fromisoformat(project["end"])
     workspace = project["linear_workspace_url"].rstrip("/")
@@ -113,9 +116,10 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
             "changed": item["id"] in changed, "source": source(item["id"]),
         })
 
-    milestones = [{
+    milestones: list[dict[str, Any]] = [{
         "id": m["id"], "name": m["name"], "detail": m.get("detail"), "date": m["date"],
         "when": m.get("when"), "status": now.statuses[m["id"]]["status"],
+        "overdue": now.statuses[m["id"]]["status"] != "completed" and date.fromisoformat(m["date"]) < as_of,
     } for m in sorted(now.plan["milestones"], key=lambda m: m["date"])]
 
     records = current["records"]
@@ -274,15 +278,17 @@ def _name(value: str) -> str:
 
 
 def _built(row: dict[str, str], ddr_built: dict[str, str] | None) -> str | None:
-    """How far a decided CDR is built in production, from its DDRs still in the register; null until decided.
+    """How far a decided CDR is built in production, from every DDR it names; null until decided.
 
-    "untracked" when nothing says: no DDR register, or none of the CDR's DDRs in it. Never "not yet" by default.
+    "untracked" when the registers do not say: no DDR register, no DDRs named, or one of them lost from
+    it. The page never claims "built" or "not yet" on part of the evidence.
     """
     if row["status"] != "decided":
         return None
-    states = [ddr_built[ddr_id] for ddr_id in cdr_ddrs(row) if ddr_id in ddr_built] if ddr_built is not None else []
-    if not states:
+    named = cdr_ddrs(row)
+    if not named or ddr_built is None or any(ddr_id not in ddr_built for ddr_id in named):
         return "untracked"
+    states = [ddr_built[ddr_id] for ddr_id in named]
     if all(state == "yes" for state in states):
         return "yes"
     if any(state in ("yes", "partial") for state in states):

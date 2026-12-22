@@ -262,7 +262,9 @@ html { scroll-behavior: smooth; }
 .g-markers .g-time { min-height: 0; }
 .collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 360ms var(--ease); }
 .collapse[data-open="true"] { grid-template-rows: 1fr; }
-.collapse > div { overflow: hidden; min-height: 0; }
+/* Folded content is hidden from the keyboard and screen readers too, once it has finished closing. */
+.collapse > div { overflow: hidden; min-height: 0; visibility: hidden; transition: visibility 360ms; }
+.collapse[data-open="true"] > div { visibility: visible; transition-duration: 0s; }
 .sources { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
 .source-note { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; font-weight: 500; }
 .issue-link {

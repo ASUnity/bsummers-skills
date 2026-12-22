@@ -27,9 +27,9 @@ alternatives.
 5. **Client decisions and key dates live in the mattpocock-skills registers; this tool only reads
    them.** The client decision register (`docs/cdr/register.csv`, format in `CDR-FORMAT.md`) and the
    key dates register (`docs/cdr/key_dates.csv`, format in `KEY-DATES-FORMAT.md`), both under
-   mattpocock-skills' `design-decision`, are written by other skills on the project's records
-   branch, so there is one writer and nothing to reconcile. Each week the agent fetches them from
-   that branch and passes them to `progress-updates records`, which checks them against their
+   mattpocock-skills' `design-decision`, are written by other skills where the project keeps
+   its records, so there is one writer and nothing to reconcile. Each week the agent fetches them from
+   there and passes them to `progress-updates records`, which checks them against their
    formats and keeps a snapshot in the update, with the production build state of each DDR a CDR
    names. The tool never writes a register and needs no git, and the snapshot is frozen with the
    update, so a past update shows the decisions as they stood. This replaces the tool's own
@@ -50,8 +50,8 @@ alternatives.
 
 8. **Waiting on the client is shown once, on the deliverable it waits for.** Waiting on the client's
    teams has been the most common blocker. A client blocker names the client deliverable, what it
-   holds up and since when, so the page says "Blocking us for 3 weeks, holding up X" on that
-   deliverable instead of listing it twice as both a blocker and client work.
+   holds up and since when. The page explains it once, under Blockers, and the deliverable itself
+   carries only a "Needed now" mark.
 
 9. **Delivered through Folio and Unity OS.** Unity OS shows a Folio page to the client as a
    deliverable on their service, with its own version history. It goes there through Unity OS's MCP

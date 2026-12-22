@@ -79,13 +79,14 @@ in the past.
 ```
 
 - **Groups** are the Gantt's row headings, in the order shown. A plan has at least one group, and
-  each group at least one task.
+  each group at least one task. A group or task may carry a one-sentence `summary`, shown under its name.
 - **Tasks** are the bars. `start` and `end` are inclusive dates inside the engagement. `changes` is the
   task's re-planning record, oldest first: each entry keeps the dates before the change and why it
   changed, so the page can show the original plan against the current one. The first entry's
   `start_was` and `end_was` are the baseline. Once an update has been published, a task whose dates
   differ from that update's plan must have a new `changes` entry holding the published dates, or the
-  check fails: a date never moves without its reason.
+  check fails: a date never moves without its reason. Published entries are never edited or removed; a
+  task that moves twice between updates gets two, the first holding the published dates.
 - **Sub-tasks** are client-facing outcomes. `name` is written for a client reader, never a Linear
   title. `issues` lists the Linear issue IDs that prove it, and may be empty only when this week's
   update holds a status override for it.
@@ -101,7 +102,7 @@ in the past.
 ## The registers: client decisions and key dates
 
 Client decisions and key dates live in the project's registers, written by the mattpocock-skills
-skills and kept on the project's records branch:
+skills and kept where the project keeps its records: `main`, or its records branch if it has one:
 
 | Register | Where | Format |
 | --- | --- | --- |
@@ -128,13 +129,15 @@ Excel saves) is accepted.
 their `built_production` (`yes`, `partial` or `no`). `--ddr` is needed when any such CDR names DDRs,
 unless `--no-ddr` says the project keeps no DDR register; `ddr_built` is then `null`, meaning build
 state is not tracked.
-A named DDR the register no longer holds is left out without failing: the DDR format deletes a DDR
-when a newer one replaces it, while a CDR's `ddrs` only grows.
+The DDR format deletes a DDR when a newer one replaces it, while a CDR's `ddrs` only grows, so a named
+DDR takes the build state of whatever now names it in `supersedes`: `yes` or `no` when they all agree,
+`partial` otherwise. One that is neither there nor replaced is left out, and `records` names it.
 
 The register never deletes a row, so every CDR id in an update's snapshot must still be in the next
 one: `records` refuses a register that lacks a CDR the last published update holds, and `check`
 compares the draft with the latest publication and each publication with the one before. A
-missing id means the register fetched is not the whole register.
+missing id means the register fetched is not the whole register. Key dates are held to the same rule,
+and their `planned_on` never changes, so a slip cannot disappear.
 
 The `records` step, and `check` on every update's snapshot, hold the registers to their formats:
 
@@ -181,12 +184,17 @@ the first), its `as_of` is not earlier than that publication's, and a published 
 | `changes` | Up to three `{summary, why_it_matters}` items: what moved since the last update and why it matters to the client |
 | `issue_states` | Every Linear issue the plan names, mapped to its Linear state type: `triage`, `backlog`, `unstarted`, `started`, `completed`, `canceled`, `duplicate`, or `deleted` for an issue Linear no longer has |
 | `overrides` | Status the team sets where Linear cannot show it: `{"<sub-task, deliverable, task or milestone id>": {"status", "reason", "since"}}` |
-| `blockers` | `{id, summary, side, owner, since, holds_up, deliverable, why_it_matters}`. `side` is `client`, `unity` or `third_party`. `since` is not after `as_of`. `holds_up` lists task IDs. `deliverable` optionally names the client deliverable it is waiting for, so the page shows it on that deliverable; several blockers may name the same one, and none may name a deliverable that is complete. |
+| `blockers` | `{id, summary, side, owner, since, holds_up, deliverable, why_it_matters}`. `side` is `client`, `unity` or `third_party`. `since` is not after `as_of`. `holds_up` lists task IDs. `deliverable` optionally names the client deliverable it is waiting for, so the page marks that deliverable as needed now; several blockers may name the same one, and none may name a deliverable that is complete. Only `id`, `summary` and `side` are required. |
 | `risks` | `{id, summary, impact, mitigation, owner}` |
-| `questions` | `{id, question, answer_owner, unlocks}` |
+| `questions` | `{id, question, answer_owner, unlocks}`; only `id` and `question` are required |
 | `records` | The register snapshot the `records` step wrote: `{cdrs, key_dates, ddr_built}` (see "The registers") |
 | `leave` | Planned leave, ours and the client's, asked in the weekly grilling: `{id, name, side, start, end}`. `side` is `unity` or `client`; `end` is not before `start`; IDs are unique. Write `name` as the registers write the person, since clashes are found by name. |
 | `plan` | Published updates only: the plan as it stood |
+| `project` | Published updates only: the project's `name`, `client`, `start` and `end` as they stood, so a later change to `project.json` never alters a published page |
+
+Words the client reads (everything but IDs, `issues`, `issue_states`, `overrides` and the registers'
+`tracker_issue`, `ddrs` and links) may not name a tracker issue, a Linear address or a DDR id: `check`
+refuses a draft that does.
 
 ### How statuses are worked out
 
@@ -213,10 +221,10 @@ Every status shows as words beside its colour.
   latest decision first. An open CDR is **overdue** when `decide_by` is before `as_of`, and **due
   soon** when it falls from `as_of` to 14 days after. Anyone in `decided_by` who is not among the
   `deciders` (names compared trimmed and ignoring case) is shown as deciding **outside** the agreed
-  list. A decided CDR is **built** when every DDR it names that `ddr_built` holds is built in
-  production, **partly** built when any is built or partly built, and **not yet** when those it holds
-  are all unbuilt. It is **not tracked** when `ddr_built` is `null` or holds none of its DDRs (or it
-  names none): the client page then makes no claim, and the team's page says so. Every row that supersedes another counts as a
+  list. A decided CDR is **built** when every DDR it names is built in
+  production, **partly** built when any is built or partly built, and **not yet** when all are unbuilt.
+  It is **not tracked** when `ddr_built` is `null` or lacks any DDR it names (or it names none): the
+  client page then makes no claim, and the team's page says so. Every row that supersedes another counts as a
   **reversal**.
 - **Key dates** are listed by `deliver_on`, with the **slip** in days from `planned_on`. A
   `planned` key date is **late for delivery** (`delivery_overdue`) once `deliver_on` is before

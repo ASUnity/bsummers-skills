@@ -44,6 +44,8 @@ CDR_STATUSES = ("open", "decided", "superseded")
 KEY_DATE_COLUMNS = ("id", "deliverable", "planned_on", "deliver_on", "review_by", "reviewers", "status")
 KEY_DATE_STATUSES = ("planned", "delivered", "reviewed")
 BUILT = ("yes", "partial", "no")
+# What a published update freezes of project.json, so a later change never alters a page already published.
+PUBLISHED_PROJECT = ("name", "client", "start", "end")
 
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 _ISSUE_ID = re.compile(r"^[A-Z][A-Z0-9]*-[1-9]\d*$")
@@ -384,15 +386,35 @@ def read_records(cdr: Path | None, key_dates: Path | None, ddr: Path | None,
         c.fail("--ddr", f"is needed, since the CDRs name {', '.join(named)}: pass the DDR register, "
                         "or --no-ddr if the project keeps none")
     elif built is not None and named and ddr is not None:
-        rows = read_register(ddr, ("id", "built_production"), False, c)
+        rows = read_register(ddr, ("id", "built_production", "supersedes"), False, c)
         c.raise_if_any()
-        register = {row["id"]: row["built_production"] for row in rows}
         for ddr_id in named:
-            # A replaced DDR is deleted from its register while a CDR's ddrs only grows, so a gap is expected.
-            if ddr_id in register:
-                built[ddr_id] = c.one_of(register[ddr_id], BUILT, f"{ddr} {ddr_id}.built_production")
+            states = [c.one_of(row["built_production"], BUILT, f"{ddr} {row['id']}.built_production")
+                      for row in _current_ddrs(ddr_id, rows)]
+            if states:
+                built[ddr_id] = "yes" if set(states) == {"yes"} else "no" if set(states) == {"no"} else "partial"
     c.raise_if_any()
     return {"cdrs": cdrs, "key_dates": dates, "ddr_built": built}
+
+
+def _current_ddrs(ddr_id: str, rows: list[dict[str, str]]) -> list[dict[str, str]]:
+    """The register's rows that now stand for a DDR: whatever replaced it, else its own; none if it is lost.
+
+    A replaced DDR is deleted from its register and named in its replacement's `supersedes`, while a
+    CDR's `ddrs` only grows, so a CDR can name a DDR the register no longer has.
+    """
+    found: dict[str, dict[str, str]] = {}
+    wanted, seen = [ddr_id], set()
+    while wanted:
+        current = wanted.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        replacements = [row["id"] for row in rows if current in row["supersedes"].split(";")]
+        wanted += replacements
+        if not replacements:
+            found |= {row["id"]: row for row in rows if row["id"] == current}
+    return list(found.values())
 
 
 def cdr_ddrs(row: dict[str, str]) -> list[str]:
@@ -412,6 +434,17 @@ def check_cdrs_kept(earlier: dict[str, Any], later: dict[str, Any], c: Check, wh
     if lost:
         c.fail(where, f"lacks {', '.join(lost)}, which the previous update holds: the register never "
                       f"deletes a row, so this is not the whole register")
+
+
+def check_key_dates_kept(earlier: dict[str, Any], later: dict[str, Any], c: Check, where: str) -> None:
+    """A later snapshot keeps every key date and the date it was first agreed for, so no slip disappears."""
+    now = {row["id"]: row for row in later["key_dates"]}
+    for row in earlier["key_dates"]:
+        if row["id"] not in now:
+            c.fail(where, f"lacks {row['id']}, which the previous update holds: this is not the whole register")
+        elif now[row["id"]]["planned_on"] != row["planned_on"]:
+            c.fail(where, f"{row['id']}.planned_on was {row['planned_on']} in the previous update: it is the date "
+                          f"first agreed and is never edited; a move goes in deliver_on")
 
 
 def cdr_chains(rows: list[dict[str, str]]) -> list[list[dict[str, str]]]:
@@ -480,8 +513,9 @@ def check_key_dates(rows: list[dict[str, str]], c: Check, where: str) -> None:
     for row in rows:
         path = f"{where} {row['id'] or '(no id)'}"
         c.text(row["deliverable"], f"{path}.deliverable")
-        for column in ("planned_on", "deliver_on", "review_by"):
-            c.day(row[column], f"{path}.{column}")
+        days = {column: c.day(row[column], f"{path}.{column}") for column in ("planned_on", "deliver_on", "review_by")}
+        if days["deliver_on"] and days["review_by"] and days["review_by"] < days["deliver_on"]:
+            c.fail(f"{path}.review_by", "is before deliver_on: nobody can review it before it arrives")
         _people(row["reviewers"], c, f"{path}.reviewers")
         c.one_of(row["status"], KEY_DATE_STATUSES, f"{path}.status")
 
@@ -562,7 +596,13 @@ def check_update(update: Any, current_plan: dict[str, Any], project: dict[str, A
                 "risks", "questions", "records", "leave"}
     plan = current_plan
     if state == "published":
-        required |= {"plan"}
+        required |= {"plan", "project"}
+        frozen = c.mapping(update.get("project"), f"{where}.project")
+        c.exact_keys(frozen, set(PUBLISHED_PROJECT), set(), f"{where}.project")
+        for key in ("name", "client"):
+            c.text(frozen.get(key), f"{where}.project.{key}")
+        for key in ("start", "end"):
+            c.day(frozen.get(key), f"{where}.project.{key}")
         before = len(c.problems)
         check_plan(update.get("plan"), None, c, f"{where}.plan")
         if len(c.problems) > before:
@@ -668,6 +708,34 @@ def check_update(update: Any, current_plan: dict[str, Any], project: dict[str, A
         last = c.day(entry.get("end"), f"{path}.end")
         if first and last and last < first:
             c.fail(f"{path}.end", "must not be before start")
+
+
+# Keys whose values never reach the client page, or hold IDs the page turns into names.
+_NOT_CLIENT_TEXT = frozenset({
+    "id", "issues", "issue_states", "overrides", "holds_up", "task", "compared_to", "ddr_built",
+    "tracker_issue", "ddrs", "supersedes", "superseded_by",
+})
+
+
+def check_client_text(plan: dict[str, Any], update: dict[str, Any], c: Check, where: str) -> None:
+    """Refuse a tracker issue, a Linear address or a DDR id typed into words the client will read."""
+    prefixes = sorted({issue.split("-")[0] for issue in plan_issues(plan)})
+    issue = rf"\b(?:{'|'.join(prefixes)})-\d+\b|" if prefixes else ""
+    internal = re.compile(rf"{issue}linear\.app|\bD\d{{2,}}\b")
+
+    def walk(value: Any, path: str) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key not in _NOT_CLIENT_TEXT:
+                    walk(item, f"{path}.{key}")
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                walk(item, f"{path}[{index}]")
+        elif isinstance(value, str) and (found := internal.search(value)):
+            c.fail(path, f"names {found.group()}, which the client would read: say it in words")
+
+    walk(plan, "plan.json")
+    walk(update, where)
 
 
 def _check_items(value: Any, path: str, c: Check, required: set[str], optional: set[str],

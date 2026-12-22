@@ -14,10 +14,13 @@ from typing import Any
 
 from .history import Snapshot, task_changes
 from .model import (
+    PUBLISHED_PROJECT,
     SCHEMA_VERSION,
     Check,
     DataError,
     check_cdrs_kept,
+    check_client_text,
+    check_key_dates_kept,
     check_plan,
     check_project,
     check_update,
@@ -125,6 +128,9 @@ class ProgressFolder:
         # With no problems before this update, the previous one passed its check and its snapshot is sound.
         if previous and before == 0:
             check_cdrs_kept(previous[1]["records"], update["records"], c, f"{where}.records.cdrs")
+            check_key_dates_kept(previous[1]["records"], update["records"], c, f"{where}.records.key_dates")
+        if update["state"] == "draft":
+            check_client_text(plan, update, c, where)
         frozen = update["plan"] if update["state"] == "published" else plan
         statuses = resolve(frozen, update, c, where)
         for index, blocker in enumerate(update["blockers"]):
@@ -138,11 +144,18 @@ class ProgressFolder:
         old_changes = task_changes(published_plan)
         for group in plan["groups"]:
             for task in group["tasks"]:
-                if task["id"] not in old_dates or old_dates[task["id"]] == (task["start"], task["end"]):
+                if task["id"] not in old_dates:
                     continue
-                changes = task.get("changes", [])
-                newest = changes[-1] if len(changes) > len(old_changes[task["id"]]) else None
-                if newest is None or (newest["start_was"], newest["end_was"]) != old_dates[task["id"]]:
+                changes, recorded = task.get("changes", []), old_changes[task["id"]]
+                if changes[:len(recorded)] != recorded:
+                    c.fail(f"plan.json: task '{task['id']}'",
+                           "its published changes entries were edited or removed: put them back, and add new ones after")
+                    continue
+                if old_dates[task["id"]] == (task["start"], task["end"]):
+                    continue
+                # Moved twice since the last update, it has two new entries: the first holds the published dates.
+                first = changes[len(recorded)] if len(changes) > len(recorded) else None
+                if first is None or (first["start_was"], first["end_was"]) != old_dates[task["id"]]:
                     was_start, was_end = old_dates[task["id"]]
                     c.fail(f"plan.json: task '{task['id']}'",
                            f"moved from {was_start} - {was_end} since the last update: add a changes "
@@ -159,10 +172,10 @@ class ProgressFolder:
     def start(self, as_of: date, now: datetime) -> dict[str, Any]:
         """Begin this week's draft from the last published update.
 
-        Blockers, risks, questions, overrides, the register snapshot and leave not yet over carry
-        forward for the grilling to confirm or clear. The headline, changes and issue states start
-        empty, and the first draft has no register snapshot: the skill fills them from this week's
-        sources, and `check` fails until it has.
+        Blockers, risks, questions, overrides and leave not yet over carry forward for the grilling to
+        confirm or clear. The headline, changes, issue states and register snapshot start empty: the
+        skill fills them from this week's sources, and `check` fails until it has, so last week's
+        decisions are never published as this week's.
         """
         if self.draft_path.exists():
             raise FileExistsError("updates/draft.json already exists: carry on with it, or delete it to start again")
@@ -183,7 +196,7 @@ class ProgressFolder:
             "blockers": list(last[1]["blockers"]) if last else [],
             "risks": list(last[1]["risks"]) if last else [],
             "questions": list(last[1]["questions"]) if last else [],
-            "records": last[1]["records"] if last else None,
+            "records": None,
             "leave": [entry for entry in last[1]["leave"] if entry["end"] >= as_of.isoformat()] if last else [],
         }
         self._write(self.draft_path, draft)
@@ -195,21 +208,24 @@ class ProgressFolder:
 
         The person's agent fetches the registers from the project's records branch and passes their
         paths. This step only reads them; the registers are written by other skills. A register the
-        draft already holds rows from is dropped only when no_cdr or no_key_dates says so, and no CDR
-        in the last published update may go missing, so the client page never loses a decision.
+        draft or the last published update holds rows from is dropped only when no_cdr or no_key_dates
+        says so, and no row in the last published update may go missing, so the client page never
+        loses a decision or a key date.
         """
         draft = self._require_draft()
         c = Check()
-        held = draft["records"]
+        publications = self.publications()
+        held = draft["records"] or (publications[-1][1]["records"] if publications else None)
         for path, dropped, key, flag in ((cdr, no_cdr, "cdrs", "cdr"), (key_dates, no_key_dates, "key_dates", "key-dates")):
             if path is None and not dropped and held is not None and held[key]:
-                c.fail(f"--{flag}", f"is not given, but the draft holds {len(held[key])} rows from that register: "
+                c.fail(f"--{flag}", f"is not given, but this project's updates hold {len(held[key])} rows from that register: "
                                     f"pass it, or --no-{flag} if the project really has none")
         c.raise_if_any()
         records = read_records(cdr, key_dates, ddr, no_ddr)
-        publications = self.publications()
         if publications:
-            check_cdrs_kept(publications[-1][1]["records"], records, c, str(cdr) if cdr else "--no-cdr")
+            earlier = publications[-1][1]["records"]
+            check_cdrs_kept(earlier, records, c, str(cdr) if cdr else "--no-cdr")
+            check_key_dates_kept(earlier, records, c, str(key_dates) if key_dates else "--no-key-dates")
         c.raise_if_any()
         draft["records"] = records
         draft["generated_at"] = _utc(now)
@@ -241,17 +257,20 @@ class ProgressFolder:
         deleted = [issue for issue in wanted if states[issue] == "deleted"]
         if deleted:
             notes.append(f"Linear no longer has {', '.join(deleted)}: propose removing them from the plan.")
-        tasks = {task["id"] for group in plan["groups"] for task in group["tasks"]}
+        subtasks = {task["id"]: task["subtasks"] for group in plan["groups"] for task in group["tasks"]}
         for item_id, issues in item_issues(plan).items():
             override = draft["overrides"].get(item_id)
             if override:
-                said = issue_status(issues, states)
+                # What it would show without the override: a task's steps can be held by overrides of their own.
+                others = {key: value for key, value in draft["overrides"].items() if key != item_id}
+                known = subtasks[item_id] if item_id in subtasks else issue_status(issues, states)
+                said = resolve(plan, {"issue_states": states, "overrides": others}, Check())[item_id]["status"]
                 if publications and any(previous.get(i) != states[i] for i in issues):
                     notes.append(f"Review override '{item_id}': its Linear issues have moved since the last update.")
-                elif item_id not in tasks and said and override["status"] not in (said, "blocked"):
-                    notes.append(f"Review override '{item_id}': it holds {override['status']}, "
-                                 f"but its Linear issues say {said}.")
-            elif item_id not in tasks:
+                elif known and override["status"] not in (said, "blocked"):
+                    source = "steps" if item_id in subtasks else "Linear issues"
+                    notes.append(f"Review override '{item_id}': it holds {override['status']}, but its {source} say {said}.")
+            elif item_id not in subtasks:
                 dropped = [i for i in issues if states[i] in IGNORED and previous.get(i) != states[i]]
                 if dropped and issue_status(issues, states):
                     notes.append(f"Check '{item_id}': {', '.join(dropped)} no longer counts "
@@ -268,6 +287,7 @@ class ProgressFolder:
         frozen["state"] = "published"
         frozen["published_at"] = _utc(published_at)
         frozen["plan"] = self.plan()
+        frozen["project"] = {key: self.project()[key] for key in PUBLISHED_PROJECT}
         self.published.mkdir(parents=True, exist_ok=True)
         final = self.published / f"{publication_id}.json"
         temporary = self.published / f"{publication_id}.json.tmp"

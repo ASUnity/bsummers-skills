@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import sys
 import tempfile
@@ -13,7 +14,7 @@ from typing import Any
 from .build import write_pages
 from .folder import ProgressFolder
 from .history import moved
-from .model import Check, DataError, check_records, read_json
+from .model import Check, DataError, check_records, named_ddrs, read_json
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -55,6 +56,9 @@ def main(argv: list[str] | None = None) -> int:
     step("publish", "freeze the draft as this week's published update")
 
     args = parser.parse_args(argv)
+    # Windows pipes default to an old code page, which cannot write every character in a register.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     folder = ProgressFolder(args.folder)
     now = datetime.now(UTC)
     try:
@@ -79,6 +83,9 @@ def main(argv: list[str] | None = None) -> int:
             snapshot = folder.records(args.cdr, args.key_dates, args.ddr, now, no_cdr=args.no_cdr,
                                       no_key_dates=args.no_key_dates, no_ddr=args.no_ddr)
             print(f"Recorded {len(snapshot['cdrs'])} client decision rows and {len(snapshot['key_dates'])} key dates.")
+            lost = sorted(named_ddrs(snapshot["cdrs"]) - set(snapshot["ddr_built"] or ())) if not args.no_ddr else []
+            if lost:
+                print(f"Not in the DDR register, so their decisions show no build state: {', '.join(lost)}")
         elif args.step == "moved":
             print(json.dumps(moved_in_draft(folder), indent=2, ensure_ascii=False))
         elif args.step == "build":

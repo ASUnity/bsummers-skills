@@ -53,7 +53,7 @@
   const icon = (status) => `<svg class="state-icon" data-status="${esc(status)}" viewBox="0 0 16 16" aria-hidden="true">${ICON[status]}</svg>`;
   const chip = (status) => (status ? `<span class="chip" data-status="${esc(status)}">${STATUS[status]}</span>` : "");
   const flag = (kind, text) => `<span class="chip" data-flag="${kind}">${esc(text)}</span>`;
-  const changedFlag = (item) => (item.changed ? flag("changed", "Moved this week") : "");
+  const changedFlag = (item) => (item.changed ? flag("changed", `Moved since ${shortDate(update.compared_to)}`) : "");
   // What the client owes is asked for warmly: their late items wear the ask colour, ours stay red.
   const lateFlag = (clientOwned) => (clientOwned ? flag("ask", "Past its date") : flag("overdue", "Overdue"));
   const DECISION = {
@@ -250,7 +250,7 @@
 
     const milestoneRow = data.milestones.length ? `<div class="g-row g-markers" data-markers>
         <div class="g-label"><span class="task-name">Milestones</span></div>
-        <div class="g-time">${data.milestones.map((m) => `<span class="milestone" data-status="${esc(m.status)}" style="left:${pct(m.date)}%"></span><span class="marker-label" data-at="${pct(m.date)}"><strong>${esc(m.name)}</strong>${m.detail ? `<small>${esc(m.detail)}</small>` : ""}${m.status === "completed" ? "<small>Reached</small>" : ""}</span>`).join("")}</div></div>` : "";
+        <div class="g-time">${data.milestones.map((m) => `<span class="milestone" data-status="${esc(m.status)}" style="left:${pct(m.date)}%"></span><span class="marker-label" data-at="${pct(m.date)}"><strong>${esc(m.name)}</strong>${m.detail ? `<small>${esc(m.detail)}</small>` : ""}<small>${m.status === "completed" ? "Reached" : `${m.when ? esc(m.when) : shortDate(m.date)}${m.overdue ? ", past its date" : ""}`}</small></span>`).join("")}</div></div>` : "";
     const heading = (title) => `<div class="g-row g-group"><div class="g-label"><h3>${esc(title)}</h3></div><div class="g-time"></div></div>`;
     const groups = data.groups.map((group) => `${heading(group.name)}${group.tasks.map(taskRow).join("")}`).join("");
     // What matters to the client comes first: what they will be shown and when, then who is away.
@@ -498,7 +498,7 @@
         const slip = row.slip_days === 0 ? "End date unchanged" : `${row.slip_days > 0 ? "Later by" : "Earlier by"} ${howLong(Math.abs(row.slip_days))}`;
         return `<tr><td class="name">${esc(row.name)}<span class="sub">${esc(row.group)}</span></td><td>${span(row.baseline.start, row.baseline.end)}</td><td>${span(row.current.start, row.current.end)}</td><td class="num">${slip}</td><td>${row.changes.map((ch) => `<span class="sub"><span class="num">${shortDate(ch.on)}</span>: ${esc(ch.reason)}</span>`).join("")}</td></tr>`;
       }).join("")}</tbody></table></div>`
-      : `<div class="card empty">No dates have moved from the original plan.</div>`;
+      : `<div class="card empty">No stage dates have moved from the original plan.</div>`;
     return fold("history", "Earlier updates", `${plural(data.history.length, "update", "updates")}${data.drift.length ? `, ${plural(data.drift.length, "stage", "stages")} moved from the original dates` : ""}`,
       `<h3>Updates</h3><div class="card updates">${entries}</div><h3>How dates have moved</h3>${drift}`, true);
   }
@@ -554,10 +554,13 @@
       if (match) matches += 1;
     });
     app.querySelector(".filter-empty").hidden = matches > 0;
-    // When every match is a settled decision, open that fold so the matches are not hidden behind it.
+    // A filtered list never hides a match: the settled fold opens, and its label counts only what matches.
     const settledHead = app.querySelector("[aria-controls=settled-decisions]");
-    const visible = (selector) => [...app.querySelectorAll(selector)].some((record) => !record.hidden);
-    if (settledHead && visible("#settled-decisions .record") && !visible("#decision-list .records > .record")) toggle(settledHead, true);
+    if (!settledHead) return;
+    const settled = app.querySelectorAll("#settled-decisions .record:not([hidden])").length;
+    settledHead.querySelector("span").textContent = plural(settled, "settled decision", "settled decisions");
+    settledHead.parentElement.hidden = settled === 0;
+    if (settled && (want.decider || want.milestone)) toggle(settledHead, true);
   });
 
   // Two pages, as the spec asks: delivery tracking, then the client's decisions.
@@ -581,7 +584,7 @@
 
   app.addEventListener("click", (event) => {
     const tab = event.target.closest("[data-tab]");
-    if (tab) { show(tab.dataset.tab); window.scrollTo(0, 0); return; }
+    if (tab) { show(tab.dataset.tab, true); window.scrollTo(0, 0); return; }
     const target = event.target.closest("[data-stage], [data-fold], [data-update], [data-action]");
     if (!target || event.target.closest("a.issue-link")) return;
     if (!target.dataset.action) { toggle(target, target.getAttribute("aria-expanded") !== "true"); return; }

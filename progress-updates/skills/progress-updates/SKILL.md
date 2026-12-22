@@ -81,24 +81,25 @@ the reading is finished.
 ## Weekly update
 
 1. **Start** the draft with `start --as-of <steering committee date>`. It carries the last update's
-   blockers, risks, questions and overrides forward for the grilling to confirm or clear. If a draft
+   blockers, risks, questions, overrides and current leave forward for the grilling to confirm or clear. If a draft
    already exists, carry on with it: read the sources again and re-run `tick`.
 2. **Read the sources** as [references/sources.md](references/sources.md) describes: every Linear
    issue the plan names, the main branch since the last update, and the meetings since the last
    update. Read everything before asking anything.
 3. **Read the records.** Fetch the client decision register (`docs/cdr/register.csv`), the key dates
    register (`docs/cdr/key_dates.csv`) and the DDR register (`docs/ddr/register.csv`) from the
-   project's records branch to files outside the folder, for example
-   `git show origin/<records branch>:docs/cdr/register.csv > <file>`, and run `records` with them. The
-   branch is named in the project's `CLAUDE.md`. If it is not, look for `docs/cdr/` on the default
-   branch; failing that, ask in the grilling and run `records` once answered, before `check` in step 7.
+   branch that holds the project's records to files outside the folder, for example
+   `git show origin/<branch>:docs/cdr/register.csv > <file>`, and run `records` with them. That is the
+   records branch where the project's `CLAUDE.md` names one, else `main`. If neither has `docs/cdr/`,
+   ask in the grilling and run `records` once answered, before `check` in step 7.
    A register the project does not have is passed as `--no-cdr`, `--no-key-dates` or `--no-ddr`; with
    no DDR register the team's page says a decision's build is not tracked and the client page makes no
-   claim. `records` refuses a malformed row, and a register that has lost a decision an earlier update
-   showed: report either to the user, since only the skill that writes the register may fix it.
+   claim. `records` refuses a malformed row, and a register that has lost a decision, a key date or a
+   date first agreed that an earlier update showed: report either to the user, since only the skill
+   that writes the register may fix it. Tell them too about any DDR it says is not in the register.
 4. **Tick.** Write `{issue: state type}` for every issue the plan names to a file outside the folder
    and run `tick`. It refuses a plan issue with no state: fetch that issue rather than guess. An issue
-   Linear no longer has (`get_issue` cannot find it) goes in as `deleted`. `tick` prints notes for the
+   Linear cannot find, or shows as trashed, goes in as `deleted`. `tick` prints notes for the
    grilling: deleted issues to remove from the plan, overrides whose issues have moved or now disagree
    with them, and items now ticked from fewer issues because some were cancelled or deleted.
 5. **Run `moved`** to see what has changed since the last published update.
@@ -132,10 +133,11 @@ the reading is finished.
 7. **Apply only what the user confirmed.** A moved task gets a `changes` entry holding its old dates
    and the reason before its dates change; `check` refuses a moved task without one. After any change
    to the plan's issues, run `tick` again with the same states file. Run `check` until it passes.
-8. **Build and look.** `build`, open the internal page, and read both pages top to bottom: the headline,
+8. **Build and look.** `build`, open the internal page, and read it top to bottom (until this draft is
+   published, the client page still shows the last update): the headline,
    the timeline's key dates, decisions due and leave, each stage card against the plan, what the
-   client is asked for, the decisions. Check that nothing the client page shows carries a guest's
-   details, such as a name or booking reference, quoted from a source. Report what ticked,
+   client is asked for, the decisions. Check that no words the client will read carry a guest's
+   details, such as a name or booking reference, quoted from a source: publishing freezes them. Report what ticked,
    what moved and why, each override held, and anything left open. Give the page's path.
 
 Everything except Linear IDs and links and the reasons for hand-set statuses reaches the client page,
@@ -165,7 +167,8 @@ record there.
 
 Only after the user approves the draft they have seen:
 
-1. `publish`, then `build`. Report the publication ID.
+1. `publish`, then `build`. Open the client page and read it before it goes anywhere. Report the
+   publication ID.
 2. Put the pages online as [references/publishing.md](references/publishing.md) describes: the
    internal page for the team, then the client page into Unity OS, through its MCP when it is
    connected and through the portal link otherwise. Anything sent to the client goes only on the

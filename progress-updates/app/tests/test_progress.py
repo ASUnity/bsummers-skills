@@ -23,7 +23,6 @@ from fixture import (
     KEY_DATES,
     PLAN,
     RECORDS,
-    SECOND,
     make_folder,
     people,
     write_register,
@@ -152,6 +151,39 @@ class CheckTest(FolderTest):
         self.assertEqual(first["plan"]["groups"][1]["tasks"][0]["end"], "2027-03-12")
 
 
+    def test_internal_references_are_refused_in_words_the_client_reads(self) -> None:
+        def leak(d: dict[str, Any]) -> None:
+            d["headline"] = "Accounts arrived, see BA-77."
+            d["questions"] = [{"id": "q", "question": "Is https://linear.app/x right?"}]
+            d["records"]["cdrs"][0]["rationale"] = "As D12 says"
+            d["overrides"]["first-designs"]["reason"] = "Held for BA-9"  # the team's page only
+
+        self.edit("updates/draft.json", leak)
+        found = self.problems()
+        for text in ("draft.json.headline: names BA-77", "questions[0].question: names linear.app", "rationale: names D12"):
+            self.assertIn(text, found)
+        self.assertNotIn("BA-9,", found)
+
+    def test_a_published_replanning_entry_stays_and_a_task_may_move_twice(self) -> None:
+        self.folder.publish(NOW)
+        (self.folder.root / "updates" / "draft.json").write_text(json.dumps(DRAFT), encoding="utf-8")
+        latest = self.folder.publications()[-1]
+        self.edit("updates/draft.json", lambda d: d.update({
+            "compared_to": {"id": latest[0], "published_at": latest[1]["published_at"]}}))
+
+        def twice(plan: dict[str, Any]) -> None:
+            task = plan["groups"][1]["tasks"][0]
+            task["changes"] += [
+                {"on": "2027-02-06", "start_was": task["start"], "end_was": task["end"], "reason": "Accounts late again."},
+                {"on": "2027-02-07", "start_was": task["start"], "end_was": "2027-04-02", "reason": "Review moved."}]
+            task["end"] = "2027-04-09"
+
+        self.edit("plan.json", twice)
+        self.folder.check()
+        self.edit("plan.json", lambda plan: plan["groups"][1]["tasks"][0]["changes"].pop(0))
+        self.assertIn("its published changes entries were edited or removed", self.problems())
+
+
 class StatusTest(unittest.TestCase):
     def update(self, states: dict[str, str], overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         return {"issue_states": states, "overrides": overrides or deepcopy(DRAFT["overrides"])}
@@ -185,11 +217,19 @@ class StepsTest(FolderTest):
         self.assertEqual((draft["headline"], draft["changes"], draft["issue_states"]), ("", [], {}))
         self.assertIn("headline: must be non-empty text", self.problems())
 
-    def test_start_carries_the_registers_and_leave_not_yet_over(self) -> None:
+    def test_start_carries_leave_not_yet_over_but_never_last_weeks_decisions(self) -> None:
         (self.folder.root / "updates" / "draft.json").unlink()
         draft = self.folder.start(date(2027, 2, 5), NOW)
-        self.assertEqual(draft["records"], SECOND["records"])
         self.assertEqual([entry["id"] for entry in draft["leave"]], ["robin-feb"])
+        self.assertIsNone(draft["records"])
+        self.folder.tick(DRAFT["issue_states"], NOW)
+        self.edit("updates/draft.json", lambda d: d.update({"headline": "Accounts have arrived."}))
+        self.assertIn("draft.json.records: is empty: run `progress-updates records`", self.problems())
+        # A forgotten path is still caught, against what the last published update holds.
+        _, key_dates, ddr = write_registers(self.root, RECORDS["cdrs"])
+        with self.assertRaises(DataError) as caught:
+            self.folder.records(None, key_dates, ddr, NOW)
+        self.assertIn("--cdr: is not given, but this project's updates hold", str(caught.exception))
 
     def test_the_first_draft_needs_the_registers(self) -> None:
         for path in (self.folder.root / "updates" / "published").glob("*.json"):
@@ -234,6 +274,19 @@ class StepsTest(FolderTest):
         # Linear cannot show blocked, so a blocked override is never contradicted.
         self.edit("updates/draft.json", lambda d: d["overrides"]["list-sources"].update({"status": "blocked"}))
         self.assertFalse([n for n in self.folder.tick(DRAFT["issue_states"], NOW) if "list-sources" in n])
+
+    def test_tick_names_a_task_override_its_steps_contradict(self) -> None:
+        held = {"status": "completed", "reason": "Signed off", "since": "2027-02-01"}
+        self.edit("updates/draft.json", lambda d: d["overrides"].update({"staff-screen": held}))
+        self.edit("updates/draft.json", lambda d: d["overrides"]["first-designs"].update({"status": "in_progress"}))
+        self.assertIn("Review override 'staff-screen': it holds completed, but its steps say in_progress.",
+                      self.folder.tick(DRAFT["issue_states"], NOW))
+
+    def test_a_published_page_never_changes_when_the_project_does(self) -> None:
+        self.folder.publish(NOW)
+        before = build_view(self.folder, "client")
+        self.edit("project.json", lambda project: project.update({"name": "Renamed", "end": "2027-06-25"}))
+        self.assertEqual(build_view(self.folder, "client"), before)
 
     def test_publish_freezes_the_plan_registers_and_leave(self) -> None:
         publication_id = self.folder.publish(NOW)
@@ -378,11 +431,44 @@ class RecordsTest(FolderTest):
 
     def test_a_register_the_draft_holds_is_dropped_only_when_asked(self) -> None:
         cdr, key_dates, ddr = write_registers(self.root, RECORDS["cdrs"])
-        self.assertIn("--key-dates: is not given, but the draft holds 3 rows from that register",
+        self.assertIn("--key-dates: is not given, but this project's updates hold 3 rows from that register",
                       self.refused(cdr, None, ddr))
-        self.assertIn("--cdr: is not given, but the draft holds 5 rows from that register",
+        self.assertIn("--cdr: is not given, but this project's updates hold 5 rows from that register",
                       self.refused(None, key_dates, None))
+        self.unpublish()
         self.assertEqual(self.folder.records(cdr, None, ddr, NOW, no_key_dates=True)["key_dates"], [])
+
+    def test_a_published_key_date_never_disappears_or_loses_its_slip(self) -> None:
+        dates = deepcopy(RECORDS["key_dates"])
+        dates[1]["planned_on"] = dates[1]["deliver_on"]
+        cdr, key_dates, ddr = write_registers(self.root, RECORDS["cdrs"], dates[1:])
+        found = self.refused(cdr, key_dates, ddr)
+        self.assertIn("lacks K1, which the previous update holds", found)
+        self.assertIn("K2.planned_on was 2027-02-12 in the previous update", found)
+
+    def test_a_review_due_before_delivery_is_refused(self) -> None:
+        dates = deepcopy(RECORDS["key_dates"])
+        dates[2]["deliver_on"] = "2027-04-20"
+        cdr, key_dates, ddr = write_registers(self.root, RECORDS["cdrs"], dates)
+        self.assertIn("K3.review_by: is before deliver_on", self.refused(cdr, key_dates, ddr))
+
+    def test_a_replaced_ddr_takes_its_replacements_build_state_and_a_lost_one_is_named(self) -> None:
+        # C4 names D2 and D5. D5 became D30, then D31 and D32; C5's D7 is in the register no longer, and nothing replaced it.
+        rows = [DDRS[0], {"id": "D30", "built_production": "yes", "supersedes": "D5"},
+                {"id": "D31", "built_production": "yes", "supersedes": "D30"},
+                {"id": "D32", "built_production": "no", "supersedes": "D30"}]
+        cdr, key_dates, ddr = write_registers(self.root, RECORDS["cdrs"], ddrs=rows)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            main(["records", str(self.folder.root), "--cdr", str(cdr), "--key-dates", str(key_dates), "--ddr", str(ddr)])
+        self.assertIn("Not in the DDR register, so their decisions show no build state: D7", out.getvalue())
+        draft = self.folder.draft()
+        assert draft is not None
+        self.assertEqual(draft["records"]["ddr_built"], {"D2": "yes", "D5": "partial"})
+        cdrs = build_view(self.folder, "internal")["cdrs"]
+        self.assertEqual((cdrs[2]["current"]["built"], cdrs[3]["current"]["built"]), ("partly", "untracked"))
+        # One DDR built and the other lost is not "built".
+        self.edit("updates/draft.json", lambda d: d["records"]["ddr_built"].pop("D5"))
+        self.assertEqual(build_view(self.folder, "internal")["cdrs"][2]["current"]["built"], "untracked")
 
     def test_a_register_that_lost_a_published_decision_is_refused(self) -> None:
         cdr, key_dates, ddr = write_registers(self.root, [row for row in RECORDS["cdrs"] if row["id"] != "C2"])
@@ -690,6 +776,7 @@ class EdgeTest(FolderTest):
     def test_moved_needs_this_weeks_linear_states(self) -> None:
         (self.folder.root / "updates" / "draft.json").unlink()
         self.folder.start(date(2027, 2, 5), NOW)
+        self.folder.records(*write_registers(self.root, RECORDS["cdrs"]), NOW)
         with self.assertRaises(DataError) as caught:
             moved_in_draft(self.folder)
         self.assertIn("run tick first", str(caught.exception))

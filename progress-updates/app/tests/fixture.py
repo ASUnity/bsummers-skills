@@ -25,6 +25,8 @@ PROJECT: dict[str, Any] = {
     "linear_project_url": "https://linear.app/example-workspace/project/booking-assistant",
 }
 
+PUBLISHED_PROJECT = {key: PROJECT[key] for key in ("name", "client", "start", "end")}
+
 PLAN: dict[str, Any] = {
     "schema_version": 3,
     "groups": [
@@ -124,7 +126,7 @@ RECORDS: dict[str, Any] = {
     "key_dates": KEY_DATES,
     "ddr_built": {"D2": "yes", "D5": "partial", "D7": "yes"},
 }
-DDR_COLUMNS = ("id", "status", "built_prototype", "built_production")
+DDR_COLUMNS = ("id", "status", "built_prototype", "built_production", "supersedes")
 DDRS: list[dict[str, str]] = [
     {"id": "D2", "status": "accepted", "built_prototype": "yes", "built_production": "yes"},
     {"id": "D5", "status": "accepted", "built_prototype": "yes", "built_production": "partial"},
@@ -228,8 +230,8 @@ def make_folder(root: Path, *, draft: bool = True) -> Path:
     published.mkdir(parents=True)
     dump(folder / "project.json", PROJECT)
     dump(folder / "plan.json", plan_with_slip())
-    dump(published / "20270108T150000Z.json", FIRST | {"plan": PLAN})
-    dump(published / "20270122T150000Z.json", SECOND | {"plan": PLAN})
+    dump(published / "20270108T150000Z.json", FIRST | {"plan": PLAN, "project": PUBLISHED_PROJECT})
+    dump(published / "20270122T150000Z.json", SECOND | {"plan": PLAN, "project": PUBLISHED_PROJECT})
     if draft:
         dump(folder / "updates" / "draft.json", DRAFT)
     return folder
