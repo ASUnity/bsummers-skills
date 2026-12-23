@@ -43,7 +43,7 @@ alternatives.
    DDR ids, which are working notes for the team rather than secrets. The internal page says "Internal" so it is never screen-shared by
    mistake.
 
-7. **The skill reads Linear, the main branch and the meetings.** Linear sets the ticks. The main
+7. **The skill reads Linear, the main and test branches and the meetings.** Linear sets the ticks. The main
    branch and the meeting transcripts only supply candidates for the grilling (finished work,
    decisions, dates, blockers), because they are evidence, not status. Feature branches are not
    read: they are split across people and misled past refreshes.

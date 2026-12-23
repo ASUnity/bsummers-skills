@@ -39,10 +39,14 @@ user that link. In Unity OS they choose the project's service and press **Add he
 Folio page**: it becomes a draft only the team can see. When they say yes, they choose **Share with
 client** from the deliverable's **More** menu.
 
+Sharing reaches only the client contacts invited to that service, under **User management**, **Client
+access**. So the first time, share, open **Preview portal** there to see the page as the client will,
+and only then invite the client's project lead. In their portal the page has a **Full screen** button;
+printing works from there, not inside the frame. **Unpublish** takes a shared page back.
+
 Each later week's upload is a new version of the same Folio page, but the deliverable stays on the
-version it had until someone moves it. Give the user the new `sendToUnityOsUrl`. In Unity OS they
-press **Add here** on the same service; it says the page is already attached, so they press **Review
-existing attachment**, then **Preview Folio version N**, then **Use Folio version N as draft**. That
+version it had until someone moves it. In the service's **Deliverables** the user opens the page by
+its name, then presses **Preview Folio version N**, then **Use Folio version N as draft**. That
 replaces the team's draft and adds a version to the deliverable's **History**; the client keeps seeing
 the last shared version until they choose **Share with client** again.
 

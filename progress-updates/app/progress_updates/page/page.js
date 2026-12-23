@@ -4,6 +4,8 @@
   const data = JSON.parse(document.getElementById("progress-data").textContent);
   const app = document.getElementById("app");
   const internal = data.audience === "internal";
+  // Unity OS and Folio show the page in a frame that blocks printing, so Print is offered only once it is opened full screen.
+  const framed = window.parent !== window;
   const client = data.project.client;
   const update = data.update;
   const isDraft = update.state === "draft";
@@ -536,7 +538,7 @@
     <header class="masthead"><div class="masthead-inner">
       <div class="lockup"><span class="lockup-client">${esc(client)} × Unity Advisory</span><h1 class="lockup-name">${esc(data.project.name)}</h1></div>
       <div class="mast-meta">${badges}<span class="mast-date">Update for <strong>${longDate(update.as_of)}</strong></span>
-        <button class="mast-button" type="button" data-action="print">Print or save as PDF</button></div>
+        ${framed ? "" : `<button class="mast-button" type="button" data-action="print">Print or save as PDF</button>`}</div>
     </div></header>
     <nav class="tabbar" aria-label="Pages"><div class="tabbar-inner" role="tablist">
       <button class="tab" type="button" role="tab" id="tab-delivery" aria-controls="panel-delivery" aria-selected="true" data-tab="delivery">Delivery</button>

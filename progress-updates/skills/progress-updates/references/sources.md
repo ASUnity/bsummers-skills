@@ -36,13 +36,18 @@ If Linear cannot be read, stop and report the error. Never tick from an older up
 
 ## The code
 
-Read only the default branch of the project's repository. Feature branches are split across people
-and have misled past updates.
+Read the default branch of the project's repository, and its test branch (such as `staging`) where it
+has one. Feature branches are split across people and have misled past updates, so work that sits
+only on one, a design review for example, is something to ask about in the grilling.
 
 ```
 git -C <repo> fetch --quiet origin
 git -C <repo> log origin/<default branch> --first-parent --since=<last generated_at> --format="%ad %s" --date=short
+git -C <repo> log origin/<default branch>..origin/<test branch> --first-parent --format="%ad %s" --date=short
 ```
+
+The second lists what is built and being tested but not live. Say it in those words, and never as
+finished.
 
 Look for finished work a sub-task describes, releases and deployments, and anything that suggests a
 Linear state is stale. A merge is evidence for the grilling, not a tick.
