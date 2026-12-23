@@ -9,7 +9,7 @@ from typing import Any
 _DATE_KEYS = {"task": ("start", "end"), "deliverable": ("due",), "milestone": ("date",)}
 _ORDER = {"not_started": 0, "in_progress": 1, "blocked": 1, "completed": 2}
 MOVED_KEYS = ("completed", "started", "blocked", "unblocked", "went_back", "replanned", "added",
-              "removed", "decided", "new_decisions", "changed", "key_dates", "blockers_raised",
+              "removed", "decided", "new_decisions", "changed", "restated", "key_dates", "blockers_raised",
               "blockers_cleared")
 
 
@@ -89,11 +89,13 @@ def moved(before: Snapshot, after: Snapshot) -> dict[str, list[dict[str, Any]]]:
 
     # Each CDR row is listed under one kind at most: a reversal, then a decision, then a new question.
     old_cdrs = {row["id"]: row for row in before.cdrs}
+    decisions = {row["id"]: row["decision"] for row in after.cdrs}
     for row in after.cdrs:
         was = old_cdrs.get(row["id"])
         summary = {"id": row["id"], "subject": row["subject"]}
         if was is None and row["supersedes"]:
-            result["changed"].append(summary | {"supersedes": row["supersedes"], "decision": row["decision"] or None})
+            # Replacing a question nobody had decided, to move its date or reword it, changes no decision.
+            result["changed" if decisions[row["supersedes"]] else "restated"].append(summary | {"supersedes": row["supersedes"], "decision": row["decision"] or None})
         elif row["status"] == "decided" and (was is None or was["status"] != "decided"):
             result["decided"].append(summary | {"decision": row["decision"]})
         elif was is None:

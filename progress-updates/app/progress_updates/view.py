@@ -153,20 +153,22 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
     cdrs += sorted((ch for ch in chains if ch["current"]["status"] == "decided"),
                    key=lambda ch: ch["current"]["decided"], reverse=True)
     heads = [ch["current"] for ch in cdrs]
+    decisions = {row["id"]: row["decision"] for row in records["cdrs"]}
     cdr_summary = {
         "open": sum(row["status"] == "open" for row in heads),
         "due_soon": sum(row["due_soon"] for row in heads),
         "decided": sum(row["status"] == "decided" for row in heads),
-        "reversals": sum(bool(row["supersedes"]) for row in records["cdrs"]),
+        # Only a change to something already decided: a new row that moves an open question's date reverses nothing.
+        "reversals": sum(bool(row["supersedes"] and decisions[row["supersedes"]]) for row in records["cdrs"]),
         "outside": sum(row["status"] == "decided" and bool(row["outside_deciders"]) for row in heads),
     }
 
     key_dates: list[dict[str, Any]] = [{
         "id": row["id"], "deliverable": row["deliverable"], "planned_on": row["planned_on"],
-        "deliver_on": row["deliver_on"], "review_by": row["review_by"],
+        "deliver_on": row["deliver_on"], "review_by": row["review_by"] or None,
         "reviewers": json.loads(row["reviewers"]), "status": row["status"],
         "slip_days": (date.fromisoformat(row["deliver_on"]) - date.fromisoformat(row["planned_on"])).days,
-        "review_overdue": row["status"] == "delivered" and row["review_by"] < as_of.isoformat(),
+        "review_overdue": row["status"] == "delivered" and "" < row["review_by"] < as_of.isoformat(),
         "delivery_overdue": row["status"] == "planned" and row["deliver_on"] < as_of.isoformat(),
     } for row in sorted(records["key_dates"], key=lambda row: row["deliver_on"])]
 
@@ -175,7 +177,7 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
         name = _name(entry["name"])
         # A review already done cannot clash with anyone's leave.
         found = [{"kind": "key_date", "id": k["id"], "text": f"Review of {k['deliverable']}"} for k in key_dates
-                 if k["status"] != "reviewed" and k["deliver_on"] <= entry["end"] and entry["start"] <= k["review_by"]
+                 if k["status"] != "reviewed" and k["deliver_on"] <= entry["end"] and entry["start"] <= (k["review_by"] or k["deliver_on"])
                  and name in {_name(p["name"]) for p in k["reviewers"]}]
         found += [{"kind": "decision", "id": row["id"], "text": f"Decision due: {row['subject']}"} for row in heads
                   if row["status"] == "open" and row["decide_by"] and entry["start"] <= row["decide_by"] <= entry["end"]
@@ -192,7 +194,7 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
 
     # The chart spans the engagement and every key date, open decision and leave it shows.
     shown = [project["start"], project["end"]]
-    shown += [k[key] for k in key_dates for key in ("planned_on", "deliver_on", "review_by")]
+    shown += [k[key] for k in key_dates for key in ("planned_on", "deliver_on", "review_by") if k[key]]
     shown += [row["decide_by"] for row in heads if row["status"] == "open" and row["decide_by"]]
     shown += [entry[key] for entry in leave for key in ("start", "end")]
     grid = _grid(date.fromisoformat(min(shown)), date.fromisoformat(max(shown)))

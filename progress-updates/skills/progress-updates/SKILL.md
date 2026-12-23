@@ -153,8 +153,8 @@ mattpocock-skills plugin defines (`design-decision/CDR-FORMAT.md` and `KEY-DATES
 
 - **Client decisions (CDRs).** Each decision the client owns, its agreed deciders, its decide-by date
   and the milestone it holds up; once decided, what was chosen, why, who actually decided and where.
-  A change is a new row that supersedes the old one, so the page shows each decision's history and
-  counts every superseding row as a reversal. A decision made by anyone outside the agreed deciders
+  A change is a new row that supersedes the old one, so the page shows each decision's history. It
+  counts as a reversal only when the old row had been decided, not when a question's date moved. A decision made by anyone outside the agreed deciders
   is flagged. Whether a decision is built comes from the DDRs it led to.
 - **Key dates.** What the client will be shown to review and when, with the date first agreed, so
   every slip shows.

@@ -588,6 +588,26 @@ class RegisterViewTest(FolderTest):
         self.edit("updates/draft.json", no_ddrs)
         self.assertEqual(build_view(self.folder, "internal")["cdrs"][3]["current"]["built"], "untracked")
 
+    def test_moving_an_open_questions_date_is_not_a_reversal(self) -> None:
+        self.folder.publish(NOW)
+        latest = self.folder.publications()[-1]
+        rows = deepcopy(RECORDS["cdrs"])
+        rows[1] |= {"status": "superseded", "superseded_by": "C6"}
+        rows.append(RECORDS["cdrs"][1] | {"id": "C6", "decide_by": "2027-02-26", "supersedes": "C2"})
+        draft = DRAFT | {"compared_to": {"id": latest[0], "published_at": latest[1]["published_at"]},
+                         "records": RECORDS | {"cdrs": rows}}
+        (self.folder.root / "updates" / "draft.json").write_text(json.dumps(draft), encoding="utf-8")
+        view = build_view(self.folder, "internal")
+        self.assertEqual(view["cdr_summary"]["reversals"], 1)  # still only C4, which changed a decided C1
+        self.assertEqual((view["history"][0]["moved"]["changed"], [r["id"] for r in view["history"][0]["moved"]["restated"]]),
+                         ([], ["C6"]))
+
+    def test_a_key_date_may_have_no_review_date_or_reviewers_yet(self) -> None:
+        dates = [row | {"review_by": "", "reviewers": "[]", "status": "delivered"} for row in RECORDS["key_dates"]]
+        self.folder.records(*write_registers(self.root, RECORDS["cdrs"], dates), NOW)
+        shown = build_view(self.folder, "internal")["key_dates"]
+        self.assertEqual({(k["review_by"], k["review_overdue"]) for k in shown}, {(None, False)})
+
     def test_the_summary_counts_current_decisions_and_every_reversal(self) -> None:
         self.assertEqual(build_view(self.folder, "internal")["cdr_summary"],
                          {"open": 2, "due_soon": 1, "decided": 2, "reversals": 1, "outside": 1})

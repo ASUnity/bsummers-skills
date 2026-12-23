@@ -513,7 +513,9 @@ def check_key_dates(rows: list[dict[str, str]], c: Check, where: str) -> None:
     for row in rows:
         path = f"{where} {row['id'] or '(no id)'}"
         c.text(row["deliverable"], f"{path}.deliverable")
-        days = {column: c.day(row[column], f"{path}.{column}") for column in ("planned_on", "deliver_on", "review_by")}
+        # A review date is often agreed later than the delivery, so it may be empty until then.
+        days = {column: c.day(row[column], f"{path}.{column}") if row[column] or column != "review_by" else None
+                for column in ("planned_on", "deliver_on", "review_by")}
         if days["deliver_on"] and days["review_by"] and days["review_by"] < days["deliver_on"]:
             c.fail(f"{path}.review_by", "is before deliver_on: nobody can review it before it arrives")
         _people(row["reviewers"], c, f"{path}.reviewers")

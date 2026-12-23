@@ -151,7 +151,8 @@ The `records` step, and `check` on every update's snapshot, hold the registers t
   has a `superseded_by`, and every chain ends in a current row. `ddrs` is empty or DDR ids
   separated by semicolons, such as `D12;D14`.
 - **Key dates**: the 7 columns in the format's order; `id` is `K` and a number, used once;
-  `deliverable` is filled in; `planned_on`, `deliver_on` and `review_by` are dates; `reviewers` is
+  `deliverable` is filled in; `planned_on`, and `deliver_on` are dates, `review_by` is a
+  date or empty until it is agreed; `reviewers` is
   a JSON list like `deciders`; `status` is `planned`, `delivered` or `reviewed`.
 
 ## updates/draft.json and published updates
@@ -224,11 +225,13 @@ Every status shows as words beside its colour.
   list. A decided CDR is **built** when every DDR it names is built in
   production, **partly** built when any is built or partly built, and **not yet** when all are unbuilt.
   It is **not tracked** when `ddr_built` is `null` or lacks any DDR it names (or it names none): the
-  client page then makes no claim, and the team's page says so. Every row that supersedes another counts as a
-  **reversal**.
+  client page then makes no claim, and the team's page says so. A row that supersedes a
+  decided one counts as a **reversal**; one that replaces a question nobody had decided, to move its
+  date or reword it, does not.
 - **Key dates** are listed by `deliver_on`, with the **slip** in days from `planned_on`. A
   `planned` key date is **late for delivery** (`delivery_overdue`) once `deliver_on` is before
   `as_of`; a `delivered` one is **late for review** (`review_overdue`) once `review_by` is.
+  With no `review_by` the page says no review date is agreed.
 - **Leave** **clashes** (`kind`, `id`, `text`) with a key date not yet `reviewed` whose
   delivery-to-review window overlaps it, when the person is one of its reviewers (`Review of
   <deliverable>`), and with an open CDR whose `decide_by` falls inside it, when the person is one of
@@ -237,7 +240,7 @@ Every status shows as words beside its colour.
   milestone not yet completed whose date does (kind `milestone`, `Milestone: <name>`).
 - The chart's weeks cover the engagement and every key date, open CDR's `decide_by` and leave.
 - **History** lists each CDR row under one kind at most: `changed` for a new row that supersedes
-  another, `decided` for a row that is new and decided or has just become decided, and
+  a decided one, `restated` for one that supersedes a question not yet decided, `decided` for a row that is new and decided or has just become decided, and
   `new_decisions` for any other new row. `key_dates` lists every key date that is new or whose
   `deliver_on` or `status` changed: `{id, deliverable, was_deliver_on, deliver_on, was_status,
   status}`, the `was_` fields null for a new one.
