@@ -67,3 +67,9 @@ alternatives.
     cannot show. Kept in the update, it is frozen with each publication like the rest, and `start`
     carries forward leave that has not ended. Clashes with reviews and decisions are found by
     matching names with the registers' reviewers and deciders.
+
+12. **Updated once a week, by a person.** The page matches the weekly client meeting. A daily or
+    automatic refresh was considered and turned down: left alone the agent can get a status wrong,
+    and answering its questions every day would cost about half an hour a day. Because the link can
+    be opened at any time in between, the page says at the top when it was last updated and how long
+    ago that was.

@@ -98,6 +98,17 @@
 
   // --- Top: headline, where each phase stands, what moved ------------------------------------
 
+  // How old the page is on the day it is read, so a page left between weekly meetings is never taken for today's.
+  function lastUpdated() {
+    const at = update.published_at ?? update.generated_at;
+    const midnight = (time) => new Date(time).setHours(0, 0, 0, 0);
+    const days = Math.round((midnight(Date.now()) - midnight(at)) / DAY);
+    const age = days < 0 ? "" : days === 0 ? ", today" : days === 1 ? ", yesterday" : `, ${days} days ago`;
+    const said = `Last updated <strong>${midDate(at.slice(0, 10))}</strong>${age}`;
+    // Updates are weekly, so past eight days a newer one is due.
+    return days > 8 ? `<span class="chip" data-flag="check"><span>${said}</span></span>` : `<span>${said}</span>`;
+  }
+
   function top() {
     const metaNext = nextMilestone
       ? `<span>Next milestone: <strong>${esc(nextMilestone.name)}</strong>${nextMilestone.detail ? `, ${esc(nextMilestone.detail)}` : ""}, ${due(nextMilestone, "date")}</span>`
@@ -119,7 +130,7 @@
       : `<div class="card empty">${Object.values(data.history[0].moved).some((items) => items.length) ? "What moved is listed under Earlier updates." : "Nothing has moved since the last update."}</div>`}</section>`;
 
     return `<section class="hero"><h2 class="headline" data-length="${update.headline.length > 120 ? "long" : "short"}">${esc(update.headline)}</h2>
-        <div class="hero-meta"><span>Week <strong class="num">${update.week}</strong> of ${update.weeks}</span>
+        <div class="hero-meta">${lastUpdated()}<span>Week <strong class="num">${update.week}</strong> of ${update.weeks}</span>
           <span><strong class="num">${doneCount(tasks)}</strong> of ${plural(tasks.length, "stage", "stages")} complete</span>${metaNext}<span>Handover ${midDate(data.project.end)}</span></div>
         <nav class="phase-tiles" aria-label="Phases">${tiles}</nav></section>${changes}`;
   }
