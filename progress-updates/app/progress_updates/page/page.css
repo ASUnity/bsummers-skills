@@ -384,7 +384,7 @@ td.name .sources, td.name .source-note { margin-top: 4px; }
 .headline[data-length="long"] { font-size: clamp(20px, 1.9vw, 26px); line-height: 1.45; }
 .hero-meta { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 14px; color: var(--muted); font-size: 15px; }
 .hero-meta strong { color: var(--dark); }
-.phase-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 24px; }
+.phase-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-top: 24px; }
 .phase-tile {
   display: grid; gap: 10px; padding: 16px 18px; border: 1.5px solid var(--rule); border-radius: var(--radius-panel);
   background: var(--white); color: var(--dark); text-decoration: none;
