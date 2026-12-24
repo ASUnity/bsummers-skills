@@ -89,10 +89,14 @@ was agreed since the last update. Never treat a meeting without a transcript as 
 ## Email and chat
 
 Clients often decide things in writing. Through the Microsoft 365 connector, or whichever the team uses
-(Slack, Google), search since the last update for the people and channels `sources.md` names, and for the
-client's name. Look for the same things as in the meetings. Read only what is about the project, propose
-each find with who said it and when, and never put a private message's words on the page. A decision made
-by email is recorded with the email's subject and date.
+(Slack, Google), read what was sent since the last update in the chats and channels `sources.md` names, and emails
+with the people it names. Never search every chat for the client's name: that brings in private messages and other
+clients' work. If something seems to be missing, ask. Look for the same things as in the meetings, and propose
+each find with who said it and when. A decision made by email is recorded with the email's subject and date.
+
+**Nothing is copied from a message onto the page.** The team's own chats are only a reason to ask a question. Write what the
+user confirms in plain words of your own, leaving out who said it, opinions about people, fees, staffing, health and
+any guest's details.
 
 ## Anything else
 

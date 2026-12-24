@@ -73,9 +73,11 @@ Notion, Folio) only for the sources and the upload that use them.
    the client's names and terms. Then ask the user for whatever is not written down; that can be all of it.
 2. **Write `project.json`.** The start date is the kick-off; the end date is handover. Leave out the two
    Linear addresses when the project is not tracked there.
-   **Write `sources.md`** beside it from one question: where does this project keep its work, code, decisions,
-   meetings, client emails and chats, and documents? One line each, with the address, project, channel or people
-   to look for, and "none" where there is none. No secrets. Every weekly run reads it first, so nobody is asked again.
+   **Write `sources.md`** beside it by going through this list with the user, so that nothing is forgotten: the
+   tracker (Linear, Jira, Planner), the code (GitHub, Azure DevOps), the decision registers, meetings (Teams, Notion),
+   client emails (Outlook), team chats and channels (Teams, Slack), chats no connector reaches (WhatsApp), and documents (SharePoint,
+   OneDrive, Notion). One line each, with the exact project, channel, people or folder to read, "ask" where only the
+   user can look, and "none" where there is none. No secrets. Every weekly run reads what it names and nothing else.
 3. **Propose the plan** in one grilling round, then save `plan.json` once it is approved.
    - **Groups and tasks** follow the plan the client was shown, in its order and wording, with its
      dates. A date agreed only roughly ("mid-March") gets a `when` and the date it stands for.
@@ -160,7 +162,9 @@ Notion, Folio) only for the sources and the upload that use them.
    timeline's bars, decisions due, key dates and leave, each stage card against the plan, the risks,
    what the client is asked for and the decisions. Then look at what moved, under Past updates. Then `build --preview` and read the client page
    and the brief, which show what the client will see, marked as a preview so they are not sent by mistake. Check that no words the client will read carry a guest's
-   details, such as a name or booking reference, quoted from a source: publishing freezes them. Report what ticked,
+   details, such as a name or booking reference, quoted from a source: publishing freezes them. No command can recognise
+   a private remark, so list for the user every sentence that is new since the last update, with where each came from
+   (the meeting, email, chat or their own answer), and which sources were read and which were not. Report what ticked,
    what moved and why, each override held, and anything left open. Give the page's path.
 
 Everything except Linear IDs and links and the reasons for hand-set statuses reaches the client page,
