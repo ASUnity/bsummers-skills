@@ -11,7 +11,7 @@ alternatives.
 2. **The plan carries real dates, and a moved date keeps its old dates and the reason.** The old
    timeline needed a relative-week table in a Linear document, and without one it showed no
    timeline at all. The plan the client is given has calendar dates; recording each move with
-   its reason is what lets Earlier updates show slippage honestly.
+   its reason is what lets the History tab show slippage honestly.
 
 3. **Git is the store, not a database.** The pages are static files on Folio and cannot read a
    database while open; the data is a few small files. Git gives the history, review in pull
@@ -36,7 +36,7 @@ alternatives.
    decision record: the registers are design records, not build plans, so they carry no rework
    estimate in days.
 
-6. **Two pages from one build: internal and client.** The separation is about timing and
+6. **The client's pages and the internal page come from one build.** The separation is about timing and
    traceability, not secrecy, since the client can read the repository (4). The client page is built
    only from a published update, so an unapproved draft never reaches the client; and it leaves out
    issue IDs, Linear addresses, the reasons for hand-set statuses and the CDRs' tracker issues and
@@ -50,8 +50,8 @@ alternatives.
 
 8. **Waiting on the client is shown once, on the deliverable it waits for.** Waiting on the client's
    teams has been the most common blocker. A client blocker names the client deliverable, what it
-   holds up and since when. The page asks for it once, as "Needed now", in that
-   deliverable's place in the list of what the client owes.
+   holds up and since when. The page asks for it once, as "Needed now", at the
+   top of the list of what the client owes, and leaves the deliverable out of the rest of that list.
 
 9. **Delivered through Folio and Unity OS.** Unity OS shows a Folio page to the client as a
    deliverable on their service, with its own version history. It goes there through Unity OS's MCP

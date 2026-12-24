@@ -60,6 +60,10 @@ def render(view: dict[str, Any], fonts: Path) -> str:
         "style": font_faces(fonts) + (_PAGE / "page.css").read_text(encoding="utf-8"),
         "script": (_PAGE / "page.js").read_text(encoding="utf-8"),
     }
+    # The code's notes are for whoever changes it, not for a client who views the page's source.
+    for slot in ("style", "script"):
+        slots[slot] = re.sub(r"/\*.*?\*/\n?", "", slots[slot], flags=re.DOTALL)
+    slots["script"] = re.sub(r"^\s*//.*\n", "", slots["script"], flags=re.MULTILINE)
     template = (_PAGE / "page.html").read_text(encoding="utf-8")
     # One pass over the template, so text inserted into one slot is never read as another slot.
     return _SLOT.sub(lambda match: slots[match.group(1) or match.group(2)], template)
@@ -89,11 +93,12 @@ def write_preview(folder: ProgressFolder, out: Path, fonts: Path, now: datetime)
     with tempfile.TemporaryDirectory() as temporary:
         copy = ProgressFolder(Path(shutil.copytree(folder.root, Path(temporary) / "progress")))
         copy.publish(now)
-        return _write_client_pages(copy, out, fonts, "-preview")
+        return _write_client_pages(copy, out, fonts, preview=True)
 
 
-def _write_client_pages(folder: ProgressFolder, out: Path, fonts: Path, suffix: str = "") -> list[Path]:
-    view, project_id = build_view(folder, "client"), folder.project()["id"]
+def _write_client_pages(folder: ProgressFolder, out: Path, fonts: Path, preview: bool = False) -> list[Path]:
+    view, project_id = build_view(folder, "client") | {"preview": preview}, folder.project()["id"]
+    suffix = "-preview" if preview else ""
     return [_write(view, out / f"{project_id}-client{suffix}.html", fonts),
             _write(summary_view(view), out / f"{project_id}-summary{suffix}.html", fonts)]
 
@@ -107,7 +112,10 @@ def _write(view: dict[str, Any], path: Path, fonts: Path) -> Path:
 def write_pdf(page: Path) -> Path:
     """The page as a PDF beside it, printed by the machine's own Chrome or Edge."""
     pdf = page.with_suffix(".pdf")
-    pdf.unlink(missing_ok=True)
+    try:
+        pdf.unlink(missing_ok=True)
+    except PermissionError as error:
+        raise DataError([f"{pdf.name} was not written: it is open in another program. Close it and build again"]) from error
     browsers = [found for name in _BROWSERS if (found := shutil.which(name))]
     for browser in browsers:
         # A profile of its own, or a browser already open would take the request and print nothing.

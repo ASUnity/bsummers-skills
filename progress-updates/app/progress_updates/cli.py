@@ -95,8 +95,12 @@ def main(argv: list[str] | None = None) -> int:
             folder.check(include_draft=False)
             out = args.out or Path(tempfile.gettempdir()) / "progress-updates" / folder.project()["id"]
             written, problems = (write_preview(folder, out, args.fonts, now), []) if args.preview else write_pages(folder, out, args.fonts)
-            if args.pdf:
-                written += [write_pdf(page) for page in written if not page.stem.endswith("-internal")]
+            for page in list(written) if args.pdf else []:
+                if not page.stem.endswith("-internal"):
+                    try:
+                        written.append(write_pdf(page))
+                    except DataError as error:
+                        problems += error.problems
             for path in written:
                 print(path)
             for problem in problems:

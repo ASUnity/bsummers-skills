@@ -95,12 +95,15 @@ def moved(before: Snapshot, after: Snapshot) -> dict[str, list[dict[str, Any]]]:
         if was is None and row["status"] == "superseded" and not row["decision"]:
             continue  # asked and replaced since the last update, so no reader ever saw it
         summary = {"id": row["id"], "subject": row["subject"]}
-        replaced = _replaced(row, by_id, old_cdrs)
-        if was is None and replaced:
-            # Replacing a question nobody had decided, to move its date or reword it, changes no decision.
-            result["changed" if replaced["decision"] else "restated"].append(summary | {"supersedes": replaced["id"], "decision": row["decision"] or None})
-        elif row["status"] == "decided" and (was is None or was["status"] != "decided"):
+        replaced = _replaced(row, by_id, old_cdrs) if was is None else None
+        if replaced and replaced["decision"]:
+            result["changed"].append(summary | {"supersedes": replaced["id"], "decision": row["decision"] or None})
+        elif row["decision"] and not (was and was["decision"]):
+            # Decided since the last update, even if it was reworded first or changed again after.
             result["decided"].append(summary | {"decision": row["decision"]})
+        elif replaced:
+            # Replacing a question nobody had decided, to move its date or reword it, changes no decision.
+            result["restated"].append(summary | {"supersedes": replaced["id"], "decision": None})
         elif was is None:
             result["new_decisions"].append(summary | {"decide_by": row["decide_by"] or None})
 

@@ -48,8 +48,8 @@ after every edit. Never edit a file in `updates/published/`.
 - **Present to the client:** `build`, then open the client page. The internal page shows drafts and
   Linear links, so it is for the team only. Nothing is read or changed.
 - **Give someone the headlines only:** the summary page. It is a page of its own whose data holds only
-  what it shows, so its reader has nothing else to open. `--pdf` puts it on one side of A4.
-- **See an earlier week:** any page from this week. Its date picker and its History tab open every
+  what it shows, so its reader has nothing else to open. `--pdf` puts it on one side of A4 in an ordinary week.
+- **See an earlier week:** this week's client or internal page. Its date picker and its History tab open every
   published update as it stood, so an old page is never rebuilt or sent again.
 - **Open for the team:** `build`, then open the internal page.
 - **Change Linear:** only the exact change the user gave, or one they confirmed in the grilling.
@@ -80,7 +80,8 @@ the reading is finished.
    - **Client decisions and key dates** are drafted with the delivery plan into the project's CDR and
      key dates registers by the `design-decision` skill, not here.
 4. **Run the first weekly update** and publish it once approved. It is the baseline: later updates
-   are compared with it, and the page's earlier updates start from it.
+   are compared with it, and the page's history starts from it, so settle every start and end date
+   first: from then on a date moves only with a reason the client can read.
 
 ## Weekly update
 
@@ -143,7 +144,7 @@ the reading is finished.
 8. **Build and look.** `build`, open the internal page, and read every tab: the summary, the
    timeline's key dates, decisions due and leave, each stage card against the plan, what the client is
    asked for, the decisions, the risks and what moved. Then `build --preview` and read the client page
-   and the summary page, which show what the client will see. Check that no words the client will read carry a guest's
+   and the summary page, which show what the client will see, marked as a preview so they are not sent by mistake. Check that no words the client will read carry a guest's
    details, such as a name or booking reference, quoted from a source: publishing freezes them. Report what ticked,
    what moved and why, each override held, and anything left open. Give the page's path.
 

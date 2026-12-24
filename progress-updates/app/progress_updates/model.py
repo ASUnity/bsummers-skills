@@ -728,8 +728,8 @@ _NOT_CLIENT_TEXT = frozenset({
 def check_client_text(plan: dict[str, Any], update: dict[str, Any], c: Check, where: str) -> None:
     """Refuse a tracker issue, a Linear address or a DDR id typed into words the client will read."""
     prefixes = sorted({issue.split("-")[0] for issue in plan_issues(plan)})
-    issue = rf"\b(?:{'|'.join(prefixes)})-\d+\b|" if prefixes else ""
-    internal = re.compile(rf"{issue}linear\.app|\bD\d{{2,}}\b")
+    issue = rf"(?i:\b(?:{'|'.join(prefixes)})-\d+\b)|" if prefixes else ""
+    internal = re.compile(rf"{issue}(?i:linear\.app)|\bD\d+\b")
 
     def walk(value: Any, path: str) -> None:
         if isinstance(value, dict):

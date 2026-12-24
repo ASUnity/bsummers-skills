@@ -164,9 +164,9 @@ so a past update always shows the plan, decisions and leave it was written again
 update is checked only against its own frozen plan, so a later change to the plan or the
 engagement dates never invalidates it.
 
-`start` begins a draft from the last published update, carrying forward its `records` and the
-leave that has not ended before the new `as_of`. The first draft has `records` null until the
-`records` step runs, and `check` fails until it has.
+`start` begins a draft from the last published update, carrying forward its blockers, risks, questions,
+overrides and the leave that has not ended before the new `as_of`. `records` starts null every week, so
+last week's decisions are never published as this week's, and `check` fails until the `records` step has run.
 
 Updates form a chain: each one's `compared_to` names the publication just before it (null only for
 the first), its `as_of` is not earlier than that publication's, and a published file's name is its
@@ -186,7 +186,7 @@ the first), its `as_of` is not earlier than that publication's, and a published 
 | `changes` | Up to three `{summary, why_it_matters}` items: what moved since the last update and why it matters to the client |
 | `issue_states` | Every Linear issue the plan names, mapped to its Linear state type: `triage`, `backlog`, `unstarted`, `started`, `completed`, `canceled`, `duplicate`, or `deleted` for an issue Linear no longer has |
 | `overrides` | Status the team sets where Linear cannot show it: `{"<sub-task, deliverable, task or milestone id>": {"status", "reason", "since"}}` |
-| `blockers` | `{id, summary, side, owner, since, holds_up, deliverable, why_it_matters}`. `side` is `client`, `unity` or `third_party`. `since` is not after `as_of`. `holds_up` lists task IDs. `deliverable` optionally names the client deliverable it is waiting for, so the page asks for it once, as needed now, in that deliverable's place; several blockers may name the same one, and none may name a deliverable that is complete. Only `id`, `summary` and `side` are required. |
+| `blockers` | `{id, summary, side, owner, since, holds_up, deliverable, why_it_matters}`. `side` is `client`, `unity` or `third_party`. `since` is not after `as_of`. `holds_up` lists task IDs. `deliverable` optionally names the client deliverable it is waiting for, so the page asks for it once, at the top of the list as needed now, and still says when it is past its date; several blockers may name the same one, and none may name a deliverable that is complete. Only `id`, `summary` and `side` are required. |
 | `risks` | `{id, summary, impact, mitigation, owner}` |
 | `questions` | `{id, question, answer_owner, unlocks}`; only `id` and `question` are required |
 | `records` | The register snapshot the `records` step wrote: `{cdrs, key_dates, ddr_built}` (see "The registers") |
@@ -242,13 +242,18 @@ Every status shows as words beside its colour.
 - The chart's weeks cover the engagement and every key date, open CDR's `decide_by` and leave. Dates that
   several decisions or deliverables share take one mark with a count. A key date is named by the words
   before its first colon where space is short; the table under the chart gives all of them.
-- **What the client owes** is one list (`asks`): blockers on their side first, then reviews, open
-  decisions and their unfinished deliverables by date, then questions. The summary shows the first six.
+- **What the client owes** is one list (`asks`): blockers on their side first, then, once, how many open
+  decisions have no agreed decider, then reviews, open decisions and their unfinished deliverables by
+  date, then questions. The summary shows the first six and counts the rest.
+- **What comes next** (`coming_up`) holds only what is still ahead. Our own dates that have passed are
+  counted in one line above it. A stage that ends on the day it hands something over is named once, by
+  what it hands over.
 - A CDR row that was asked and replaced before any update showed it is left out of the client page's
   history, since the client never saw it. The team's page keeps it.
 - **History** lists each CDR row under one kind at most: `changed` for a new row that supersedes
   a decided one, `restated` for one that supersedes a question not yet decided, `decided` for a row that is new and decided or has just become decided, and
-  `new_decisions` for any other new row. A row replaced before the next update is skipped, and the row
+  `new_decisions` for any other new row. A question decided since the last update is `decided` even when
+  it was reworded first or changed again after. An undecided row replaced before the next update is skipped, and the row
   that replaced it is compared with the last one an update showed. `key_dates` lists every key date that is new or whose
   `deliver_on` or `status` changed: `{id, deliverable, was_deliver_on, deliver_on, was_status,
   status}`, the `was_` fields null for a new one.
@@ -277,5 +282,5 @@ plan's steps were complete (a task with no sub-tasks counts as one step), and ho
 have changed against the original plan.
 
 `build --preview` writes the client and summary pages from a copy of the folder in which the draft has
-been published, so what is approved is what is later published. `build --pdf` prints the client and
+been published, so what is approved is what is later published; both say "Preview, not published". `build --pdf` prints the client and
 summary pages with Chrome or Edge.

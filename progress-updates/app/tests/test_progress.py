@@ -335,7 +335,7 @@ class ViewTest(FolderTest):
         engine = view["groups"][1]["tasks"][0]
         self.assertEqual(engine["waiting_on_client"], ["Test accounts for the booking system"])
         self.assertEqual(engine["baseline"], {"start": "2027-01-18", "end": "2027-03-12"})
-        self.assertTrue(engine["changed"])
+        self.assertEqual((engine["changed"], view["groups"][0]["tasks"][0]["changed"]), ("replanned", "completed"))
 
     def test_items_with_no_agreed_date_are_kept_and_listed_last(self) -> None:
         self.edit("plan.json", lambda p: p["deliverables"][1].update({"due": None}))
@@ -412,12 +412,36 @@ class ViewTest(FolderTest):
         self.assertEqual([(item["kind"], item["date"]) for item in summary["coming_up"]], [
             ("key_date", "2027-02-26"), ("milestone", "2027-03-15"), ("key_date", "2027-03-19"), ("stage", "2027-03-26"),
             ("stage", "2027-04-09"), ("milestone", "2027-04-30")])
-        # What holds work up first, then by date; the test accounts are listed once, as the blocker.
+        # What holds work up first, then by date; the test accounts are listed once, as the blocker, still late.
         self.assertEqual([(item["kind"], item["date"], item["late"]) for item in summary["asks"]], [
-            ("blocker", None, False), ("decision", "2027-01-29", True), ("review", "2027-02-03", True),
+            ("blocker", None, True), ("decision", "2027-01-29", True), ("review", "2027-02-03", True),
             ("work", "2027-02-05", False), ("decision", "2027-02-12", False)])
+        self.assertEqual(summary["asks"][0]["since"], "2027-01-15")
         self.assertEqual(summary["asks"][0]["note"],
                          "Unlocks Answer engine. Answers cannot be tested against real booking screens without them.")
+
+    def test_what_is_late_is_counted_and_never_listed_as_coming_up(self) -> None:
+        self.edit("updates/draft.json", lambda d: d.update({"as_of": "2027-04-12"}))
+        summary = build_view(self.folder, "internal")["summary"]
+        self.assertEqual((summary["late"], [item["name"] for item in summary["coming_up"]]), (5, ["Handover"]))
+
+    def test_a_stage_that_ends_with_a_handover_is_listed_once(self) -> None:
+        self.edit("plan.json", lambda p: p["deliverables"].append(
+            {"id": "engine-live", "name": "The answer engine, live", "from": "unity", "due": "2027-03-26",
+             "task": "answer-engine", "issues": ["BA-5"]}))
+        ahead = build_view(self.folder, "internal")["summary"]["coming_up"]
+        self.assertEqual([item["name"] for item in ahead if item["date"] == "2027-03-26"], ["The answer engine, live"])
+
+    def test_deciders_nobody_has_agreed_are_asked_for_once(self) -> None:
+        self.edit("updates/draft.json", lambda d: d["records"]["cdrs"][1].update({"deciders": "[]"}))
+        asks = build_view(self.folder, "internal")["asks"]
+        self.assertEqual([(a["kind"], a["name"]) for a in asks[:2]], [
+            ("blocker", "Test accounts for the booking system"), ("deciders", "Agree who decides 1 of the 2 open decisions")])
+
+    def test_the_summary_knows_when_work_moved_without_a_headline_change(self) -> None:
+        self.edit("updates/draft.json", lambda d: d.update({"changes": []}))
+        self.assertTrue(build_view(self.folder, "internal")["summary"]["moved"])
+        self.assertFalse(build_view(self.folder, "client")["past"]["20270108T150000Z"]["summary"]["moved"])
 
     def test_a_long_list_of_asks_is_cut_and_counted(self) -> None:
         self.edit("updates/draft.json", lambda d: d.update(
@@ -427,7 +451,7 @@ class ViewTest(FolderTest):
 
     def test_the_summary_page_holds_only_what_it_shows(self) -> None:
         summary = summary_view(build_view(self.folder, "client"))
-        self.assertEqual(set(summary), {"page", "audience", "project", "update", "summary"})
+        self.assertEqual(set(summary), {"page", "audience", "preview", "project", "update", "summary"})
         text = json.dumps(summary)
         for absent in ("Map each field the assistant needs", "20270108T150000Z", "Dates, rooms and prices only."):
             self.assertNotIn(absent, text)
@@ -683,6 +707,23 @@ class RegisterViewTest(FolderTest):
         self.assertEqual([(row["id"], row["supersedes"]) for row in moved["restated"]], [("C7", "C2")])
         self.assertEqual([row["id"] for row in moved["new_decisions"]], ["C9"])
 
+    def test_a_decision_is_listed_as_decided_even_when_reworded_first_or_changed_again(self) -> None:
+        self.folder.publish(NOW)
+        latest = self.folder.publications()[-1]
+        rows = deepcopy(RECORDS["cdrs"])
+        asked = rows[1]
+        made = {"status": "decided", "decision": "Always.", "decided": "2027-02-10", "decided_by": people("Kit Vale")}
+        rows[1] = asked | {"status": "superseded", "superseded_by": "C6"}
+        rows += [asked | made | {"id": "C6", "supersedes": "C2"},
+                 asked | made | {"id": "C7", "status": "superseded", "superseded_by": "C8"},
+                 asked | made | {"id": "C8", "decision": "Never.", "supersedes": "C7"}]
+        draft = DRAFT | {"compared_to": {"id": latest[0], "published_at": latest[1]["published_at"]},
+                         "records": RECORDS | {"cdrs": rows}}
+        (self.folder.root / "updates" / "draft.json").write_text(json.dumps(draft), encoding="utf-8")
+        moved = build_view(self.folder, "internal")["history"][0]["moved"]
+        self.assertEqual({key: [row["id"] for row in moved[key]] for key in ("decided", "changed", "restated", "new_decisions")},
+                         {"decided": ["C6", "C7"], "changed": ["C8"], "restated": [], "new_decisions": []})
+
     def test_a_key_date_may_have_no_review_date_or_reviewers_yet(self) -> None:
         dates = [row | {"review_by": "", "reviewers": "[]", "status": "delivered"} for row in RECORDS["key_dates"]]
         self.folder.records(*write_registers(self.root, RECORDS["cdrs"], dates), NOW)
@@ -770,6 +811,23 @@ class PageTest(FolderTest):
         self.assertIn(DRAFT["headline"], written[0].read_text(encoding="utf-8"))
         self.assertEqual(len(self.folder.publications()), 2)
         self.assertEqual(self.folder.draft(), DRAFT)
+
+    def test_a_preview_says_so_and_a_published_page_does_not(self) -> None:
+        preview = write_preview(self.folder, self.root / "pages", self.fonts(), NOW)
+        written, _ = write_pages(self.folder, self.root / "pages", self.fonts())
+        self.assertEqual(['"preview": true' in page.read_text(encoding="utf-8") for page in [*preview, *written]],
+                         [True, True, False, False, False])
+
+    def test_the_codes_own_notes_stay_out_of_the_page(self) -> None:
+        page = render(build_view(self.folder, "client"), self.fonts())
+        self.assertNotRegex(page, r"(?m)^\s*//|/\*")
+
+    def test_a_pdf_that_fails_still_leaves_the_pages_listed(self) -> None:
+        out, err = io.StringIO(), io.StringIO()
+        with patch("shutil.which", return_value=None), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["build", str(self.folder.root), "--fonts", str(self.fonts()), "--out", str(self.root / "pages"), "--pdf"])
+        self.assertEqual((code, out.getvalue().count(".html")), (1, 3))
+        self.assertIn("booking-assistant-client.pdf was not written", err.getvalue())
 
     def test_a_browser_that_hangs_is_passed_over_for_the_next(self) -> None:
         page = self.root / "page.html"

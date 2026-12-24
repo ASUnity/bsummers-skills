@@ -57,7 +57,8 @@ and only then invite the client's project lead. In their portal the page has a *
 
 **The PDF.** The page's **Export as PDF** button saves the summary on one page or the whole update.
 Unity OS and Folio show the page in a frame that is not allowed to print, so there the button says to
-open the page full screen first. `build --pdf` makes the same two files, to attach to an email or a
+open the page full screen first. The PDF holds everything, whatever is filtered or folded on screen;
+of past updates it gives the headline only. `build --pdf` makes the same two files, to attach to an email or a
 deliverable.
 
 Each later week's upload is a new version of the same Folio page, but the deliverable stays on the
