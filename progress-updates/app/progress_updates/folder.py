@@ -129,9 +129,9 @@ class ProgressFolder:
         if previous and before == 0:
             check_cdrs_kept(previous[1]["records"], update["records"], c, f"{where}.records.cdrs")
             check_key_dates_kept(previous[1]["records"], update["records"], c, f"{where}.records.key_dates")
-        if update["state"] == "draft":
-            check_client_text(plan, update, c, where)
         frozen = update["plan"] if update["state"] == "published" else plan
+        # Every frozen update is embedded in the client file. Check the original words too.
+        check_client_text(frozen, update, c, where, project)
         statuses = resolve(frozen, update, c, where)
         for index, blocker in enumerate(update["blockers"]):
             if "deliverable" in blocker and statuses[blocker["deliverable"]]["status"] == "completed":

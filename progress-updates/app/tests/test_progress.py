@@ -153,6 +153,17 @@ class CheckTest(FolderTest):
         self.assertEqual(first["plan"]["groups"][1]["tasks"][0]["end"], "2027-03-12")
 
 
+    def test_an_older_headline_is_checked_before_embedding_the_archive(self) -> None:
+        first = self.folder.publications()[0][0]
+        self.edit(f"updates/published/{first}.json", lambda d: d.update({"headline": "See TEAM-31"}))
+        with self.assertRaisesRegex(DataError, "headline: names TEAM-31"):
+            build_view(self.folder, "client")
+
+    def test_other_tracker_prefixes_and_costs_are_refused(self) -> None:
+        for word in ("TEAM-123", "£50k", "GBP 2,500", "300 USD"):
+            self.edit("updates/draft.json", lambda d, word=word: d.update({"headline": f"Review {word}"}))
+            self.assertIn("headline: names", self.problems())
+
     def test_internal_references_are_refused_in_words_the_client_reads(self) -> None:
         def leak(d: dict[str, Any]) -> None:
             d["headline"] = "Accounts arrived, see BA-77."
@@ -454,9 +465,12 @@ class ViewTest(FolderTest):
         brief = brief_view(full)
         self.assertEqual(set(brief), {"page", "audience", "preview", "project", "update", "summary"})
         for key in ("coming_up", "asks"):
-            self.assertEqual(brief["summary"][key], full["summary"][key][:3])
+            self.assertEqual([i["name"] for i in brief["summary"][key]], [i["name"] for i in full["summary"][key][:3]])
             self.assertEqual(len(brief["summary"][key]) + brief["summary"][f"{key}_more"],
                              len(full["summary"][key]) + full["summary"][f"{key}_more"])
+        self.assertTrue(all("note" not in item for item in brief["summary"]["asks"]))
+        self.assertTrue(all(set(change) == {"summary"} for change in brief["update"]["changes"]))
+        self.assertIsNot(brief["update"], full["update"])
         text = json.dumps(brief)
         for absent in ("Map each field the assistant needs", "20270108T150000Z", "Dates, rooms and prices only."):
             self.assertNotIn(absent, text)
@@ -676,7 +690,7 @@ class RegisterViewTest(FolderTest):
         self.edit("updates/draft.json", no_ddrs)
         self.assertEqual(build_view(self.folder, "internal")["cdrs"][3]["current"]["built"], "untracked")
 
-    def test_moving_an_open_questions_date_is_not_a_reversal(self) -> None:
+    def test_moving_an_open_questions_date_counts_but_is_described_as_restated(self) -> None:
         self.folder.publish(NOW)
         latest = self.folder.publications()[-1]
         rows = deepcopy(RECORDS["cdrs"])
@@ -686,7 +700,7 @@ class RegisterViewTest(FolderTest):
                          "records": RECORDS | {"cdrs": rows}}
         (self.folder.root / "updates" / "draft.json").write_text(json.dumps(draft), encoding="utf-8")
         view = build_view(self.folder, "internal")
-        self.assertEqual(view["cdr_summary"]["reversals"], 1)  # still only C4, which changed a decided C1
+        self.assertEqual(view["cdr_summary"]["reversals"], 2)  # C4 and C6
         self.assertEqual((view["history"][0]["moved"]["changed"], [r["id"] for r in view["history"][0]["moved"]["restated"]]),
                          ([], ["C6"]))
 

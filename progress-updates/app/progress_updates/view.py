@@ -51,7 +51,22 @@ def brief_view(view: dict[str, Any]) -> dict[str, Any]:
     for key in ("coming_up", "asks"):
         summary[f"{key}_more"] += len(summary[key][_BRIEF_ITEMS:])
         summary[key] = summary[key][:_BRIEF_ITEMS]
-    return {key: view[key] for key in ("audience", "preview", "project", "update")} | {"page": "brief", "summary": summary}
+    # The previous step count is shown only when no headline changes were supplied.
+    summary.pop("moved")
+    for key in ("progress", "previous_progress"):
+        if view["update"]["changes"]:
+            summary.pop(key)
+        elif summary[key]:
+            summary[key] = {name: summary[key][name] for name in ("steps", "steps_done")}
+    # Don't send the explanations behind a headline or action to a brief-only reader.
+    summary["asks"] = [{key: item[key] for key in ("kind", "name", "date", "who", "late", "when")}
+                       for item in summary["asks"]]
+    summary["phases"] = [{key: phase[key] for key in ("name", "status", "stages", "late")}
+                         for phase in summary["phases"]]
+    update = view["update"] | {"changes": [{"summary": c["summary"]} for c in view["update"]["changes"]]}
+    return {key: view[key] for key in ("audience", "preview", "project")} | {
+        "page": "brief", "summary": summary, "update": update,
+    }
 
 
 def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Snapshot]],
@@ -177,13 +192,12 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
     cdrs += sorted((ch for ch in chains if ch["current"]["status"] == "decided"),
                    key=lambda ch: ch["current"]["decided"], reverse=True)
     heads = [ch["current"] for ch in cdrs]
-    decisions = {row["id"]: row["decision"] for row in records["cdrs"]}
     cdr_summary = {
         "open": sum(row["status"] == "open" for row in heads),
         "due_soon": sum(row["due_soon"] for row in heads),
         "decided": sum(row["status"] == "decided" for row in heads),
-        # Only a change to something already decided: a new row that moves an open question's date reverses nothing.
-        "reversals": sum(bool(row["supersedes"] and decisions[row["supersedes"]]) for row in records["cdrs"]),
+        # Count every superseding row. The change log distinguishes decisions from restated questions.
+        "reversals": sum(bool(row["supersedes"]) for row in records["cdrs"]),
         "outside": sum(row["status"] == "decided" and bool(row["outside_deciders"]) for row in heads),
     }
 
@@ -217,7 +231,10 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
     leave = [entry | {"clashes": clashes(entry)} for entry in sorted(current["leave"], key=lambda e: e["start"])]
 
     # The chart spans the engagement and every key date, open decision and leave it shows.
-    shown = [project["start"], project["end"]]
+    shown = [project["start"], project["end"], current["as_of"]]
+    shown += [d["due"] for d in deliverables if d["due"]]
+    shown += [task["changes"][0][key] for task in tasks_by_id.values() if task.get("changes")
+              for key in ("start_was", "end_was")]
     shown += [k[key] for k in key_dates for key in ("planned_on", "deliver_on", "review_by") if k[key]]
     shown += [row["decide_by"] for row in heads if row["status"] == "open" and row["decide_by"]]
     shown += [entry[key] for entry in leave for key in ("start", "end")]
@@ -229,6 +246,11 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
     questions = [{"id": q["id"], "question": q["question"], "answer_owner": q.get("answer_owner"),
                   "unlocks": q.get("unlocks")} for q in current["questions"]]
     asks = _asks([blocker_view(b) for b in blockers if b["side"] == "client"], key_dates, heads, deliverables, questions)
+
+    summary = _summary(groups, milestones, key_dates, deliverables, heads, asks, as_of)
+    summary["moved"] = any(since.values())
+    summary["progress"] = _progress(now)
+    summary["previous_progress"] = _progress(previous) if previous else None
 
     view: dict[str, Any] = {
         "page": "full", "preview": False,
@@ -243,7 +265,7 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
             # Weeks of the engagement, counted from its first day, as the client was told the length.
             "week": (as_of - start).days // 7 + 1, "weeks": (end - start).days // 7 + 1,
         },
-        "summary": _summary(groups, milestones, key_dates, deliverables, heads, asks, as_of) | {"moved": any(since.values())},
+        "summary": summary,
         "grid": grid,
         "groups": groups,
         "milestones": milestones,

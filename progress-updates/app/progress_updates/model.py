@@ -725,11 +725,13 @@ _NOT_CLIENT_TEXT = frozenset({
 })
 
 
-def check_client_text(plan: dict[str, Any], update: dict[str, Any], c: Check, where: str) -> None:
-    """Refuse a tracker issue, a Linear address or a DDR id typed into words the client will read."""
+def check_client_text(plan: dict[str, Any], update: dict[str, Any], c: Check, where: str,
+                      project: dict[str, Any]) -> None:
+    """Refuse internal references and monetary amounts in client wording, including the masthead."""
     prefixes = sorted({issue.split("-")[0] for issue in plan_issues(plan)})
     issue = rf"(?i:\b(?:{'|'.join(prefixes)})-\d+\b)|" if prefixes else ""
-    internal = re.compile(rf"{issue}(?i:linear\.app)|\bD\d+\b")
+    amount = r"(?i:[$£€]\s*\d|\b(?:GBP|USD|EUR)\s*\d|\d\s*(?:GBP|USD|EUR|pounds|dollars|euros)\b)"
+    internal = re.compile(rf"{issue}\b[A-Z][A-Z0-9]*-[1-9]\d*\b|(?i:linear\.app)|\bD\d+\b|{amount}")
 
     def walk(value: Any, path: str) -> None:
         if isinstance(value, dict):
@@ -742,7 +744,10 @@ def check_client_text(plan: dict[str, Any], update: dict[str, Any], c: Check, wh
         elif isinstance(value, str) and (found := internal.search(value)):
             c.fail(path, f"names {found.group()}, which the client would read: say it in words")
 
-    walk(plan, "plan.json")
+    # A publication includes its own snapshot of the plan and project.
+    if update["state"] == "draft":
+        walk(plan, "plan.json")
+        walk({key: project[key] for key in ("client", "name")}, "project.json")
     walk(update, where)
 
 

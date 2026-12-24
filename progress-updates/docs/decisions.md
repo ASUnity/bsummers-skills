@@ -80,8 +80,9 @@ alternatives.
     last so the meeting ends on them. Back and Next stay in one place, and the arrow keys work, because
     someone is presenting it. The first version followed the spec's two pages, and its delivery page
     ran to eighteen screens in Unity OS's frame; on 23 December the team asked for the Gantt chart to
-    stand alone and for more room. On the chart the plan's own bars come first, and dates that several
-    decisions share take one mark with a count, because a line each took more height than every stage.
+    stand alone and for more room. The chart starts with review dates, decision points, handovers and leave
+    so the client can see upcoming commitments before the detailed plan. Decisions due on one day
+    share a mark and count. Selecting the mark clears any filters that could hide a decision.
 
 14. **Past updates is an archive in the header, not a step.** Nobody presents the history. Each week's
     presentation is kept whole, from its frozen file, and opens in the same page with its own steps, so
@@ -104,3 +105,10 @@ alternatives.
 18. **Repeated cards stay compact.** A phase's stage cards are at least 238px wide and four or five fit
     a row, so a phase is taken in at a glance. When room is freed it goes to more cards a row, never to
     wider ones: a redesign that made them 45% wider filled the page with the same words.
+
+19. **Every replacement counts as a reversal.** A change of deadline is a replacement too. In the
+    weekly change log, distinguish a reworded or rescheduled question from a changed decision.
+
+20. **Compare progress beside the report.** Each archive row shows the number of steps complete,
+    the size of the plan at that time, the percentage and the change in completed steps. This keeps
+    multiple reports in one week visible and avoids drawing empty weeks before the first report.

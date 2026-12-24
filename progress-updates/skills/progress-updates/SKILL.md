@@ -98,8 +98,7 @@ the reading is finished.
    records branch where the project's `CLAUDE.md` names one, else `main`. If neither has `docs/cdr/`,
    ask in the grilling and run `records` once answered, before `check` in step 7.
    A register the project does not have is passed as `--no-cdr`, `--no-key-dates` or `--no-ddr`; with
-   no DDR register the team's page says a decision's build is not tracked and the client page makes no
-   claim. `records` refuses a malformed row, and a register that has lost a decision, a key date or a
+   no DDR register the pages say the build is not tracked. `records` refuses a malformed row, and a register that has lost a decision, a key date or a
    date first agreed that an earlier update showed: report either to the user, since only the skill
    that writes the register may fix it. Tell them too about any DDR it says is not in the register.
 4. **Tick.** Write `{issue: state type}` for every issue the plan names to a file outside the folder
@@ -151,6 +150,7 @@ the reading is finished.
 Everything except Linear IDs and links and the reasons for hand-set statuses reaches the client page,
 so write every other field for the client to read.
 
+Keep monetary amounts and internal references out of every client field, including the project name.
 Use plain UK English a senior client reader can follow, with names where the person owns the action,
 as the team presents them. Keep the client's own terms from the project's `CLAUDE.md`.
 
@@ -161,8 +161,9 @@ mattpocock-skills plugin defines (`design-decision/CDR-FORMAT.md` and `KEY-DATES
 
 - **Client decisions (CDRs).** Each decision the client owns, its agreed deciders, its decide-by date
   and the milestone it holds up; once decided, what was chosen, why, who actually decided and where.
-  A change is a new row that supersedes the old one, so the page shows each decision's history. It
-  counts as a reversal only when the old row had been decided, not when a question's date moved. A decision made by anyone outside the agreed deciders
+  A change is a new row that supersedes the old one, so the page shows each decision's history. Every
+  superseding row counts as a reversal, including a change of date. The weekly log distinguishes
+  a revised question from a changed decision. A decision made by anyone outside the agreed deciders
   is flagged. Whether a decision is built comes from the DDRs it led to.
 - **Key dates.** What the client will be shown to review and when, with the date first agreed, so
   every slip shows.

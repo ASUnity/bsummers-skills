@@ -196,7 +196,8 @@ the first), its `as_of` is not earlier than that publication's, and a published 
 
 Words the client reads (everything but IDs, `issues`, `issue_states`, `overrides` and the registers'
 `tracker_issue`, `ddrs` and links) may not name a tracker issue, a Linear address or a DDR id: `check`
-refuses a draft that does.
+checks the draft and archived updates for these references and currency amounts. Review the wording
+as well, since automated checks cannot recognise every sensitive reference.
 
 ### How statuses are worked out
 
@@ -226,9 +227,8 @@ Every status shows as words beside its colour.
   list. A decided CDR is **built** when every DDR it names is built in
   production, **partly** built when any is built or partly built, and **not yet** when all are unbuilt.
   It is **not tracked** when `ddr_built` is `null` or lacks any DDR it names (or it names none): the
-  client page then makes no claim, and the team's page says so. A row that supersedes a
-  decided one counts as a **reversal**; one that replaces a question nobody had decided, to move its
-  date or reword it, does not.
+  page then says the build is not tracked. Count every superseding row as a **reversal**, including
+  changes to an open question. The weekly change log describes the two kinds separately.
 - **Key dates** are listed by `deliver_on`, with the **slip** in days from `planned_on`. A
   `planned` key date is **late for delivery** (`delivery_overdue`) once `deliver_on` is before
   `as_of`; a `delivered` one is **late for review** (`review_overdue`) once `review_by` is.
@@ -239,7 +239,7 @@ Every status shows as words beside its colour.
   its deciders (`Decision due: <subject>`). Our own team's leave (`side` `unity`) also clashes with
   a `planned` key date whose `deliver_on` falls inside it (`Delivery of <deliverable>`) and a
   milestone not yet completed whose date does (kind `milestone`, `Milestone: <name>`).
-- The chart's weeks cover the engagement and every key date, open CDR's `decide_by` and leave. Dates that
+- The chart covers the engagement, original stage dates, reporting date, key dates, open decisions, handovers and leave. Dates that
   several decisions or deliverables share take one mark with a count. A key date is named by the words
   before its first colon where space is short; the table under the chart gives all of them.
 - **What the client owes** is one list (`asks`): blockers on their side first, then, once, how many open

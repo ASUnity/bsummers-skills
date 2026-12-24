@@ -19,14 +19,13 @@ it ends on what the client is asked for.
 | Step | Answers | Shows |
 | --- | --- | --- |
 | Summary | How is it going? | The headline, the team's verdict when it gives one, the week, stages complete, the next milestone and decisions needed; a row per phase; what changed since the last update; what comes next, beside what we need from the client in a calm blue |
-| Timeline | When? | A Gantt chart by week: milestones, each phase and its stages with a line at the update's date, then the dates decisions and deliverables are due (one mark per date, with a count), key dates, and leave with any clash flagged. "Show phases only" folds it to a screen. Under it, the key dates in full and any stage whose dates have moved, with the reason |
+| Timeline | When? | A weekly Gantt starting with delivery and review dates, decision deadlines, handovers and leave clashes. Milestones and phases follow. A line marks the reporting date. The tables show the dates first agreed, how far they moved and any recorded reason. |
 | Progress | What has been done? | Every stage as a compact card tinted by its state (green complete, amber in progress, red blocked, grey not started), with its steps ticked. "Show stages only" folds the steps. Then what each side hands over |
 | Risks | What could go wrong? | Our own blockers, then the risks and what we are doing about them. Left out when there are none |
-| Decisions and actions | What do you need from us? | What else the client owes, then the client decision register: open decisions by the date they are due, each with who decides, what it holds up, the options and our recommendation; then what was decided, why, by whom (flagged when outside the agreed deciders), where, and whether it is built. Filters by who decides and by what it holds up |
+| Decisions and actions | What do you need from us? | Open, due within two weeks, decided and reversals. Filter the register by decider or milestone. Open questions show their options, recommendation and deadline. Decided records show the choice, reason, author, evidence, build status and history. A shortcut leads to the client's other actions. |
 
 **Past updates**, in the header, is the archive and not a step: every week's presentation saved whole.
-Opening one gives that week's own steps, dates and decisions as they were given. It also shows how
-much of the plan was complete each week and what moved.
+Opening one gives that week's own steps, dates and decisions as they were given. It also shows the completed steps and total for each report, with a bar and a percentage. Two reports in one week each have their own row.
 
 **Export as PDF** saves the summary, or the whole update, whatever is filtered or folded on screen. A
 frame that blocks printing, such as Unity OS's, says to open the page full screen first.
@@ -73,7 +72,7 @@ From `app/`:
 ```
 uv run python -m unittest discover -s tests
 uv tool run ruff check progress_updates tests
-uv tool run ty check progress_updates tests
+uv tool run ty check --extra-search-path tests progress_updates tests
 ```
 
 The tests use a made-up project (`tests/fixture.py`) and need no network. Check a change to the page
