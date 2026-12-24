@@ -20,7 +20,7 @@ it ends on what the client is asked for.
 | --- | --- | --- |
 | Summary | How is it going? | The headline, the team's verdict when it gives one, the week, stages complete, the next milestone and decisions needed; a row per phase; what changed since the last update; what comes next, beside what we need from the client in a calm blue |
 | Timeline | When? | A weekly Gantt starting with delivery and review dates, decision deadlines, handovers and leave clashes. Milestones and phases follow. A line marks the reporting date. The tables show the dates first agreed, how far they moved and any recorded reason. |
-| Progress | What has been done? | Every stage as a compact card tinted by its state (green complete, amber in progress, red blocked, grey not started), with its steps ticked. "Show stages only" folds the steps. Then what each side hands over |
+| Progress | What has been done? | Every stage as a compact card tinted by its state (green complete, amber in progress, red blocked, grey not started), opening to its ticked steps, one at a time or all together with "Show every step". Then what each side hands over |
 | Risks | What could go wrong? | Our own blockers, then the risks and what we are doing about them. Left out when there are none |
 | Decisions and actions | What do you need from us? | Open, due within two weeks, decided, and changed after deciding. Filter the register by decider or milestone. Open questions show their options, recommendation and deadline. Decided records show the choice, reason, author, evidence, build status and history. A shortcut leads to the client's other actions. |
 

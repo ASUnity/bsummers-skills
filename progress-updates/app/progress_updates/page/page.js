@@ -366,7 +366,7 @@
           <div class="stage-grid" style="${grid}">${group.tasks.map(stageCard).join("")}</div></section>`;
       }).join("");
       return `${section("plan", "Progress", "", phases, `<div class="block-tools"><div class="legend" aria-label="Key">${legend}</div>${folds
-        ? `<button class="button" type="button" data-action="stages" aria-pressed="true">Show stages only</button>` : ""}</div>`)}${deliverables()}`;
+        ? `<button class="button" type="button" data-action="stages" aria-pressed="false">Show every step</button>` : ""}</div>`)}${deliverables()}`;
     }
 
     function stageCard(task) {
@@ -385,11 +385,11 @@
         return `<article class="stage" data-status="${esc(task.status)}"><div class="stage-head">${title}<span class="stage-meta">${meta}</span></div>
           ${summary || sources(task.source) ? `<div class="stage-body">${summary}${sources(task.source)}</div>` : ""}</article>`;
       }
-      // Every card starts open, finished ones included; "Show stages only" folds them all.
+      // Every card starts folded, so a phase is taken in at a glance; "Show every step" opens them all.
       const steps = task.subtasks.map((s) => `<li data-status="${esc(s.status)}">${icon(s.status)}<span class="step-name">${esc(s.name)}<span class="visually-hidden">, ${STATUS[s.status]}</span>${s.changed ? ` ${changedFlag(s)}` : ""}</span>${sources(s.source)}</li>`).join("");
       return `<article class="stage" data-status="${esc(task.status)}">
-          <button class="stage-head" type="button" aria-expanded="true" aria-controls="steps-${esc(task.id)}" data-fold data-stage>${title}${caret}<span class="stage-meta">${meta}</span></button>
-          <div class="collapse" id="steps-${esc(task.id)}" data-open="true"><div><div class="stage-body">${summary}<ul class="steps">${steps}</ul></div></div></div></article>`;
+          <button class="stage-head" type="button" aria-expanded="false" aria-controls="steps-${esc(task.id)}" data-fold data-stage>${title}${caret}<span class="stage-meta">${meta}</span></button>
+          <div class="collapse" id="steps-${esc(task.id)}" data-open="false"><div><div class="stage-body">${summary}<ul class="steps">${steps}</ul></div></div></div></article>`;
     }
 
     function deliverables() {
