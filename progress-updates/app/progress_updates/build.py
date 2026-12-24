@@ -1,16 +1,20 @@
-"""Write the internal and client pages: one self-contained HTML file each, data embedded."""
+"""Write the client, summary and internal pages: one self-contained HTML file each, data embedded."""
 
 from __future__ import annotations
 
 import base64
 import json
 import re
+import shutil
+import subprocess
+import tempfile
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from .folder import ProgressFolder
 from .model import DataError
-from .view import Audience, build_view
+from .view import build_view, summary_view
 
 _PAGE = Path(__file__).parent / "page"
 _SLOT = re.compile(r"\{\{(title|data)\}\}|/\*\{\{(style|script)\}\}\*/")
@@ -19,6 +23,17 @@ _FONTS = {
     "UASaansSaansVF.ttf": ("UA Saans", "truetype", "100 900"),
     "UASaansMono-Medium.otf": ("UA Saans Mono", "opentype", "500"),
 }
+# Tried in this order: on one of the team's laptops Edge starts and never prints.
+_BROWSERS = (
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "google-chrome",
+    "chromium",
+    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "microsoft-edge",
+)
+_PRINT_SECONDS = 40
 
 
 def font_faces(fonts: Path) -> str:
@@ -51,25 +66,60 @@ def render(view: dict[str, Any], fonts: Path) -> str:
 
 
 def write_pages(folder: ProgressFolder, out: Path, fonts: Path) -> tuple[list[Path], list[str]]:
-    """Write <id>-client.html once an update is published, and <id>-internal.html.
+    """Write <id>-client.html and <id>-summary.html once an update is published, and <id>-internal.html.
 
-    Each page is built on its own, so an unfinished draft stops only the internal page. Returns the
-    pages written and the problems that stopped any page.
+    The client's pages and the internal page are built apart, so an unfinished draft stops only the
+    internal page. Returns the pages written and the problems that stopped any page.
     """
     folder.check(include_draft=False)
     font_faces(fonts)
-    project_id = folder.project()["id"]
-    out.mkdir(parents=True, exist_ok=True)
-    audiences: list[Audience] = ["client", "internal"] if folder.publications() else ["internal"]
     written: list[Path] = []
     problems: list[str] = []
-    for audience in audiences:
-        try:
-            page = render(build_view(folder, audience), fonts)
-        except DataError as error:
-            problems += [f"{audience} page not built: {problem}" for problem in error.problems]
-            continue
-        path = out / f"{project_id}-{audience}.html"
-        path.write_text(page, encoding="utf-8")
-        written.append(path)
+    if folder.publications():
+        written += _write_client_pages(folder, out, fonts)
+    try:
+        written.append(_write(build_view(folder, "internal"), out / f"{folder.project()['id']}-internal.html", fonts))
+    except DataError as error:
+        problems += [f"internal page not built: {problem}" for problem in error.problems]
     return written, problems
+
+
+def write_preview(folder: ProgressFolder, out: Path, fonts: Path, now: datetime) -> list[Path]:
+    """The client's pages as they will look once the draft is published, from a copy, so nothing is frozen."""
+    with tempfile.TemporaryDirectory() as temporary:
+        copy = ProgressFolder(Path(shutil.copytree(folder.root, Path(temporary) / "progress")))
+        copy.publish(now)
+        return _write_client_pages(copy, out, fonts, "-preview")
+
+
+def _write_client_pages(folder: ProgressFolder, out: Path, fonts: Path, suffix: str = "") -> list[Path]:
+    view, project_id = build_view(folder, "client"), folder.project()["id"]
+    return [_write(view, out / f"{project_id}-client{suffix}.html", fonts),
+            _write(summary_view(view), out / f"{project_id}-summary{suffix}.html", fonts)]
+
+
+def _write(view: dict[str, Any], path: Path, fonts: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(render(view, fonts), encoding="utf-8")
+    return path
+
+
+def write_pdf(page: Path) -> Path:
+    """The page as a PDF beside it, printed by the machine's own Chrome or Edge."""
+    pdf = page.with_suffix(".pdf")
+    pdf.unlink(missing_ok=True)
+    browsers = [found for name in _BROWSERS if (found := shutil.which(name))]
+    for browser in browsers:
+        # A profile of its own, or a browser already open would take the request and print nothing.
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+            command = [browser, "--headless", "--disable-gpu", "--no-first-run", f"--user-data-dir={profile}",
+                       "--no-pdf-header-footer", f"--print-to-pdf={pdf.resolve()}", page.resolve().as_uri()]
+            try:
+                subprocess.run(command, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=_PRINT_SECONDS)
+            except subprocess.TimeoutExpired:
+                continue  # this browser hangs here; the next may not
+        if pdf.is_file():
+            return pdf
+    raise DataError([f"{pdf.name} was not written: " + (
+        f"tried {', '.join(Path(b).stem for b in browsers)}" if browsers else "Google Chrome or Microsoft Edge is needed, and neither was found")
+        + ". Open the page and use Export as PDF instead"])

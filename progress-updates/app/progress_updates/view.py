@@ -2,7 +2,9 @@
 
 The internal page shows the draft if there is one and keeps Linear links, override reasons and the
 CDRs' tracker issues and DDR ids. The client page shows the latest published update only, and those
-fields are never added to it, so they cannot leak through the page's embedded data.
+fields are never added to it, so they cannot leak through the page's embedded data. Either page
+also holds every earlier published update as it stood, so one link shows this week and any week
+before it. The summary page is cut from the client page's data and holds only what it shows.
 """
 
 from __future__ import annotations
@@ -16,8 +18,9 @@ from .history import Snapshot, drift, moved
 from .model import DataError, cdr_chains, cdr_ddrs
 
 Audience = Literal["internal", "client"]
-_WEEKS_AHEAD = 4
 _DUE_SOON_DAYS = 14
+# How many dates and asks the summary lists; the rest are counted, and shown in full on their own tabs.
+_SUMMARY_ITEMS = 6
 _CHANGED_KEYS = ("completed", "started", "blocked", "unblocked", "went_back", "replanned", "added")
 
 
@@ -25,18 +28,32 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
     internal = audience == "internal"
     # The client page needs only published updates, so an unfinished draft never blocks it.
     folder.check(include_draft=internal)
-    project = folder.project()
-    publications = folder.publications()
+    updates = folder.publications()
     draft = folder.draft() if internal else None
-    if draft is None:
-        if not publications:
-            raise DataError(["there is no published update yet"])
-        current = publications[-1][1]
-    else:
-        current = draft
-    snapshots = [(pid, update, folder.snapshot(update)) for pid, update in publications]
-    now = folder.snapshot(current)
-    previous, previous_as_of = _previous(snapshots, current)
+    if draft is not None:
+        updates.append(("draft", draft))
+    if not updates:
+        raise DataError(["there is no published update yet"])
+    snapshots = [(pid, update, folder.snapshot(update)) for pid, update in updates]
+    project = folder.project()
+    view = _view(project, snapshots, internal)
+    # Each earlier update as it stood. Its history is the tail of this one's, so it is not repeated.
+    past = {snapshots[at - 1][0]: _view(project, snapshots[:at], internal) for at in range(1, len(snapshots))}
+    for earlier in past.values():
+        del earlier["history"]
+    return view | {"past": past}
+
+
+def summary_view(view: dict[str, Any]) -> dict[str, Any]:
+    """The summary page's data: what it shows and nothing else, since its reader may not be given the rest."""
+    return {key: view[key] for key in ("audience", "project", "update", "summary")} | {"page": "summary"}
+
+
+def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Snapshot]],
+          internal: bool) -> dict[str, Any]:
+    """One update's page data: the last of `snapshots`, with the updates before it as its history."""
+    _, current, now = snapshots[-1]
+    previous, previous_as_of = _previous(snapshots[:-1], current)
     changed = _changed_ids(moved(previous, now)) if previous else set()
 
     # A published update keeps the name and dates it was published with; only the addresses are today's.
@@ -71,13 +88,10 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
         }
 
     waiting_on_client: dict[str, list[str]] = {}
-    blockers_by_deliverable: dict[str, list[dict[str, Any]]] = {}
     for blocker in blockers:
         if blocker["side"] == "client":
             for task_id in blocker.get("holds_up", []):
                 waiting_on_client.setdefault(task_id, []).append(blocker["summary"])
-        if "deliverable" in blocker:
-            blockers_by_deliverable.setdefault(blocker["deliverable"], []).append(blocker_view(blocker))
 
     groups = []
     for group in now.plan["groups"]:
@@ -112,7 +126,6 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
             "overdue": (status != "completed" and item["due"] is not None
                         and date.fromisoformat(item["due"]) < as_of),
             "task": tasks_by_id[item["task"]]["name"] if "task" in item else None,
-            "blockers": blockers_by_deliverable.get(item["id"], []),
             "changed": item["id"] in changed, "source": source(item["id"]),
         })
 
@@ -145,8 +158,13 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
             found |= {"tracker_issue": row["tracker_issue"] or None, "ddrs": cdr_ddrs(row)}
         return found
 
-    chains: list[dict[str, Any]] = [{"current": cdr_view(chain[-1]), "history": [cdr_view(row) for row in chain[:-1]]}
-                                    for chain in cdr_chains(records["cdrs"])]
+    # A question replaced before any update showed it was never put to the client, so only the team sees it.
+    shown_before = {row["id"] for _, update, _ in snapshots[:-1] for row in update["records"]["cdrs"]
+                    if row["status"] != "superseded"}
+    chains: list[dict[str, Any]] = [{
+        "current": cdr_view(chain[-1]),
+        "history": [cdr_view(row) for row in chain[:-1] if internal or row["decision"] or row["id"] in shown_before],
+    } for chain in cdr_chains(records["cdrs"])]
     # Open decisions by the date they are due, undated last; then decided ones, latest first.
     cdrs = sorted((ch for ch in chains if ch["current"]["status"] == "open"),
                   key=lambda ch: (ch["current"]["decide_by"] is None, ch["current"]["decide_by"] or ""))
@@ -202,23 +220,24 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
     history = [_history_entry(pid, update, snap, before)
                for (pid, update, snap), before in zip(snapshots, [None] + [s for _, _, s in snapshots])]
     history.reverse()
-    if draft is not None:
-        history.insert(0, _history_entry("draft", draft, now, previous))
+    questions = [{"id": q["id"], "question": q["question"], "answer_owner": q.get("answer_owner"),
+                  "unlocks": q.get("unlocks")} for q in current["questions"]]
+    asks = _asks([blocker_view(b) for b in blockers if b["side"] == "client"], key_dates, heads, deliverables, questions)
 
     view: dict[str, Any] = {
-        "audience": audience,
+        "page": "full",
+        "audience": "internal" if internal else "client",
         "project": {"name": project["name"], "client": project["client"],
                     "start": project["start"], "end": project["end"]},
         "update": {
             "state": current["state"], "as_of": current["as_of"],
             "generated_at": current["generated_at"], "published_at": current["published_at"],
             "compared_to": previous_as_of,
-            "headline": current["headline"], "changes": current["changes"],
+            "headline": current["headline"], "changes": current["changes"], "health": current.get("health"),
             # Weeks of the engagement, counted from its first day, as the client was told the length.
             "week": (as_of - start).days // 7 + 1, "weeks": (end - start).days // 7 + 1,
-            # The last day of the four weeks starting with this one.
-            "window_end": (as_of + timedelta(days=7 * _WEEKS_AHEAD - 1 - as_of.weekday())).isoformat(),
         },
+        "summary": _summary(groups, milestones, key_dates, deliverables, heads, asks, as_of),
         "grid": grid,
         "groups": groups,
         "milestones": milestones,
@@ -229,14 +248,89 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
         "leave": leave,
         "blockers": [blocker_view(b) for b in blockers],
         "risks": current["risks"],
-        "questions": [{"id": q["id"], "question": q["question"], "answer_owner": q.get("answer_owner"),
-                       "unlocks": q.get("unlocks")} for q in current["questions"]],
+        "asks": asks,
         "history": history,
         "drift": drift(now.plan),
     }
     if internal:
         view["project"]["linear_project_url"] = project["linear_project_url"]
     return view
+
+
+def _asks(client_blockers: list[dict[str, Any]], key_dates: list[dict[str, Any]], decisions: list[dict[str, Any]],
+          deliverables: list[dict[str, Any]], questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Everything the client owes, in one list: what is holding work up, then by date, undated last."""
+    def ask(kind: str, name: str, who: str | None, day: str | None, **more: Any) -> dict[str, Any]:
+        return {"kind": kind, "name": name, "who": who, "date": day, "when": None, "late": False, "soon": False,
+                "note": None} | more
+
+    def names(people: list[dict[str, str]]) -> str | None:
+        return ", ".join(person["name"] for person in people) or None
+
+    blocking = {b["deliverable"] for b in client_blockers}
+    dated = [ask("review", k["deliverable"], names(k["reviewers"]), k["review_by"], late=k["review_overdue"])
+             for k in key_dates if k["status"] == "delivered"]
+    dated += [ask("decision", d["subject"], names(d["deciders"]), d["decide_by"], late=d["overdue"], soon=d["due_soon"])
+              for d in decisions if d["status"] == "open"]
+    # A deliverable that is holding work up is already listed as the blocker.
+    dated += [ask("work", d["name"], d["owner"], d["due"], when=d["when"], late=d["overdue"])
+              for d in deliverables if d["from"] == "client" and d["status"] != "completed" and d["id"] not in blocking]
+    dated.sort(key=lambda item: (item["date"] is None, item["date"] or ""))
+    return ([ask("blocker", b["summary"], b["owner"], None, note=_waiting_for(b)) for b in client_blockers]
+            + dated
+            + [ask("question", q["question"], q["answer_owner"], None,
+                   note=f"Unlocks: {q['unlocks']}" if q["unlocks"] else None) for q in questions])
+
+
+def _waiting_for(blocker: dict[str, Any]) -> str | None:
+    """What a client blocker unlocks and why it matters, in one line."""
+    parts = [f"Unlocks {', '.join(blocker['holds_up'])}."] if blocker["holds_up"] else []
+    parts += [blocker["why_it_matters"]] if blocker["why_it_matters"] else []
+    return " ".join(parts) or None
+
+
+def _summary(groups: list[dict[str, Any]], milestones: list[dict[str, Any]], key_dates: list[dict[str, Any]],
+             deliverables: list[dict[str, Any]], decisions: list[dict[str, Any]], asks: list[dict[str, Any]],
+             as_of: date) -> dict[str, Any]:
+    """What the summary shows: where each phase stands, what comes next and what the client owes."""
+    stages = [task for group in groups for task in group["tasks"]]
+    ahead = [{"kind": "milestone", "name": m["name"], "detail": m["detail"], "date": m["date"], "when": m["when"],
+              "late": m["overdue"]} for m in milestones if m["status"] != "completed"]
+    ahead += [{"kind": "key_date", "name": k["deliverable"], "detail": None, "date": k["deliver_on"], "when": None,
+               "late": k["delivery_overdue"]} for k in key_dates if k["status"] == "planned"]
+    ahead += [{"kind": "deliverable", "name": d["name"], "detail": None, "date": d["due"], "when": d["when"],
+               "late": d["overdue"]} for d in deliverables
+              if d["from"] == "unity" and d["status"] != "completed" and d["due"]]
+    ahead += [{"kind": "stage", "name": t["name"], "detail": None, "date": t["end"], "when": None, "late": t["late"]}
+              for t in stages if t["status"] != "completed"]
+    ahead.sort(key=lambda item: item["date"])
+    upcoming = next((m for m in milestones if m["status"] != "completed" and m["date"] >= as_of.isoformat()), None)
+    open_decisions = [d for d in decisions if d["status"] == "open"]
+    due = sorted(d["decide_by"] for d in open_decisions if d["decide_by"] and not d["overdue"])
+    return {
+        "phases": [{
+            "id": g["id"], "name": g["name"], "status": _phase_status([t["status"] for t in g["tasks"]]),
+            "stages": [t["status"] for t in g["tasks"]], "late": sum(t["late"] for t in g["tasks"]),
+            "start": min(t["start"] for t in g["tasks"]), "end": max(t["end"] for t in g["tasks"]),
+        } for g in groups],
+        "stages": {"total": len(stages), "done": sum(t["status"] == "completed" for t in stages),
+                   "under_way": sum(t["status"] == "in_progress" for t in stages),
+                   "blocked": sum(t["status"] == "blocked" for t in stages), "late": sum(t["late"] for t in stages)},
+        "next_milestone": {key: upcoming[key] for key in ("name", "detail", "date", "when")} if upcoming else None,
+        "decisions": {"open": len(open_decisions), "overdue": sum(d["overdue"] for d in open_decisions),
+                      "next_due": due[0] if due else None, "due_then": due.count(due[0]) if due else 0},
+        "coming_up": ahead[:_SUMMARY_ITEMS], "coming_up_more": len(ahead[_SUMMARY_ITEMS:]),
+        "asks": asks[:_SUMMARY_ITEMS], "asks_more": len(asks[_SUMMARY_ITEMS:]),
+    }
+
+
+def _phase_status(stages: list[str]) -> str:
+    """A phase is complete when every stage is, blocked when any is, and under way once any has started."""
+    if all(status == "completed" for status in stages):
+        return "completed"
+    if "blocked" in stages:
+        return "blocked"
+    return "in_progress" if any(status != "not_started" for status in stages) else "not_started"
 
 
 def _previous(snapshots: list[tuple[str, dict[str, Any], Snapshot]],
@@ -255,7 +349,19 @@ def _history_entry(pid: str, update: dict[str, Any], snap: Snapshot,
                    before: Snapshot | None) -> dict[str, Any]:
     return {"id": pid, "state": update["state"], "as_of": update["as_of"],
             "published_at": update["published_at"], "headline": update["headline"],
-            "changes": update["changes"], "moved": moved(before, snap) if before else None}
+            "changes": update["changes"], "moved": moved(before, snap) if before else None,
+            "progress": _progress(snap)}
+
+
+def _progress(snap: Snapshot) -> dict[str, int]:
+    """How far the plan had got at one update, for the week-by-week view."""
+    stages = [task for group in snap.plan["groups"] for task in group["tasks"]]
+    # A stage with no steps of its own counts as one step.
+    steps = [item["id"] for task in stages for item in (task["subtasks"] or [task])]
+    done = {item_id for item_id, found in snap.statuses.items() if found["status"] == "completed"}
+    return {"steps": len(steps), "steps_done": sum(step in done for step in steps),
+            "stages": len(stages), "stages_done": sum(task["id"] in done for task in stages),
+            "decisions_open": sum(row["status"] == "open" for row in snap.cdrs)}
 
 
 def _changed_ids(changes: dict[str, list[dict[str, Any]]]) -> set[str]:

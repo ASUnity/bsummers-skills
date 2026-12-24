@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from .build import write_pages
+from .build import write_pages, write_pdf, write_preview
 from .folder import ProgressFolder
 from .history import moved
 from .model import Check, DataError, check_records, named_ddrs, read_json
@@ -50,9 +50,12 @@ def main(argv: list[str] | None = None) -> int:
     ddr.add_argument("--no-ddr", action="store_true",
                      help="the project keeps no DDR register, so the page shows build state as not tracked")
     step("moved", "print what moved in the draft since the last published update, as JSON")
-    build = step("build", "write the client page (once published) and the internal page")
+    build = step("build", "write the client and summary pages (once published) and the internal page")
     build.add_argument("--out", type=Path, help="output folder (default: a temporary folder)")
     build.add_argument("--fonts", type=Path, required=True, help="the Unity brand pack's fonts folder (UA Saans and UA Saans Mono)")
+    build.add_argument("--preview", action="store_true",
+                       help="write the client and summary pages as the draft would publish them; nothing is published")
+    build.add_argument("--pdf", action="store_true", help="also save the client and summary pages as PDFs, using Chrome or Edge")
     step("publish", "freeze the draft as this week's published update")
 
     args = parser.parse_args(argv)
@@ -91,7 +94,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.step == "build":
             folder.check(include_draft=False)
             out = args.out or Path(tempfile.gettempdir()) / "progress-updates" / folder.project()["id"]
-            written, problems = write_pages(folder, out, args.fonts)
+            written, problems = (write_preview(folder, out, args.fonts, now), []) if args.preview else write_pages(folder, out, args.fonts)
+            if args.pdf:
+                written += [write_pdf(page) for page in written if not page.stem.endswith("-internal")]
             for path in written:
                 print(path)
             for problem in problems:

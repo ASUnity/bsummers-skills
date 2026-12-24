@@ -18,6 +18,7 @@ SCHEMA_VERSION = 3
 STATUSES = ("not_started", "in_progress", "completed", "blocked")
 ISSUE_STATES = ("triage", "backlog", "unstarted", "started", "completed", "canceled", "duplicate", "deleted")
 SIDES = ("client", "unity", "third_party")
+HEALTH = ("on_track", "at_risk", "off_track")
 # The registers' formats are CDR-FORMAT.md and KEY-DATES-FORMAT.md in mattpocock-skills' design-decision.
 CDR_COLUMNS = (
     "id",
@@ -167,7 +168,7 @@ def check_project(project: Any, c: Check) -> None:
     c.https(project.get("linear_project_url"), "project.json.linear_project_url")
     if "folio" in project:
         folio = c.mapping(project["folio"], "project.json.folio")
-        c.exact_keys(folio, set(), {"internal_page_id", "client_page_id"}, "project.json.folio")
+        c.exact_keys(folio, set(), {"internal_page_id", "client_page_id", "summary_page_id"}, "project.json.folio")
         for key, value in folio.items():
             c.text(value, f"project.json.folio.{key}")
 
@@ -610,7 +611,12 @@ def check_update(update: Any, current_plan: dict[str, Any], project: dict[str, A
         if len(c.problems) > before:
             return
         plan = update["plan"]
-    c.exact_keys(update, required, set(), where)
+    c.exact_keys(update, required, {"health"}, where)
+    if "health" in update:
+        health = c.mapping(update["health"], f"{where}.health")
+        c.exact_keys(health, {"status", "reason"}, set(), f"{where}.health")
+        c.one_of(health.get("status"), HEALTH, f"{where}.health.status")
+        c.text(health.get("reason"), f"{where}.health.reason")
     if update.get("schema_version") != SCHEMA_VERSION:
         c.fail(f"{where}.schema_version", f"must be {SCHEMA_VERSION}")
     if update.get("kind") != "progress-update":

@@ -1,7 +1,7 @@
 # progress-updates
 
 A project's steering committee update, kept as data in the project's own repository and built into
-two pages: one for the team and one for the client. Before each steering committee, someone asks
+pages: one for the client, a summary-only one, and one for the team. Before each steering committee, someone asks
 the agent for the update. It reads Linear, the project's main branch and the meetings since the
 last update, works out where the agreed plan stands, grills the person running it on anything
 unclear and on how to present it, then builds the pages. Publishing freezes that week's update, so
@@ -12,23 +12,28 @@ skill's core is unchanged: the team owns the plan's shape and wording, and a ref
 
 ## The page
 
-Two pages, as tabs, each talked through top to bottom: **Delivery** (the top, timeline, plan and what the client owes, with deliverables and earlier updates under the plan) and **Decisions** (the decision record). The layout fits the frame Unity OS shows it in: three stage cards a row there, four on a full screen.
+One link for the whole project. It opens on where things stand now, and holds every week before.
 
-| Part | Shows |
+| Tab | Shows |
 | --- | --- |
-| Top | The headline, the week, how many stages are complete, the next milestone, one tile per phase with a bar per stage, and what changed since the last update |
-| Timeline | A Gantt chart by week: milestones, then what matters to the client (each key date's delivery and review, with the date first agreed when it has moved, the dates decisions are due, and everyone's leave, with any clash flagged), then each stage, with a today line and the original dates where a stage has moved |
-| Delivery plan | Every stage as a card tinted by its state (green complete, amber in progress, red blocked, grey not started), with its steps ticked. Every card starts open; one click folds a card, and "Fold finished stages" folds the finished ones |
-| Beside the plan | What we need from the client, where the old app had it, in a calm blue rather than red: blockers on their side and what each unlocks, reviews due, their own work (finished items fold into one line), decisions needed and questions. It moves down the page with the reader; on a phone it follows the plan |
-| Decision record | Read from the client decision register: open decisions, those due in the next two weeks, decided and reversals, then each decision with its question, options, recommendation, who decides, decide-by date and the milestone it holds up, or once decided what was chosen, why, who actually decided (flagged when outside the agreed deciders), where it was agreed, whether it is built, and its history. Filters by who decides and by milestone; settled decisions fold into one line |
-| At the end | Our own blockers and the risks, then deliverables (a side with none is left out; finished ones fold into one line), and earlier updates with what moved each week and how dates have moved. Each sits in its own box, open, and folds with one click |
+| Summary | The headline, the team's verdict when it gives one, the week, stages complete, the next milestone and decisions needed; a row per phase; what changed since the last update; what comes next, beside what we need from the client in a calm blue |
+| Timeline | A Gantt chart by week: milestones, the dates decisions and deliverables are due (one mark per date, with a count), key dates, leave with any clash flagged, then each phase and its stages, with a today line and the original dates where a stage has moved. "Show phases only" folds the stages. The key dates are listed in full under it |
+| Plan | Every stage as a card tinted by its state (green complete, amber in progress, red blocked, grey not started), with its steps ticked. Every card starts open; "Fold finished stages" folds the finished ones. Then what each side hands over |
+| Decisions and actions | What else the client owes, then the client decision register: open decisions by the date they are due, each with who decides, what it holds up, the options and our recommendation; then what was decided, why, by whom (flagged when outside the agreed deciders), where, and whether it is built. Filters by who decides and by what it holds up |
+| Risks | Our own blockers, then the risks and what we are doing about them. Left out when there are none |
+| History | How much of the plan was complete each week, what moved in each update, and stages whose dates have moved, with the reason. Any past update opens in the same page as it stood; so does the date picker at the top |
 
-Every status is written in words as well as its colour. The page prints or saves as a PDF as it
-stands on screen (A4 landscape), so what is folded stays out: fold or open a stage or section first.
+**Export as PDF** saves the summary on one side of A4, or the whole update. A frame that blocks printing,
+such as Unity OS's, says to open the page full screen first.
 
-The **internal** page shows this week's draft, links every step to its Linear issues, and says why
-any status was set by hand. The **client** page shows the latest published update only; issue IDs,
-Linear links and those reasons are left out of the page and its data.
+Every status is written in words as well as its colour.
+
+- The **client** page shows the latest published update. Issue IDs, Linear links and the reasons a
+  status was set by hand are left out of the page and its data.
+- The **summary** page is the client page's Summary tab on its own, for a reader who should have only
+  that. Nothing else is in its data.
+- The **internal** page shows this week's draft, links every step to its Linear issues, and says why
+  any status was set by hand.
 
 ## How it works
 
@@ -41,7 +46,7 @@ project repository
 progress-updates check │ start │ records │ tick │ moved │ build │ publish        (app/, Python)
         │
         ▼
-<id>-internal.html, <id>-client.html → Folio → Unity OS (client portal)
+<id>-client.html, <id>-summary.html, <id>-internal.html → Folio → Unity OS (client portal)
 ```
 
 - [`docs/data-contract.md`](docs/data-contract.md) defines every file and how each status is

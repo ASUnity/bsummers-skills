@@ -33,7 +33,7 @@ before, and it lists every problem in the first stage that has any.
 | `start`, `end` | The engagement's first day and its handover date. The plan's week grid runs between them. |
 | `linear_workspace_url` | Issue links are built as `<this>/issue/<ID>`. Internal page only. |
 | `linear_project_url` | Internal page only |
-| `folio` | Optional. `internal_page_id` and `client_page_id`, once the Folio pages exist |
+| `folio` | Optional. `internal_page_id`, `client_page_id` and `summary_page_id`, once the Folio pages exist |
 
 ## plan.json: the approved plan
 
@@ -182,10 +182,11 @@ the first), its `as_of` is not earlier than that publication's, and a published 
 | `published_at` | Null in a draft; set by `publish` |
 | `compared_to` | The previous publication's `id` and `published_at`, or null for the first update |
 | `headline` | One sentence, change first |
+| `health` | Optional. The team's own verdict, `{status, reason}`: `on_track`, `at_risk` or `off_track`, and why in one sentence. It is never worked out or carried forward; without it the page shows none |
 | `changes` | Up to three `{summary, why_it_matters}` items: what moved since the last update and why it matters to the client |
 | `issue_states` | Every Linear issue the plan names, mapped to its Linear state type: `triage`, `backlog`, `unstarted`, `started`, `completed`, `canceled`, `duplicate`, or `deleted` for an issue Linear no longer has |
 | `overrides` | Status the team sets where Linear cannot show it: `{"<sub-task, deliverable, task or milestone id>": {"status", "reason", "since"}}` |
-| `blockers` | `{id, summary, side, owner, since, holds_up, deliverable, why_it_matters}`. `side` is `client`, `unity` or `third_party`. `since` is not after `as_of`. `holds_up` lists task IDs. `deliverable` optionally names the client deliverable it is waiting for, so the page marks that deliverable as needed now; several blockers may name the same one, and none may name a deliverable that is complete. Only `id`, `summary` and `side` are required. |
+| `blockers` | `{id, summary, side, owner, since, holds_up, deliverable, why_it_matters}`. `side` is `client`, `unity` or `third_party`. `since` is not after `as_of`. `holds_up` lists task IDs. `deliverable` optionally names the client deliverable it is waiting for, so the page asks for it once, as needed now, in that deliverable's place; several blockers may name the same one, and none may name a deliverable that is complete. Only `id`, `summary` and `side` are required. |
 | `risks` | `{id, summary, impact, mitigation, owner}` |
 | `questions` | `{id, question, answer_owner, unlocks}`; only `id` and `question` are required |
 | `records` | The register snapshot the `records` step wrote: `{cdrs, key_dates, ddr_built}` (see "The registers") |
@@ -238,19 +239,28 @@ Every status shows as words beside its colour.
   its deciders (`Decision due: <subject>`). Our own team's leave (`side` `unity`) also clashes with
   a `planned` key date whose `deliver_on` falls inside it (`Delivery of <deliverable>`) and a
   milestone not yet completed whose date does (kind `milestone`, `Milestone: <name>`).
-- The chart's weeks cover the engagement and every key date, open CDR's `decide_by` and leave.
+- The chart's weeks cover the engagement and every key date, open CDR's `decide_by` and leave. Dates that
+  several decisions or deliverables share take one mark with a count. A key date is named by the words
+  before its first colon where space is short; the table under the chart gives all of them.
+- **What the client owes** is one list (`asks`): blockers on their side first, then reviews, open
+  decisions and their unfinished deliverables by date, then questions. The summary shows the first six.
+- A CDR row that was asked and replaced before any update showed it is left out of the client page's
+  history, since the client never saw it. The team's page keeps it.
 - **History** lists each CDR row under one kind at most: `changed` for a new row that supersedes
   a decided one, `restated` for one that supersedes a question not yet decided, `decided` for a row that is new and decided or has just become decided, and
-  `new_decisions` for any other new row. `key_dates` lists every key date that is new or whose
+  `new_decisions` for any other new row. A row replaced before the next update is skipped, and the row
+  that replaced it is compared with the last one an update showed. `key_dates` lists every key date that is new or whose
   `deliver_on` or `status` changed: `{id, deliverable, was_deliver_on, deliver_on, was_status,
   status}`, the `was_` fields null for a new one.
 
 ## The pages
 
-`progress-updates build` writes two self-contained HTML files from the folder:
+`progress-updates build` writes three self-contained HTML files from the folder:
 
 - **client**: the latest published update only. It is built from published data, so an unfinished
   draft never stops it.
+- **summary**: the client page's Summary tab as a page of its own: the headline, where each phase
+  stands, what changed, what comes next and what the client owes. Its data holds nothing else.
 - **internal**: the draft if there is one, otherwise the latest published update. It adds Linear
   links, an "Internal" and a "Draft" marker, and the reason for every status the team set by hand.
   An unfinished draft stops this page, and `build` lists why.
@@ -261,5 +271,11 @@ else is written for the client to read: names, re-planning reasons, every blocke
 risks with their mitigation, open questions, leave and every cell of the registers shown. Write
 those fields for a client reader.
 
-Both pages carry a summary of every published update for Earlier updates: what moved each week and
-how each task's dates have changed against the original plan.
+The client and internal pages carry every earlier published update as it stood (`past`), built from its
+own frozen data, so one link opens any week. Their history says what moved each week, how many of the
+plan's steps were complete (a task with no sub-tasks counts as one step), and how each task's dates
+have changed against the original plan.
+
+`build --preview` writes the client and summary pages from a copy of the folder in which the draft has
+been published, so what is approved is what is later published. `build --pdf` prints the client and
+summary pages with Chrome or Edge.

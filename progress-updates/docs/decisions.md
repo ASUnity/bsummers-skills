@@ -50,8 +50,8 @@ alternatives.
 
 8. **Waiting on the client is shown once, on the deliverable it waits for.** Waiting on the client's
    teams has been the most common blocker. A client blocker names the client deliverable, what it
-   holds up and since when. The page explains it once, under Blockers, and the deliverable itself
-   carries only a "Needed now" mark.
+   holds up and since when. The page asks for it once, as "Needed now", in that
+   deliverable's place in the list of what the client owes.
 
 9. **Delivered through Folio and Unity OS.** Unity OS shows a Folio page to the client as a
    deliverable on their service, with its own version history. It goes there through Unity OS's MCP
@@ -73,3 +73,28 @@ alternatives.
     and answering its questions every day would cost about half an hour a day. Because the link can
     be opened at any time in between, the page says at the top when it was last updated and how long
     ago that was.
+
+13. **One tab for each question a reader brings.** Summary (how is it going), Timeline (when), Plan
+    (what is being done), Decisions and actions (what do you need from us), Risks, History. The first
+    version followed the spec's two pages, and its delivery page ran to eighteen screens in Unity OS's
+    frame; on 23 December the team asked for the Gantt chart to have a tab of its own and for more
+    room. On the chart, dates that several decisions share take one mark with a count, because a line
+    each took more height than every stage of the plan.
+
+14. **One link, with every past week inside it.** The client keeps one address for the whole project.
+    Folio and Unity OS keep versions of a page, but the client cannot open an old one there, so the
+    page carries each published update's own data and draws it again on request. About 50 KB a week, it
+    stays well inside what Folio accepts for a project of a year. A past week is built from its frozen
+    file, so it shows what was said then, not what is known now.
+
+15. **The summary page is a separate file, not a setting.** It is for a reader who should not open the
+    rest. Hiding tabs would leave everything readable in the page's source, so the page is built with
+    only the data it shows. It is the same Summary tab, so there is one design to keep.
+
+16. **Export uses the browser's own printing, with ready-made PDFs beside it.** No library is needed and
+    the text stays selectable. Unity OS's frame does not allow printing or downloads, so the button
+    says to open the page full screen there, and `build --pdf` makes the files for whoever sends them.
+
+17. **On track, at risk or off track is the team's to say.** Steering committees expect it, but a
+    colour worked out from late dates would be wrong as often as right. It is optional, needs a reason,
+    and is asked again each week.
