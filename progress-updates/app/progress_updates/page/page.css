@@ -424,39 +424,36 @@ button.marker-label { border: 1px solid var(--sage); cursor: pointer; transition
 .collapse > div { overflow: hidden; min-height: 0; visibility: hidden; transition: visibility 360ms; }
 .collapse[data-open="true"] > div { visibility: visible; transition-duration: 0s; }
 
-/* --- Plan: a row a stage, tinted by state --------------------------------------------------- */
+/* --- Plan: stage cards tinted by state ------------------------------------------------------ */
 
-.phase + .phase { margin-top: 24px; }
-.phase-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 4px 24px; margin-bottom: 8px; }
-.phase-head { flex-wrap: nowrap; }
-.phase-count { flex: none; }
-.phase-head > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+.phase + .phase { margin-top: 40px; }
+.phase-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 24px; margin-bottom: 16px; }
 .phase-head h3 { font-size: 20px; }
 .phase-head p { color: var(--muted); }
 .phase-count { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14.5px; font-weight: 600; }
 .phase-count[data-status="completed"] { color: var(--done); }
-/* A stage's name and state sit on the left and its steps beside them, so each row is only as tall as what it holds.
-   Side by side as cards, a stage with two steps stood in an empty box beside one with six. */
-.stage-list { overflow: hidden; }
-.stage { --tint: var(--zebra); display: grid; grid-template-columns: minmax(224px, 27%) minmax(0, 1fr); }
-.stage + .stage { border-top: 1px solid var(--band-edge); }
-.stage[data-status="completed"] { --tint: var(--done-tint); }
-.stage[data-status="in_progress"] { --tint: var(--active-tint); }
-.stage[data-status="blocked"] { --tint: var(--blocked-tint); }
+/* Compact on purpose: a phase should be taken in at a glance, so width goes into more cards a row, never into wider ones. */
 .stage:has(button.stage-head) { cursor: pointer; }
-@media (hover: hover) { .g-group:hover .g-fold { background: #d0d3d0; } }
-.stage-head { display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-content: start; gap: 1px 8px; width: 100%; padding: 6px 12px 7px 16px; border: 0; background: var(--tint); text-align: left; }
-button.stage-head { cursor: pointer; transition: box-shadow 160ms var(--ease); }
-button.stage-head:focus-visible { outline-offset: -3px; }
-@media (hover: hover) { .stage:hover > button.stage-head { box-shadow: inset 0 0 0 99px rgba(27, 39, 29, .05); } }
+@media (hover: hover) {
+  .stage:has(button.stage-head):hover { box-shadow: 0 0 0 1px var(--forest); }
+  .g-group:hover .g-fold { background: #d0d3d0; }
+}
+.stage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)); gap: 12px; align-items: stretch; }
+.stage { display: flex; flex-direction: column; border: 1.5px solid var(--rule); border-radius: var(--radius-panel); background: var(--white); }
+/* Cards in a row share one height, so each card's inner panel runs to the bottom too. */
+.stage > .collapse { flex: 1; }
+.stage > .collapse > div { display: flex; flex-direction: column; }
+.stage .stage-body { flex: 1; }
+/* A folded card beside an open one keeps its own height rather than stretching into an empty box. */
+.stage-grid:has(> .stage > .stage-head[aria-expanded="true"]) > .stage:has(> .stage-head[aria-expanded="false"]) { align-self: start; }
+.stage[data-status="completed"] { background: var(--done-tint); border-color: var(--done-edge); }
+.stage[data-status="not_started"] { background: var(--zebra); }
+.stage[data-status="in_progress"] { background: var(--active-tint); border-color: var(--active-edge); }
+.stage[data-status="blocked"] { background: var(--blocked-tint); border-color: var(--blocked); }
+.stage-head { display: grid; grid-template-columns: minmax(0, 1fr) 16px; gap: 5px 8px; width: 100%; padding: 11px 12px 10px 14px; border: 0; border-radius: var(--radius-panel); background: transparent; text-align: left; }
+button.stage-head { cursor: pointer; transition: background-color 160ms var(--ease); }
+@media (hover: hover) { button.stage-head:hover { background: rgba(27, 39, 29, .06); } }
 .stage-head .caret { margin-top: 2px; }
-/* Folded, a stage is one line: its name, then its state at the far end. */
-.stage:has(> [aria-expanded="false"]), .stage:not(:has(> .stage-body, > .collapse)) { grid-template-columns: minmax(0, 1fr); }
-[aria-expanded="false"].stage-head { grid-template-columns: minmax(0, 1fr) auto 16px; }
-[aria-expanded="false"] > .stage-meta { grid-area: 1 / 2; padding-left: 0; }
-[aria-expanded="false"].stage-head > .caret { grid-area: 1 / 3; }
-.stage > .collapse { transition: none; }
-.stage > .collapse[data-open="true"] .stage-body { animation: panel-in 200ms var(--ease); }
 .stage-title { display: flex; align-items: flex-start; gap: 9px; color: var(--dark); font-size: 14.5px; font-weight: 600; line-height: 1.3; }
 .stage-title .state-icon { width: 15px; height: 15px; margin-top: 2px; }
 .stage-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-left: 24px; color: var(--muted); font-size: 13px; }
@@ -465,13 +462,15 @@ button.stage-head:focus-visible { outline-offset: -3px; }
 .progress[data-status="completed"] > span { background: var(--forest); }
 .progress[data-status="in_progress"] > span { background: var(--active-edge); }
 .progress[data-status="blocked"] > span { background: var(--blocked); }
-.stage-body { padding: 6px 18px 7px; }
-.stage-summary { margin-bottom: 2px; color: var(--muted); font-size: 12.5px; line-height: 1.35; }
-.steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(208px, 100%), 1fr)); gap: 0 16px; }
-.steps li { display: grid; grid-template-columns: 13px minmax(0, 1fr); gap: 4px 8px; align-items: start; padding: 1.5px 0; font-size: 12.5px; line-height: 1.35; }
+.stage-body { overflow: hidden; margin: 0 6px 6px; border-radius: 8px; background: var(--white); box-shadow: 0 0 0 1px rgba(27, 39, 29, .07); }
+.stage-summary { padding: 6px 9px; background: #fafbf9; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.steps li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 4px 8px; align-items: start; padding: 5px 9px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.35; }
+.steps:first-child li:first-child { border-top: 0; }
+.steps li:nth-child(odd) { background: var(--zebra); }
 .steps .state-icon { width: 13px; height: 13px; margin-top: 2px; }
 .steps li[data-status="completed"] .step-name { color: #414c42; }
 .steps .sources, .steps .source-note { grid-column: 2; }
+.stage-body > .sources, .stage-body > .source-note { padding: 6px 9px; }
 .sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
 .source-note { color: var(--muted); font-size: 12.5px; font-weight: 500; }
 .issue-link {
@@ -479,6 +478,15 @@ button.stage-head:focus-visible { outline-offset: -3px; }
   background: var(--white); font-weight: 600; text-decoration: none; transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
 }
 @media (hover: hover) { .issue-link:hover { background: var(--done-tint); border-color: var(--forest); } }
+
+/* Share the title row without leaving a tall empty panel when a card is folded. */
+@media screen {
+  .stage { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; }
+  .stage:has(.stage-head[aria-expanded="false"]) { display: flex; }
+  .stage-head { grid-template-rows: 1fr auto; padding-block: 8px; }
+  .stage-title, .stage-head .caret { align-self: start; }
+  .steps li { line-height: 1.31; padding-block: 4.5px; }
+}
 
 /* --- Tables --------------------------------------------------------------------------------- */
 
@@ -646,12 +654,6 @@ td .sources, td .source-note { margin-top: 6px; }
   table, .deliverable-table, .risk-table, .key-date-table { display: block; }
   tbody { display: block; }
   .phase-row { grid-template-columns: minmax(0, 1fr) 16px; }
-  .stage { grid-template-columns: minmax(0, 1fr); }
-  .stage-body { padding-inline: 16px; }
-  .phase-head { flex-wrap: wrap; }
-  [aria-expanded="false"].stage-head { grid-template-columns: minmax(0, 1fr) 16px; }
-  [aria-expanded="false"] > .stage-meta { grid-area: 2 / 1; padding-left: 24px; }
-  [aria-expanded="false"].stage-head > .caret { grid-area: 1 / 2; }
   .phase-row .phase-said { grid-column: 1 / -1; order: 2; }
   .month-year { display: none; }
   .g-label, .g-fold { padding-inline: 10px; }
@@ -694,8 +696,7 @@ td .sources, td .source-note { margin-top: 6px; }
   .masthead-inner { max-width: none; padding: 0; }
   .mast-badge { color: var(--dark); background: white; }
   .tab-panel[hidden] { display: block !important; }
-  /* Paper is captured at the first frame of a fade, so nothing may fade in. */
-  .tab-panel, .stage-body { animation: none !important; }
+  .tab-panel { animation: none !important; }
   .tab-panel + .tab-panel { break-before: page; }
   #panel-risks { break-before: auto; margin-top: 40px; break-inside: avoid; }
   /* The summary keeps to one page, made smaller by the script where it has to be: what changed, what comes next and what is needed stand side by side under the phases. */
@@ -744,8 +745,15 @@ td .sources, td .source-note { margin-top: 6px; }
   .gantt-wrap, .records, .table-card, .stage-body, .collapse > div, .gantt .g-rows > div { overflow: visible; }
   .collapse, .collapse > div { display: block; transition: none; }
   .phase-head { margin-bottom: 10px; }
-  .stage-summary, .steps li { font-size: 14px; }
-  .steps li { padding-block: 3px; }
+  .stage-grid { display: block; }
+  .stage { display: grid; grid-template-columns: 26% 1fr; align-items: center; margin-top: 8px; }
+  .stage-body { margin: 5px; }
+  .steps { display: grid; grid-template-columns: 1fr 1fr; }
+  .steps li { border-top: 1px solid var(--line); }
+  .steps li:nth-child(odd) { background: transparent; }
+  .steps li:nth-child(4n+1), .steps li:nth-child(4n+2) { background: var(--zebra); }
+  .steps li:nth-child(even) { border-left: 1px solid var(--line); }
+  .stage-summary, .steps li { font-size: 14px; padding-block: 6px; }
   .done-head { break-after: avoid; }
   #deliverables, #actions { break-inside: avoid; }
   #deliverables:not(:has(.pair)) td.name .sub { display: inline; }

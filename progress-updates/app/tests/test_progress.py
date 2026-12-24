@@ -554,11 +554,11 @@ class ViewTest(FolderTest):
             self.assertEqual(phase["name"], group["name"])
             for task, stage in zip(group["tasks"], phase["stages"], strict=True):
                 self.assertEqual(stage, {
-                    "name": task["name"], "status": task["status"],
-                    "steps": [{"name": step["name"], "status": step["status"]} for step in task["subtasks"]],
+                    "name": task["name"], "status": task["status"], "total": len(task["subtasks"]),
+                    "done": sum(step["status"] == "completed" for step in task["subtasks"]),
                 })
         text = json.dumps(brief)
-        for absent in ("20270108T150000Z", "Dates, rooms and prices only."):
+        for absent in ("Map each field the assistant needs", "20270108T150000Z", "Dates, rooms and prices only."):
             self.assertNotIn(absent, text)
 
     def test_the_teams_own_verdict_is_shown_only_when_given_with_its_reason(self) -> None:

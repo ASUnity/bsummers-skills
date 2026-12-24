@@ -347,7 +347,7 @@
         <div class="g-time">${baseline}<span class="bar" data-status="${esc(task.status)}" data-late="${task.late}" style="${place(task.start, task.end)}"><span class="bar-text">${span(task.start, task.end)}</span></span><span class="visually-hidden">${esc(said)}</span></div></div>`;
     }
 
-    // --- Progress: every stage as a row, every step ticked, then what each side hands over ----
+    // --- Progress: every stage as a card, every step ticked, then what each side hands over ----
 
     function progressPanel() {
       const tasks = data.groups.flatMap((group) => group.tasks);
@@ -359,13 +359,13 @@
         const state = stateOf(group.tasks);
         return `<section class="phase" id="phase-${esc(group.id)}"><div class="phase-head"><div><h3>${esc(group.name)}</h3>${group.summary ? `<p>${esc(group.summary)}</p>` : ""}</div>
             <span class="phase-count" data-status="${state}">${icon(state)}${done === group.tasks.length ? "Complete" : `${done} of ${group.tasks.length} complete`}</span></div>
-          <div class="card stage-list">${group.tasks.map(stageRow).join("")}</div></section>`;
+          <div class="stage-grid">${group.tasks.map(stageCard).join("")}</div></section>`;
       }).join("");
       return `${section("plan", "Progress", "", phases, `<div class="block-tools"><div class="legend" aria-label="Key">${legend}</div>${folds
         ? `<button class="button" type="button" data-action="stages" aria-pressed="true">Show stages only</button>` : ""}</div>`)}${deliverables()}`;
     }
 
-    function stageRow(task) {
+    function stageCard(task) {
       const n = task.subtasks.length;
       const done = doneCount(task.subtasks);
       const meta = [
@@ -381,7 +381,7 @@
         return `<article class="stage" data-status="${esc(task.status)}"><div class="stage-head">${title}<span class="stage-meta">${meta}</span></div>
           ${summary || sources(task.source) ? `<div class="stage-body">${summary}${sources(task.source)}</div>` : ""}</article>`;
       }
-      // Every row starts open, finished ones included; "Show stages only" folds them all.
+      // Every card starts open, finished ones included; "Show stages only" folds them all.
       const steps = task.subtasks.map((s) => `<li data-status="${esc(s.status)}">${icon(s.status)}<span class="step-name">${esc(s.name)}<span class="visually-hidden">, ${STATUS[s.status]}</span>${s.changed ? ` ${changedFlag(s)}` : ""}</span>${sources(s.source)}</li>`).join("");
       return `<article class="stage" data-status="${esc(task.status)}">
           <button class="stage-head" type="button" aria-expanded="true" aria-controls="steps-${esc(task.id)}" data-fold data-stage>${title}${caret}<span class="stage-meta">${meta}</span></button>
