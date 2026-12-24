@@ -12,8 +12,9 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from .history import Snapshot, task_changes
+from .history import Snapshot, index, task_changes
 from .model import (
+    DOUBTFUL_WORDS,
     PUBLISHED_PROJECT,
     SCHEMA_VERSION,
     Check,
@@ -24,6 +25,7 @@ from .model import (
     check_plan,
     check_project,
     check_update,
+    client_words,
     item_issues,
     only_organisation,
     plan_issues,
@@ -80,6 +82,23 @@ class ProgressFolder:
                       for item in latest[kind] if item.get(key) and only_organisation(item[key], client)]
         return found
 
+    def to_confirm(self) -> list[str]:
+        """What only a person can settle before this draft goes to a client; run after a passing check.
+
+        A status set by hand is carried forward each week, so one nobody has looked at again reads as news.
+        """
+        draft, plan, publications = self.draft(), self.plan(), self.publications()
+        if draft is None:
+            return []
+        items, before = index(plan), publications[-1][1]["overrides"] if publications else {}
+        notes = [f"{items[key]['name']}: still {override['status'].replace('_', ' ')}? It was set by hand and has not been touched since the last update"
+                 for key, override in draft["overrides"].items()
+                 if override["status"] != "completed" and before.get(key) == override]
+        notes += [f"{path} says {found.group()}: is the client meant to read it?"
+                  for path, text in client_words(plan, draft, "updates/draft.json", self.project())
+                  if (found := DOUBTFUL_WORDS.search(text))]
+        return notes
+
     def check(self, include_draft: bool = True) -> None:
         """Check the folder, stage by stage, since each stage relies on the one before. Raises
         DataError listing every problem in the first stage that has any."""
@@ -129,13 +148,14 @@ class ProgressFolder:
         if previous and before == 0:
             check_cdrs_kept(previous[1]["records"], update["records"], c, f"{where}.records.cdrs")
             check_key_dates_kept(previous[1]["records"], update["records"], c, f"{where}.records.key_dates")
-        if update["state"] == "draft":
-            check_client_text(plan, update, c, where)
         frozen = update["plan"] if update["state"] == "published" else plan
+        # Only while it can still be edited: a published update passed the rules of its day and is never changed.
+        if update["state"] == "draft":
+            check_client_text(plan, update, c, where, project)
         statuses = resolve(frozen, update, c, where)
-        for index, blocker in enumerate(update["blockers"]):
+        for place, blocker in enumerate(update["blockers"]):
             if "deliverable" in blocker and statuses[blocker["deliverable"]]["status"] == "completed":
-                c.fail(f"{where}.blockers[{index}]",
+                c.fail(f"{where}.blockers[{place}]",
                        "the deliverable it waits for is complete: clear the blocker or the status")
 
     def _check_replanning(self, plan: dict[str, Any], published_plan: dict[str, Any], c: Check) -> None:

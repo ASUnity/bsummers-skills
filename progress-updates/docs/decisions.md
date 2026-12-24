@@ -80,8 +80,9 @@ alternatives.
     last so the meeting ends on them. Back and Next stay in one place, and the arrow keys work, because
     someone is presenting it. The first version followed the spec's two pages, and its delivery page
     ran to eighteen screens in Unity OS's frame; on 23 December the team asked for the Gantt chart to
-    stand alone and for more room. On the chart the plan's own bars come first, and dates that several
-    decisions share take one mark with a count, because a line each took more height than every stage.
+    stand alone and for more room. The chart starts with review dates, decision points, handovers and leave
+    so the client can see upcoming commitments before the detailed plan. Decisions due on one day
+    share a mark and count. Selecting the mark clears any filters that could hide a decision.
 
 14. **Past updates is an archive in the header, not a step.** Nobody presents the history. Each week's
     presentation is kept whole, from its frozen file, and opens in the same page with its own steps, so
@@ -91,7 +92,9 @@ alternatives.
 
 15. **The brief is a separate file, not a setting.** It is for a reader who should not open the rest.
     Hiding steps would leave everything readable in the page's source, so the brief is built with only
-    the data it shows. It is shorter than the Summary step on purpose: one screen, three of each list.
+    the data it shows. Its own renderer follows the original delivery plan. Stage boxes retain status
+    and counts, and omit individual outcomes. Phase headings sit beside the stages on dense plans
+    to leave room for the short client list and fit a single screen and landscape A4 sheet.
 
 16. **Export uses the browser's own printing, with ready-made PDFs beside it.** No library is needed and
     the text stays selectable. Unity OS's frame does not allow printing or downloads, so the button
@@ -104,3 +107,17 @@ alternatives.
 18. **Repeated cards stay compact.** A phase's stage cards are at least 238px wide and four or five fit
     a row, so a phase is taken in at a glance. When room is freed it goes to more cards a row, never to
     wider ones: a redesign that made them 45% wider filled the page with the same words.
+
+19. **Only a change to something decided counts as a reversal.** The written spec counts every replacing
+    row, but a new row is also how an open question gets a new date. On the first real register that gave
+    five reversals before the client had decided anything, which would read as an accusation. The change
+    log still names each reworded or rescheduled question.
+
+21. **What a rule cannot judge is asked, not refused.** `check` lists hand-set statuses nobody has touched
+    since the last update, other trackers' ticket numbers and amounts of money, for the person running it to
+    confirm. Refusing them would block a real "COVID-19" or a finance project; saying nothing let last
+    week's statuses go out as this week's.
+
+20. **Compare progress beside the report.** Each archive row shows the number of steps complete,
+    the size of the plan at that time, the percentage and the change in completed steps. This keeps
+    multiple reports in one week visible and avoids drawing empty weeks before the first report.

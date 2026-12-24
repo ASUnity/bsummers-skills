@@ -50,8 +50,9 @@ after every edit. Never edit a file in `updates/published/`.
 - **Approve or publish:** Publish. Do not refresh first.
 - **Present to the client:** `build`, then open the client page. The internal page shows drafts and
   Linear links, so it is for the team only. Nothing is read or changed.
-- **Give someone the headlines only:** the brief. It is a page of its own, one screen long, whose data
-  holds only what it shows, so its reader has nothing else to open. `--pdf` puts it on one side of A4.
+- **Give someone the one-page plan.** Use the brief. Check all phase boxes, stage names, statuses,
+  counts and the short client list at 1440 × 900 and 1140 × 700. Nothing expands. Check the
+  `--pdf` output fits one landscape A4 page.
 - **See an earlier week:** this week's client or internal page. **Past updates** in its header opens
   every week's presentation as it was given, so an old page is never rebuilt or sent again.
 - **Open for the team:** `build`, then open the internal page.
@@ -59,7 +60,7 @@ after every edit. Never edit a file in `updates/published/`.
 
 Load the `grilling` skill (from the mattpocock-skills plugin) for Setup and for every weekly
 update; if it is not installed, carry on without it. Ask everything in one numbered round, each question with a
-recommended answer, after all the reading is finished.
+recommended answer, after all the reading is finished: one round here, even though that skill allows more.
 
 **On a machine's first run,** check what is there and say in one short list what is missing and what it costs:
 `uv` and the brand fonts are needed; Google Chrome or Edge only for PDFs; the connectors (Linear, Microsoft 365,
@@ -69,7 +70,7 @@ Notion, Folio) only for the sources and the upload that use them.
 
 1. **Find the sources of the agreed plan:** the engagement letter, the latest steering committee
    deck, the project's tracker milestones and their target dates, and the project's `CLAUDE.md` for
-   the client's names and terms.
+   the client's names and terms. Then ask the user for whatever is not written down; that can be all of it.
 2. **Write `project.json`.** The start date is the kick-off; the end date is handover. Leave out the two
    Linear addresses when the project is not tracked there.
    **Write `sources.md`** beside it from one question: where does this project keep its work, code, decisions,
@@ -110,8 +111,7 @@ Notion, Folio) only for the sources and the upload that use them.
    records branch where the project's `CLAUDE.md` names one, else `main`. If neither has `docs/cdr/`,
    ask in the grilling and run `records` once answered, before `check` in step 7.
    A register the project does not have is passed as `--no-cdr`, `--no-key-dates` or `--no-ddr`; with
-   no DDR register the team's page says a decision's build is not tracked and the client page makes no
-   claim. `records` refuses a malformed row, and a register that has lost a decision, a key date or a
+   no DDR register the pages say the build is not tracked. `records` refuses a malformed row, and a register that has lost a decision, a key date or a
    date first agreed that an earlier update showed: report either to the user, since only the skill
    that writes the register may fix it. Tell them too about any DDR it says is not in the register.
 4. **Tick** (only for a project in Linear; otherwise ask about every step not yet complete in the grilling, grouped by
@@ -152,8 +152,10 @@ Notion, Folio) only for the sources and the upload that use them.
      It is the team's own verdict, so propose one from what is late, blocked or due and never fill it in
      unasked. It goes in the draft's `health`, is asked afresh each week, and the page shows nothing without it.
 7. **Apply only what the user confirmed.** A moved task gets a `changes` entry holding its old dates
-   and the reason before its dates change; `check` refuses a moved task without one. After any change
-   to the plan's issues, run `tick` again with the same states file. Run `check` until it passes.
+   and the reason before its dates change; `check` refuses a moved task without one. When a date moves, look at the stages that
+   start or finish around it and ask whether they move too. After any change
+   to the plan's issues, run `tick` again with the same states file. Run `check` until it passes, and put everything it lists to confirm to the user: above all, each hand-set
+   status nobody has looked at since last week.
 8. **Build and look.** `build`, open the internal page, and press Next through every step: the summary, the
    timeline's bars, decisions due, key dates and leave, each stage card against the plan, the risks,
    what the client is asked for and the decisions. Then look at what moved, under Past updates. Then `build --preview` and read the client page
@@ -164,6 +166,7 @@ Notion, Folio) only for the sources and the upload that use them.
 Everything except Linear IDs and links and the reasons for hand-set statuses reaches the client page,
 so write every other field for the client to read.
 
+Keep monetary amounts and internal references out of every client field, including the project name.
 Use plain UK English a senior client reader can follow, with names where the person owns the action,
 as the team presents them. Keep the client's own terms from the project's `CLAUDE.md`.
 
@@ -174,8 +177,9 @@ mattpocock-skills plugin defines (`design-decision/CDR-FORMAT.md` and `KEY-DATES
 
 - **Client decisions (CDRs).** Each decision the client owns, its agreed deciders, its decide-by date
   and the milestone it holds up; once decided, what was chosen, why, who actually decided and where.
-  A change is a new row that supersedes the old one, so the page shows each decision's history. It
-  counts as a reversal only when the old row had been decided, not when a question's date moved. A decision made by anyone outside the agreed deciders
+  A change is a new row that supersedes the old one, so the page shows each decision's history. Every
+  superseding row counts as a reversal, including a change of date. The weekly log distinguishes
+  a revised question from a changed decision. A decision made by anyone outside the agreed deciders
   is flagged. Whether a decision is built comes from the DDRs it led to.
 - **Key dates.** What the client will be shown to review and when, with the date first agreed, so
   every slip shows.
@@ -195,6 +199,7 @@ Only after the user approves the draft they have seen:
    internal page for the team, then the client page (and the brief, if anyone is to have only that) into Unity OS, through its MCP when it is
    connected and through the portal link otherwise. Anything sent to the client goes only on the
    user's go.
-3. If the folder is in a repository, commit it on a branch named `progress/<as_of>`, following the
+3. If the folder is not in a repository, it is the only copy of the project's history: keep it in the team's shared,
+   backed-up drive (SharePoint, OneDrive) and say where. If it is in one, commit it on a branch named `progress/<as_of>`, following the
    repository's own rules, once the page IDs are in `project.json`. If the pages do not go online in
    this run, commit without them and again when they do. Never push without the user's go.

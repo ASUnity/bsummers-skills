@@ -72,9 +72,10 @@ def main(argv: list[str] | None = None) -> int:
             if unnamed:
                 print("Named only as an organisation; put a person's name to each when it is known:")
                 print("\n".join(f"  {line}" for line in unnamed))
+            _print_to_confirm(folder)
         elif args.step == "start":
             folder.start(args.as_of, now)
-            print("Started updates/draft.json. Fill in the issue states, headline and changes.")
+            print("Started updates/draft.json. Fill in this week's statuses, headline and changes.")
         elif args.step == "tick":
             states = read_json(args.states, str(args.states))
             if not isinstance(states, dict):
@@ -90,11 +91,15 @@ def main(argv: list[str] | None = None) -> int:
             if lost:
                 print(f"Not in the DDR register, so their decisions show no build state: {', '.join(lost)}")
         elif args.step == "moved":
-            print(json.dumps(moved_in_draft(folder), indent=2, ensure_ascii=False))
+            changes = moved_in_draft(folder)
+            print("This is the first update, so there is nothing to compare it with." if changes is None
+                  else json.dumps(changes, indent=2, ensure_ascii=False))
         elif args.step == "build":
             folder.check(include_draft=False)
             out = args.out or Path(tempfile.gettempdir()) / "progress-updates" / folder.project()["id"]
             written, problems = (write_preview(folder, out, args.fonts, now), []) if args.preview else write_pages(folder, out, args.fonts)
+            if args.preview:
+                _print_to_confirm(folder)
             for page in list(written) if args.pdf else []:
                 if not page.stem.endswith("-internal"):
                     try:
@@ -117,6 +122,13 @@ def main(argv: list[str] | None = None) -> int:
         print(error, file=sys.stderr)
         return 1
     return 0
+
+
+def _print_to_confirm(folder: ProgressFolder) -> None:
+    notes = folder.to_confirm()
+    if notes:
+        print("Confirm with the person running this before it is published:")
+        print("\n".join(f"  {note}" for note in notes))
 
 
 def moved_in_draft(folder: ProgressFolder) -> dict[str, list[dict[str, Any]]] | None:

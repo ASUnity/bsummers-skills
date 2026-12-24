@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import json
 import re
+from collections.abc import Iterator
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -729,6 +730,9 @@ def check_update(update: Any, current_plan: dict[str, Any], project: dict[str, A
             c.fail(f"{path}.end", "must not be before start")
 
 
+# Another tracker's ticket, or an amount of money: often a slip in a client's update, sometimes meant, so it is asked about.
+DOUBTFUL_WORDS = re.compile(r"\b[A-Z][A-Z0-9]*-[1-9]\d*\b|[$£€]\s*\d[\d,.]*\w?|\b(?:GBP|USD|EUR)\s*\d[\d,.]*|\d[\d,.]*\s*(?:GBP|USD|EUR)\b")
+
 # Keys whose values never reach the client page, or hold IDs the page turns into names.
 _NOT_CLIENT_TEXT = frozenset({
     "id", "issues", "issue_states", "overrides", "holds_up", "task", "compared_to", "ddr_built",
@@ -736,25 +740,35 @@ _NOT_CLIENT_TEXT = frozenset({
 })
 
 
-def check_client_text(plan: dict[str, Any], update: dict[str, Any], c: Check, where: str) -> None:
-    """Refuse a tracker issue, a Linear address or a DDR id typed into words the client will read."""
+def check_client_text(plan: dict[str, Any], update: dict[str, Any], c: Check, where: str,
+                      project: dict[str, Any]) -> None:
+    """Refuse a tracker issue, a Linear address or a DDR id in words the client will read, the masthead included."""
     prefixes = sorted({issue.split("-")[0] for issue in plan_issues(plan)})
     issue = rf"(?i:\b(?:{'|'.join(prefixes)})-\d+\b)|" if prefixes else ""
     internal = re.compile(rf"{issue}(?i:linear\.app)|\bD\d+\b")
 
-    def walk(value: Any, path: str) -> None:
+    for path, text in client_words(plan, update, where, project):
+        if found := internal.search(text):
+            c.fail(path, f"names {found.group()}, which the client would read: say it in words")
+
+
+def client_words(plan: dict[str, Any], update: dict[str, Any], where: str,
+                 project: dict[str, Any]) -> Iterator[tuple[str, str]]:
+    """Every piece of a draft's text that reaches the client, with the path it sits at."""
+    def walk(value: Any, path: str) -> Iterator[tuple[str, str]]:
         if isinstance(value, dict):
             for key, item in value.items():
                 if key not in _NOT_CLIENT_TEXT:
-                    walk(item, f"{path}.{key}")
+                    yield from walk(item, f"{path}.{key}")
         elif isinstance(value, list):
             for index, item in enumerate(value):
-                walk(item, f"{path}[{index}]")
-        elif isinstance(value, str) and (found := internal.search(value)):
-            c.fail(path, f"names {found.group()}, which the client would read: say it in words")
+                yield from walk(item, f"{path}[{index}]")
+        elif isinstance(value, str):
+            yield path, value
 
-    walk(plan, "plan.json")
-    walk(update, where)
+    yield from walk(plan, "plan.json")
+    yield from walk({key: project[key] for key in ("client", "name")}, "project.json")
+    yield from walk(update, where)
 
 
 def _check_items(value: Any, path: str, c: Check, required: set[str], optional: set[str],

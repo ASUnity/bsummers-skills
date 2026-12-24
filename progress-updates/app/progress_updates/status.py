@@ -45,7 +45,7 @@ def resolve(plan: dict[str, Any], update: dict[str, Any], c: Check | None = None
         status = issue_status(issues, states)
         if not issues:
             check.fail(f"{where}: {label} '{item_id}'",
-                       "has no Linear issues, so the update needs an override for it")
+                       "has no Linear issues, so its status must be set by hand, as an override")
         elif not unknown and status is None:
             check.fail(f"{where}: {label} '{item_id}'",
                        "every issue is cancelled, a duplicate or deleted: set an override or change the plan")

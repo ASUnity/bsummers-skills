@@ -36,7 +36,7 @@
       : `<span class="num">${midDate(item[key])}</span>`;
   };
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const howLong = (days) => (days < 14 ? plural(days, "day", "days") : plural(Math.floor(days / 7), "week", "weeks"));
+  const howLong = (days) => days >= 14 && days % 7 === 0 ? plural(days / 7, "week", "weeks") : plural(days, "day", "days");
   const names = (people) => people.map((p) => p.name).join(", ");
   const caret = `<svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const arrow = `<svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -50,6 +50,8 @@
   };
   const icon = (status) => `<svg class="state-icon" data-status="${esc(status)}" viewBox="0 0 16 16" aria-hidden="true">${ICON[status]}</svg>`;
   const chip = (status) => `<span class="chip" data-status="${esc(status)}">${STATUS[status]}</span>`;
+  // What the client hands over is done or not yet; "not started" is a word for our own work.
+  const clientChip = (status) => `<span class="chip" data-status="${esc(status)}">${{ not_started: "Not yet", completed: "Done" }[status] ?? STATUS[status]}</span>`;
   const flag = (kind, text) => `<span class="chip" data-flag="${kind}">${esc(text)}</span>`;
   // What the client owes is asked for warmly: their late items wear the ask colour, ours stay red.
   const lateFlag = (clientOwned) => (clientOwned ? flag("ask", "Past its date") : flag("late", "Late"));
@@ -108,7 +110,7 @@
     // How old the page is on the day it is read, so a page left between weekly meetings is never taken for today's.
     function lastUpdated() {
       const at = update.published_at ?? update.generated_at;
-      if (pastId) return `<span>As it stood on <strong>${midDate(dayOf(at))}</strong></span>`;
+      if (pastId) return `<span>Published <strong>${midDate(dayOf(at))}</strong></span>`;
       const midnight = (time) => new Date(time).setHours(0, 0, 0, 0);
       const days = Math.round((midnight(Date.now()) - midnight(at)) / DAY);
       const ago = days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
@@ -124,13 +126,17 @@
         stages.late && `${stages.late} late`].filter(Boolean).join(", ");
       const waiting = decisions.overdue ? `${decisions.overdue} past ${decisions.overdue === 1 ? "its" : "their"} date`
         : decisions.next_due ? `${decisions.due_then} due by <span class="num">${shortDate(decisions.next_due)}</span>` : "";
+      const share = stages.done / stages.total * 100;
+      const dial = `<svg viewBox="0 0 48 48" class="dial" aria-hidden="true"><circle cx="24" cy="24" r="20"/>
+        <circle cx="24" cy="24" r="20" pathLength="100" stroke-dasharray="${share} 100" transform="rotate(-90 24 24)"/></svg>`;
       const cells = [
-        ["Week", `${update.week} of ${update.weeks}`, `Handover <span class="num">${midDate(data.project.end)}</span>`],
-        ["Stages complete", `${stages.done} of ${stages.total}`, moving],
-        next && ["Next milestone", esc(next.name), `${next.detail ? `${esc(next.detail)}, ` : ""}${due(next, "date")}`],
-        ["Decisions needed", decisions.open ? `${decisions.open} open` : "None open", waiting],
+        ["stages", "Stages complete", `${stages.done} of ${stages.total}`, moving],
+        ["week", "Project week", `${update.week} of ${update.weeks}`, `Handover <span class="num">${midDate(data.project.end)}</span>`],
+        next && ["milestone", "Next milestone", esc(next.name), `${next.detail ? `${esc(next.detail)}, ` : ""}${due(next, "date")}`],
+        decisions.recorded ? ["needed", "Decisions needed", decisions.open ? `${decisions.open} open` : "None open", waiting || (decisions.open ? "No date agreed" : "")]
+          : ["needed", `Needed from ${esc(client)}`, data.asks.length ? plural(data.asks.length, "item", "items") : "Nothing", ""],
       ].filter(Boolean);
-      return `<dl class="card facts">${cells.map(([name, value, note]) => `<div><dt>${name}</dt><dd><strong>${value}</strong>${note ? `<span>${note}</span>` : ""}</dd></div>`).join("")}</dl>`;
+      return `<dl class="card facts">${cells.map(([kind, name, value, note]) => `<div class="metric-${kind}"><dt>${name}</dt><dd>${kind === "stages" ? dial : ""}<strong>${value}</strong>${note ? `<span>${note}</span>` : ""}</dd></div>`).join("")}</dl>`;
     }
 
     function phaseSaid(phase) {
@@ -144,16 +150,16 @@
           <span class="phase-said">${phaseSaid(phase)}${phase.late ? ` ${flag("late", `${phase.late} late`)}` : ""}</span><span class="phase-dates">${span(phase.start, phase.end)}</span>`;
         return `<li><a class="phase-row" href="#phase-${esc(phase.id)}" data-tab="progress" data-goto="phase-${esc(phase.id)}">${row}${arrow}</a></li>`;
       }).join("");
-      return `<section class="part"><h2>Where each phase stands</h2><div class="card list-card"><div class="phase-row list-head" aria-hidden="true"><span>Phase</span><span>Stages</span><span>Progress</span><span>Dates</span></div><ol>${rows}</ol></div></section>`;
+      return `<section class="part"><h2>Phase progress</h2><div class="card list-card"><div class="phase-row list-head" aria-hidden="true"><span>Phase</span><span>Stages</span><span>Progress</span><span>Dates</span></div><ol>${rows}</ol></div></section>`;
     }
 
     const AHEAD = { milestone: "Milestone", key_date: "Key date", deliverable: "We hand over", stage: "Stage due to finish" };
-    const ASK = { blocker: "Needed now", deciders: "Before any of them can be made", review: "Review", decision: "Decision", work: "To provide", question: "Question" };
+    const ASK = { deciders: "Decision owners", review: "Review", decision: "Decision", work: "To provide", question: "Question" };
     const NO_DAY = { blocker: "Now", deciders: "First", question: "Open" };
     const dayRow = (item, meta, note = "") => `<li class="day-row"><span class="day num">${item.date ? shortDate(item.date) : NO_DAY[item.kind] ?? "No date"}</span>
       <div><span class="row-title">${esc(item.kind === "key_date" ? shortName(item.name) : item.name)}</span><span class="row-meta">${meta.filter(Boolean).join("")}</span>${note ? `<span class="row-note">${note}</span>` : ""}</div></li>`;
-    const askRow = (item) => dayRow(item, [item.late ? lateFlag(true) : "", `<span>${ASK[item.kind]}</span>`, item.who ? `<span>${esc(item.who)}</span>` : "",
-      item.when ? `<span>${esc(item.when)}</span>` : "", item.since ? `<span>Open since <span class="num">${shortDate(item.since)}</span></span>` : ""], full ? esc(item.note) : "");
+    const askRow = (item) => dayRow(item, [item.late ? lateFlag(true) : "", item.kind === "blocker" ? "" : `<span>${ASK[item.kind]}</span>`, item.who ? `<span>${esc(item.who)}</span>` : "",
+      item.when ? `<span>${esc(item.when)}</span>` : "", full && item.since ? `<span>Open since <span class="num">${shortDate(item.since)}</span></span>` : ""], full ? esc(item.note) : "");
 
     // The next few dates and asks, side by side; the rest are counted, and one press away on the full page.
     function nextUp() {
@@ -163,10 +169,10 @@
       // The brief has no room for a line that says so, so its headings give the count.
       const of = (items, left) => (!full && left ? ` <span class="num">${items.length} of ${items.length + left}</span>` : "");
       const panel = (title, rows, empty, foot) => `<section class="card list-card"><h3 class="list-head">${title}</h3>${rows ? `<ol>${rows}</ol>` : `<p class="empty">${empty}</p>`}${foot}</section>`;
-      const late = s.late ? `<li class="day-row"><span class="day" data-late>Late</span><div><span class="row-title">${plural(s.late, "date of ours has", "dates of ours have")} passed</span><span class="row-meta"><span>Shown in red on the timeline</span></span></div></li>` : "";
+      const late = s.late ? `<li class="day-row"><span class="day" data-late>Late</span><div><span class="row-title">${plural(s.late, "date of ours has", "dates of ours have")} passed</span><span class="row-meta">${full ? "<span>Shown on the timeline</span>" : ""}</span></div></li>` : "";
       const ahead = late + s.coming_up.map((item) => dayRow(item, [`<span>${AHEAD[item.kind]}</span>`,
         item.detail ? `<span>${esc(item.detail)}</span>` : "", item.when ? `<span>${esc(item.when)}</span>` : ""])).join("");
-      return `${panel(`Coming up${of(s.coming_up, s.coming_up_more)}`, ahead, "Everything in the plan is done.", more(s.coming_up_more, "timeline", "See the whole timeline"))}
+      return `${panel(`Coming up${of(s.coming_up, s.coming_up_more)}`, ahead, "No further dates are scheduled.", more(s.coming_up_more, "timeline", "See the whole timeline"))}
         ${panel(`What we need from ${esc(client)}${of(s.asks, s.asks_more)}`, s.asks.map(askRow).join(""), "Nothing is waiting on you right now.",
           more(s.asks_more, "decisions", `See all ${s.asks.length + s.asks_more}`))}`;
     }
@@ -176,22 +182,33 @@
       return `<section class="hero"><p class="hero-meta">${lastUpdated()}</p><h2 class="headline">${esc(update.headline)}</h2>${health}${facts()}</section>`;
     };
     const sinceWhen = () => (update.compared_to ? `Since ${longDate(update.compared_to)}` : "This week");
-    const nothingNew = () => (!data.summary.moved ? "Nothing has moved since the last update." : full ? "What moved is listed under Past updates." : "Work moved on, with no headline change to report.");
+    function progressChange() {
+      const { progress: now, previous_progress: before } = data.summary;
+      const total = `${now.steps_done} of ${now.steps} steps complete`;
+      if (!before) return total;
+      const previous = `${before.steps_done} of ${before.steps}`;
+      return now.steps_done === before.steps_done && now.steps === before.steps
+        ? `${total}, unchanged since the last update.`
+        : `${total}, compared with ${previous} at the last update.`;
+    }
 
     // The brief: the whole update on one screen, for someone with a minute. It is a page of its own, with nothing to open.
     function briefPanel() {
       const strip = data.summary.phases.map((phase) => `<li><span class="phase-name">${icon(phase.status)}<span>${esc(phase.name)}</span></span>${segments(phase.stages)}<span class="phase-said">${phaseSaid(phase)}${phase.late ? ` ${flag("late", `${phase.late} late`)}` : ""}</span></li>`).join("");
       const changes = update.changes.map((c) => `<li class="brief-change">${esc(c.summary)}</li>`).join("");
       return `${opening()}<ol class="card phase-strip">${strip}</ol>
-        <div class="brief-columns"><section class="card list-card"><h3 class="list-head">${sinceWhen()}</h3>${changes ? `<ol>${changes}</ol>` : `<p class="empty">${nothingNew()}</p>`}</section>${nextUp()}</div>`;
+        <div class="brief-columns"><section class="card list-card"><h3 class="list-head">${sinceWhen()}</h3>${changes ? `<ol>${changes}</ol>` : `<p class="empty">${progressChange()}</p>`}</section>${nextUp()}</div>`;
     }
 
     function summaryPanel() {
       // The first update has nothing to compare with, so its changes show as this week's news.
+      const finished = data.history[0].moved?.completed ?? [];
+      const done = finished.length ? `<ul class="recent-work">${finished.slice(0, 3).map((item) =>
+        `<li>${icon("completed")}<span><strong>Completed</strong> · ${esc(item.name)}</span></li>`).join("")}</ul>` : "";
       const changes = !update.compared_to && !update.changes.length ? "" : `<section class="part"><h2>${sinceWhen()}</h2>${update.changes.length
         ? `<div class="change-list">${update.changes.map((c) => `<article class="card change"><h3>${esc(c.summary)}</h3><p>${esc(c.why_it_matters)}</p></article>`).join("")}</div>`
-        : `<div class="card empty">${nothingNew()}</div>`}</section>`;
-      return `${opening()}${phaseRows()}<div class="lower">${changes}<div class="part pair">${nextUp()}</div></div>`;
+        : `<div class="card change progress-change"><p>${progressChange()}</p>${done}<button class="list-more" type="button" data-tab="past" data-goto="updates">Compare updates${arrow}</button></div>`}</section>`;
+      return `${opening()}${phaseRows()}<div class="lower summary-lists">${changes}<div class="part pair">${nextUp()}</div></div>`;
     }
 
     // --- Timeline (Gantt) --------------------------------------------------------------------
@@ -228,7 +245,7 @@
           const when = here.length === 1 && first.when ? esc(first.when) : shortDate(date);
           const words = `<strong>${here.length === 1 ? esc(first.name) : `${here.length} ${many}`}</strong><small>${[here.length === 1 && first.detail ? esc(first.detail) : "",
             state === "completed" && kind !== "decision" ? "done" : when].filter(Boolean).join(", ")}${late ? (kind === "decision" || kind === "client" ? ", past its date" : ", late") : ""}</small>${here.length > 1 ? `<span class="visually-hidden">: ${here.map((item) => esc(item.name)).join("; ")}</span>` : ""}`;
-          const label = link ? `<button class="marker-label" type="button" data-at="${pct(date)}" data-tab="${link}" data-goto="${link === "progress" ? "deliverables" : kind === "decision" ? `due-${date}` : "actions"}">${words}</button>`
+          const label = link ? `<button class="marker-label" type="button" data-at="${pct(date)}" data-tab="${link}" data-goto="${link === "progress" ? `handover-${kind}` : kind === "decision" ? `due-${date}` : "actions"}">${words}</button>`
             : `<span class="marker-label" data-at="${pct(date)}">${words}</span>`;
           return `<span class="marker" data-kind="${kind}" data-status="${state}" data-late="${late}" style="left:${pct(date)}%"></span>${label}`;
         }).join("");
@@ -249,7 +266,7 @@
           <div class="g-time">${range ? `<span class="phase-bar" style="${place(range[0], range[1])}"></span>` : ""}</div></div>
         <div class="collapse g-rows" id="chart-${id}" data-open="true"><div>${rows}</div></div>`;
       const dates = lanes ? group("dates", "Decisions and deliverables", null, lanes) : "";
-      const keyDates = data.key_dates.length ? group("key-dates", "Key dates", null, data.key_dates.map(keyDateRow).join("")) : "";
+      const keyDates = data.key_dates.length ? group("key-dates", "Key dates · delivery to review", null, data.key_dates.map(keyDateRow).join("")) : "";
       const leave = data.leave.length ? group("leave", "Leave", null, data.leave.map(leaveRow).join("")) : "";
       const phases = data.groups.map((g) => group(`phase-${esc(g.id)}`, esc(g.name),
         [g.tasks.map((t) => t.start).sort()[0], g.tasks.map((t) => t.end).sort().at(-1)], g.tasks.map(taskRow).join(""))).join("");
@@ -267,7 +284,7 @@
           <button class="button" type="button" data-action="chart-groups" aria-pressed="true">Show phases only</button></div>
         <div class="gantt-wrap"><div class="gantt" style="--weeks:${grid.weeks.length}">
           <div class="g-head" aria-hidden="true"><div class="g-row"><div class="g-label">Week of</div><div class="g-time">${monthLabels}${weekTicks}<span class="today-label" data-edge="${todayAt < 6 ? "start" : todayAt > 94 ? "end" : ""}" style="left:${todayAt}%">As of <span class="num">${shortDate(update.as_of)}</span></span></div></div></div>
-          <div class="g-body">${milestones}${phases}${dates}${keyDates}${leave}</div>
+          <div class="g-body">${keyDates}${dates}${leave}${milestones}${phases}</div>
           <span class="today" style="left:calc(var(--label) + (100% - var(--label)) * ${todayAt / 100})" aria-hidden="true"></span>
         </div></div>`;
       return `${section("timeline", "Timeline", `From ${midDate(data.project.start)} to handover on ${midDate(data.project.end)}.`, chart)}${keyDateTable()}${movedDates()}`;
@@ -278,29 +295,27 @@
       const [state, word] = KEY_DATE[k.status];
       const agreed = k.slip_days ? `<span class="agreed-mark" style="left:${pct(k.planned_on)}%" title="Agreed for ${shortDate(k.planned_on)}"></span>` : "";
       const said = `${word}. Delivery ${shortDate(k.deliver_on)}, ${k.review_by ? `review by ${shortDate(k.review_by)}` : "no review date agreed"}${k.slip_days ? `, first agreed for ${shortDate(k.planned_on)}` : ""}.`;
-      return `<div class="g-row g-task"><div class="g-label"><span class="task-name">${icon(state)}${esc(shortName(k.deliverable))}</span></div>
+      return `<div class="g-row g-task g-review"><div class="g-label"><span class="task-name">${icon(state)}${esc(shortName(k.deliverable))}</span>${k.slip_days ? `<span class="task-meta">${flag("check", `${howLong(Math.abs(k.slip_days))} ${k.slip_days > 0 ? "later" : "earlier"} than agreed`)}</span>` : ""}</div>
         <div class="g-time">${agreed}<span class="bar" data-status="${state}" data-late="${k.delivery_overdue}" style="${place(k.deliver_on, k.review_by ?? k.deliver_on)}"><span class="bar-text">${k.review_by ? span(k.deliver_on, k.review_by) : shortDate(k.deliver_on)}</span></span><span class="visually-hidden">${esc(said)}</span></div></div>`;
     }
 
     function keyDateTable() {
       if (!data.key_dates.length) return "";
-      const reviewed = data.key_dates.some((k) => k.review_by || k.reviewers.length);
       const rows = data.key_dates.map((k) => {
         const [state, word] = KEY_DATE[k.status];
         // A late delivery is ours, so it stays red; a slip agreed with the client is amber.
         const flags = [k.delivery_overdue ? lateFlag(false) : "", k.review_overdue ? lateFlag(true) : "",
           k.slip_days ? flag("check", `${k.slip_days > 0 ? "Later" : "Earlier"} than agreed by ${howLong(Math.abs(k.slip_days))}`) : ""].join("");
-        return `<tr><td class="name">${esc(k.deliverable)}</td><td class="due" data-col="Date"><span class="num">${midDate(k.deliver_on)}</span></td>${reviewed
-          ? `<td data-col="Review by">${k.review_by ? `<span class="num">${midDate(k.review_by)}</span>` : "Not agreed"}${k.reviewers.length ? `<span class="sub">${esc(names(k.reviewers))}</span>` : ""}</td>` : ""}<td><span class="chips"><span class="chip" data-status="${state}">${word}</span>${flags}</span></td></tr>`;
+        return `<tr><td class="name">${esc(k.deliverable)}</td><td class="due" data-col="Delivery"><span class="num">${midDate(k.deliver_on)}</span>${k.slip_days ? `<span class="sub">Agreed for <span class="num">${midDate(k.planned_on)}</span></span>` : ""}</td><td data-col="Review by">${k.review_by ? `<span class="num">${midDate(k.review_by)}</span>` : "Not agreed"}${k.reviewers.length ? `<span class="sub">${esc(names(k.reviewers))}</span>` : ""}</td><td><span class="chips"><span class="chip" data-status="${state}">${word}</span>${flags}</span></td></tr>`;
       }).join("");
       return section("key-dates", "Key dates", `What ${esc(client)} will be shown, and when.`,
-        `<div class="card table-card"><table class="key-date-table"><thead><tr><th scope="col">What you will see</th><th scope="col">Date</th>${reviewed ? `<th scope="col">Review by</th>` : ""}<th scope="col">Status</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+        `<div class="card table-card"><table class="key-date-table"><thead><tr><th scope="col">What you will see</th><th scope="col">Delivery</th><th scope="col">Review by</th><th scope="col">Status</th></tr></thead><tbody>${rows}</tbody></table></div>`);
     }
 
     // Leave sits on the chart so a clash with a review or a decision shows early.
     function leaveRow(l) {
       const who = l.side === "client" ? client : "Unity";
-      const clash = l.clashes.length ? `<span class="task-meta" title="${esc(l.clashes.map((c) => c.text).join("; "))}">${flag("check", l.clashes.length === 1 ? `Clashes with: ${l.clashes[0].text}` : `Clashes with ${l.clashes.length} dates`)}</span>` : "";
+      const clash = l.clashes.map((c) => `<span class="task-meta">${flag("check", `Clash · ${c.text}`)}</span>`).join("");
       return `<div class="g-row g-task"><div class="g-label"><span class="task-name">${esc(l.name)} <span class="name-note">${esc(who)}</span></span>${clash}</div>
         <div class="g-time"><span class="bar" data-kind="leave" style="${place(l.start, l.end)}"><span class="bar-text">${span(l.start, l.end)}</span></span></div></div>`;
     }
@@ -356,12 +371,12 @@
     function deliverables() {
       const head = `<thead><tr><th scope="col">Deliverable</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead>`;
       const table = (items, side) => `<table class="deliverable-table">${head}<tbody>${items.map((d) => `<tr><td class="name">${esc(d.name)}${d.owner ? `<span class="sub">${esc(d.owner)}</span>` : ""}${d.task ? `<span class="sub">Part of ${esc(d.task)}</span>` : ""}${sources(d.source)}</td>
-        <td class="due" data-col="Due">${due(d, "due")}</td><td><span class="chips">${chip(d.status)}${d.overdue ? lateFlag(side === "client") : ""}${changedFlag(d)}</span></td></tr>`).join("")}</tbody></table>`;
+        <td class="due" data-col="Due">${due(d, "due")}</td><td><span class="chips">${side === "client" ? clientChip(d.status) : chip(d.status)}${d.overdue ? lateFlag(side === "client") : ""}${changedFlag(d)}</span></td></tr>`).join("")}</tbody></table>`;
       // A side with nothing to hand over is left out, so the two are never set against each other as a score.
       const sides = [["unity", "Unity"], ["client", client]].map(([side, name]) => {
         const items = data.deliverables.filter((d) => d.from === side);
         const [left, done] = [items.filter((d) => d.status !== "completed"), items.filter((d) => d.status === "completed")];
-        return items.length ? `<section><h3>From ${esc(name)}</h3><div class="card table-card">${left.length ? table(left, side) : ""}
+        return items.length ? `<section id="handover-${side}"><h3>From ${esc(name)}</h3><div class="card table-card">${left.length ? table(left, side) : ""}
           ${done.length ? `<div class="done-fold">${finishedFold(`done-${side}`, `${plural(done.length, "item", "items")} finished`, table(done, side))}</div>` : ""}</div></section>` : "";
       }).filter(Boolean);
       return sides.length ? section("deliverables", "Deliverables", "", `<div class="${sides.length === 2 ? "pair" : ""}">${sides.join("")}</div>`) : "";
@@ -370,7 +385,7 @@
     // --- Decisions and actions: what the client owes, then their decision record ---------------
 
     const NOBODY = "Not agreed yet";
-    // "untracked": no register says how far it is built, so the client page makes no claim and the team page says so.
+    // No build claim where the production register is missing or incomplete.
     const BUILT = { yes: ["completed", "Built"], partly: ["in_progress", "Partly built"], not_yet: ["not_started", "Not built yet"], untracked: ["not_started", "Build not tracked"] };
     const list = (rows, name) => (rows.length ? `<dl class="${name}">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : "");
 
@@ -380,7 +395,7 @@
       const open = d.status === "open";
       const before = chain.history[chain.history.length - 1];
       // An open question replaced word for word has only had its date moved, so say that and no more.
-      const redated = before && !before.decision && before.question === d.question && before.decide_by && d.decide_by;
+      const redated = before && !before.decision && before.question === d.question && before.decide_by && d.decide_by && before.decide_by !== d.decide_by;
       const changeBox = redated ? `<div class="change-note"><strong>Date moved</strong> from <span class="num">${midDate(before.decide_by)}</span> to <span class="num">${midDate(d.decide_by)}</span></div>`
         : before ? `<div class="change-note"><strong>${before.decision ? "Changes" : "Replaces"} ${esc(before.id)}</strong>, which ${before.decision ? `had decided: ${esc(before.decision)}` : `asked: ${esc(before.question)}`}</div>` : "";
       const reasons = [
@@ -397,14 +412,17 @@
         internal && (d.tracker_issue || d.ddrs.length) ? ["Tracker and design records", esc([d.tracker_issue, ...d.ddrs].filter(Boolean).join(", "))] : null,
       ].filter(Boolean);
       const flags = [
-        d.overdue ? lateFlag(true) : d.due_soon ? flag("ask", "Due soon") : "",
+        open && d.decide_by ? flag("ask", `${d.overdue ? "Due date" : "Decide by"} ${midDate(d.decide_by)}`) : "",
+        d.overdue ? lateFlag(true) : "",
         chain.history.some((h) => h.decision) ? flag("check", "Changed after being decided") : "",
         d.outside_deciders.length ? flag("check", "Decided outside the agreed list") : "",
+        // "Untracked" is a gap in our own records, so only the team's page says so.
         d.built && (d.built !== "untracked" || internal) ? `<span class="chip" data-status="${BUILT[d.built][0]}">${BUILT[d.built][1]}</span>` : "",
       ].join("");
       const history = chain.history.length ? `<details class="chain-history"><summary>History: ${[...chain.history, d].map((h) => esc(h.id)).join(", then ")}</summary><ol>${chain.history.map((h) =>
-        `<li><span class="record-id">${esc(h.id)}</span> ${h.decision ? `Decided: ${esc(h.decision)}` : `Asked: ${esc(h.question)}${h.decide_by ? ` Decide by <span class="num">${midDate(h.decide_by)}</span>` : ""}`}${h.decided ? `, <span class="num">${midDate(h.decided)}</span>` : ""}${h.decided_by.length ? `, by ${esc(names(h.decided_by))}` : ""}</li>`).join("")}</ol></details>` : "";
-      return `<article class="record" data-status="${esc(d.status)}" data-deciders="${esc(d.deciders.map((p) => p.name).join("|") || NOBODY)}" data-milestone="${esc(d.milestone)}">
+        `<li><span class="record-id">${esc(h.id)}</span> ${h.decision ? `Decided: ${esc(h.decision)}` : `Asked: ${esc(h.question)}${h.decide_by ? ` Decide by <span class="num">${midDate(h.decide_by)}</span>` : ""}`}${h.decided ? `, <span class="num">${midDate(h.decided)}</span>` : ""}${h.decided_by.length ? `, by ${esc(names(h.decided_by))}` : ""}${h.outside_deciders.length ? ` ${flag("check", "Outside the agreed list")}` : ""}
+          ${h.rationale ? `<span class="sub">${esc(h.rationale)}</span>` : ""}${h.evidence ? `<span class="sub">${esc(h.evidence)}</span>` : ""}</li>`).join("")}</ol></details>` : "";
+      return `<article class="record" data-status="${esc(d.status)}" data-deciders="${esc(d.deciders.map((p) => p.name).join("|") || NOBODY)}" data-milestone="${esc(d.milestone || "Not recorded")}">
         <div class="record-head"><span class="record-id">${esc(d.id)}</span><h4>${esc(d.subject)}</h4>${flags ? `<span class="chips">${flags}</span>` : ""}</div>
         <p class="record-question">${esc(d.question)}</p>${d.decision ? `<p class="decision-text">${esc(d.decision)}</p>` : ""}
         ${list(facts, "record-facts")}<div class="record-detail">${changeBox}${list(reasons, "record-reasons")}${history}</div></article>`;
@@ -414,10 +432,10 @@
       const actions = data.asks.filter((item) => item.kind !== "decision");
       const actionList = section("actions", `Actions for ${esc(client)}`, "", actions.length
         ? `<ol class="card list-card">${actions.map(askRow).join("")}</ol>` : `<div class="card empty">Nothing else is needed from ${esc(client)} right now.</div>`);
-      if (!data.cdrs.length) return `${actionList}${section("decisions", "Decisions", "", `<div class="card empty">No client decisions have been recorded yet.</div>`)}`;
+      if (!data.cdrs.length) return actionList;
 
       const s = data.cdr_summary;
-      const totals = [["Open", s.open], ["Due in the next two weeks", s.due_soon], ["Decided", s.decided], ["Changed after deciding", s.reversals]];
+      const totals = [["Open", s.open], ["Due within 2 weeks", s.due_soon], ["Decided", s.decided], ["Changed after deciding", s.reversals]];
       const nobody = data.cdrs.filter((c) => c.current.status === "open" && !c.current.deciders.length).length;
       if (nobody) totals.push(["Decider not agreed yet", nobody]);
       if (s.outside) totals.push(["Outside the agreed list", s.outside]);
@@ -436,13 +454,16 @@
         ? `<div class="done-fold">${finishedFold("settled-decisions", plural(settled.length, "settled decision", "settled decisions"), settled.map(decisionRecord).join(""))}</div>` : ""}`) : "";
 
       const deciders = [...new Set(data.cdrs.flatMap((c) => c.current.deciders.map((p) => p.name)))].sort();
-      const milestones = [...new Set(data.cdrs.map((c) => c.current.milestone).filter(Boolean))];
+      const milestones = [...new Set(data.cdrs.map((c) => c.current.milestone || "Not recorded"))];
       if (nobody) deciders.push(NOBODY);
       const select = (key, label, all, values) => (values.length > 1 ? `<label class="filter"><span>${label}</span><select data-filter="${key}"><option value="">${all}</option>${values.map((v) => `<option>${esc(v)}</option>`).join("")}</select></label>` : "");
-      const tools = `<div class="filters">${select("decider", "Who decides", "Everyone", deciders)}${select("milestone", "Holds up", "Every milestone", milestones)}
-        <button class="button" type="button" data-action="decision-detail" aria-pressed="true">Show questions only</button></div>`;
-      return `${actionList}${section("decisions", "Decisions", `What ${esc(client)} has decided, who decided it and when, and what is still open.`,
-        `${summary}${tools}<p class="card empty filter-empty" hidden>No decisions match.</p><div id="decision-list">${openGroups}${decidedGroup}</div>`)}`;
+      const tools = `<div class="filters">${select("decider", "Who decides", "Everyone", deciders)}${select("milestone", "Milestone", "Every milestone", milestones)}
+        <button class="button reset-filters" type="button" data-reset hidden>Clear filters</button>
+        <button class="button" type="button" data-action="decision-detail" aria-pressed="true">Hide details</button></div>`;
+      const jump = actions.length ? `<button type="button" class="button jump-actions" data-tab="decisions" data-goto="actions">${plural(actions.length, "action", "actions")} for ${esc(client)}${arrow}</button>` : "";
+      const note = `What ${esc(client)} has decided, and what is still open.`;
+      return section("decisions", "Decisions", note,
+        `${summary}${tools}<p class="card empty filter-empty" role="status" hidden>No decisions match. Clear a filter to see more.</p><div id="decision-list">${openGroups}${decidedGroup}</div>`, jump) + actionList;
     }
 
     // --- Risks: our own blockers, then the risks -----------------------------------------------
@@ -508,25 +529,7 @@
     function pastPanel() {
       const { history } = latest;
       const share = (p) => Math.round((p.steps_done / p.steps) * 100);
-      // One place for each week of the project, so the space left is the time left. Each column is measured
-      // against the plan as it was that week, which may have grown since.
-      // It runs from the first update if the project's start was moved after it. A week with two updates shows the later one.
-      const from = Math.min(toDay(latest.project.start), ...history.map((e) => toDay(e.as_of)));
-      const weekOf = (at) => Math.floor((at - from) / (7 * DAY));
-      const until = Math.max(toDay(latest.project.end), ...history.map((e) => toDay(e.as_of)));
-      const weeks = Array.from({ length: weekOf(until) + 1 }, (_, week) => {
-        const entry = history.find((e) => weekOf(toDay(e.as_of)) === week);
-        return { entry, day: new Date(from + week * 7 * DAY).toISOString().slice(0, 10) };
-      });
-      const columns = weeks.map(({ entry, day }, week) => {
-        const month = format(day, { month: "short" });
-        const label = `<span class="trend-date num">${format(day, { day: "numeric" })}<small>${week === 0 || month !== format(weeks[week - 1].day, { month: "short" }) ? month : "&nbsp;"}</small></span>`;
-        return entry ? `<li><span class="trend-value num">${share(entry.progress)}%</span><span class="trend-track"><span style="height:${share(entry.progress)}%"></span></span>${label}<span class="visually-hidden">${shortDate(entry.as_of)}: ${entry.progress.steps_done} of ${entry.progress.steps} steps</span></li>`
-          : `<li aria-hidden="true"><span class="trend-value">&nbsp;</span><span class="trend-track" data-empty></span>${label}</li>`;
-      }).join("");
-      const chart = history.length < 2 ? "" : section("trend", "Progress so far", "Share of the plan's steps complete at each update, by week to handover. Each date is the first day of its week.",
-        `<div class="card trend"><ol>${columns}</ol></div>`);
-
+      // Each point sits beside its report so two updates in the same week remain distinct.
       const entries = history.map((entry, index) => {
         const kinds = entry.moved ? MOVED.filter(([key]) => entry.moved[key].length) : [];
         const before = history[index + 1]?.progress;
@@ -541,14 +544,16 @@
         return `<article class="update"><div class="update-row"><h3 class="update-date">${entryName(entry)}${index === 0 ? ` <span class="chip" data-flag="plain">Latest</span>` : ""}</h3>
             <div class="update-headline"><p>${entry.headline ? esc(entry.headline) : "Headline not written yet"}</p>
               <button class="update-more" type="button" aria-expanded="false" aria-controls="moved-${index}" data-fold>${caret}<span>What moved that week</span></button></div>
-            <p class="update-progress"><span class="num">${entry.progress.steps_done} of ${entry.progress.steps} steps</span>${more > 0 ? `<span class="sub num">${more} more than last time</span>` : ""}</p>
+            <div class="update-progress"><p class="num">${entry.progress.steps_done} of ${entry.progress.steps} steps <strong>${share(entry.progress)}%</strong></p>
+              <span class="trend-track"><span style="width:${share(entry.progress)}%"></span></span>
+              ${before ? `<span class="sub num">${more ? `${Math.abs(more)} ${more > 0 ? "more" : "fewer"} complete` : "Same number of steps complete"}</span>` : ""}</div>
             <button class="button" type="button" ${here ? `data-tab="summary"` : `data-open-update="${esc(entry.id)}"`}>Open<span class="visually-hidden">: the update for ${entryName(entry)}</span></button></div>
           <div class="collapse" id="moved-${index}" data-open="false"><div><div class="update-body">${detail}</div></div></div></article>`;
       }).join("");
-      const updates = section("updates", "Past updates", history.length > 1 ? "Each week's presentation is saved here in full, as it was given. Open one to go through it again."
-        : "This is the first update. Each week's presentation will be saved here in full, on this same link.", `<div class="card updates">${entries}</div>`);
+      const updates = section("updates", "Past updates", history.length > 1 ? "Each update shows the steps completed against the plan at that date."
+        : "This is the first update. Every future update will be saved here.", `<div class="card updates"><div class="update-row list-head" aria-hidden="true"><span>Update</span><span>Headline</span><span>Progress</span><span>Presentation</span></div>${entries}</div>`);
 
-      return updates + chart;
+      return updates;
     }
 
     // --- Page --------------------------------------------------------------------------------
@@ -561,21 +566,24 @@
       ["timeline", "Timeline", timelinePanel()],
       ["progress", "Progress", progressPanel()],
       ourBlockers.length || data.risks.length ? ["risks", ourBlockers.length ? "Blockers and risks" : "Risks", risksPanel()] : null,
-      ["decisions", "Decisions and actions", decisionsPanel(), openCount],
+      ["decisions", data.cdrs.length ? "Decisions and actions" : "Actions", decisionsPanel(), openCount],
     ].filter(Boolean);
 
     const badges = [
       internal ? `<span class="mast-badge" data-kind="internal">Internal: not for ${esc(client)}</span>` : "",
-      isDraft || latest.preview ? `<span class="mast-badge" data-kind="draft">${isDraft ? "Draft" : "Preview, not published"}</span>` : "",
+      isDraft || (latest.preview && !pastId) ? `<span class="mast-badge" data-kind="draft">${isDraft ? "Draft" : "Preview, not published"}</span>` : "",
     ].join("");
-    const dated = `<span class="mast-date">Update for <strong>${longDate(update.as_of)}</strong></span>`;
+    const reportDate = full && !isDraft ? entryName(data.history[0]) : longDate(update.as_of);
+    const dated = `<span class="mast-date">Update for <strong>${reportDate}</strong></span>`;
     // One link for the whole project: every week's presentation opens from here. It is an archive, so it sits apart from the steps.
-    const archive = full ? `<button class="mast-button" type="button" data-archive>Past updates${latest.history.length > 1 ? ` <span class="num">(${latest.history.length - 1})</span>` : ""}</button>` : "";
+    const toolIcon = (path) => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const archive = full ? `<button class="mast-button" type="button" data-archive>${toolIcon("M2 3v5h5 M2.5 8a7.6 7.6 0 1 1 .5 5 M10 6v4l3 2")}Past updates${latest.history.length > 1 ? ` <span class="num">(${latest.history.length - 1})</span>` : ""}</button>` : "";
     const exportMenu = framed ? `<p>This window can't save a PDF. Open the page full screen and choose Export as PDF there, or ask the team for the PDF.</p>`
-      : `<button type="button" data-print="summary">Summary only<span>The headlines, to forward or print</span></button><button type="button" data-print="all">The whole update<span>Every tab, in order</span></button>`;
-    const exporter = full || framed ? `<button class="mast-button" type="button" popovertarget="export-menu">Export as PDF</button><div class="export-menu" id="export-menu" popover>${exportMenu}</div>`
-      : `<button class="mast-button" type="button" data-print="all">Export as PDF</button>`;
-    const stamp = latest.preview ? `Preview, built ${moment(update.published_at)}` : update.published_at ? `Published ${moment(update.published_at)}` : `Draft, not yet shared. Sources read ${moment(update.generated_at)}`;
+      : `<button type="button" data-print="summary">Summary only<span>The summary for this update</span></button><button type="button" data-print="all">The whole update<span>All steps and decision records</span></button>`;
+    const download = toolIcon("M10 2v10 M6 8l4 4 4-4 M3 12v5h14v-5");
+    const exporter = full || framed ? `<button class="mast-button" type="button" popovertarget="export-menu">${download}Export as PDF</button><div class="export-menu" id="export-menu" popover>${exportMenu}</div>`
+      : `<button class="mast-button" type="button" data-print="all">${download}Export as PDF</button>`;
+    const stamp = latest.preview && !pastId ? `Preview, built ${moment(update.published_at)}` : update.published_at ? `Published ${moment(update.published_at)}` : `Draft, not yet shared. Sources read ${moment(update.generated_at)}`;
     const linearLink = internal && data.project.linear_project_url ? `<a class="text-link" href="${esc(data.project.linear_project_url)}" target="_blank" rel="noopener">Open the project in Linear</a>` : "";
     const count = (n) => (n ? ` <span class="tab-count num">${n} open</span>` : "");
 
@@ -586,14 +594,14 @@
       </div></header>
       ${full ? `<nav class="tabbar" aria-label="Steps"><div class="tabbar-inner"><div class="tabs" role="tablist">${pages.map(([id, name, , n]) =>
         `<button class="tab" type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" data-tab="${id}">${name}${count(n)}</button>`).join("")}</div>
-        <div class="pager"><button class="pager-button" type="button" data-step="-1">${arrow}<span>Back</span></button><span class="pager-place num" aria-live="polite"></span><button class="pager-button" type="button" data-step="1"><span>Next</span>${arrow}</button></div></div></nav>` : ""}
-      ${pastId ? `<div class="past-bar"><p>This is the update for <strong>${longDate(update.as_of)}</strong>, as it was given.</p><button class="button" type="button" data-open-update="${esc(latest.history[0].id)}">Back to the latest</button></div>` : ""}
+        <div class="pager"><button class="pager-button" type="button" data-step="-1">${arrow}<span>Back</span></button><span class="pager-info">${pastId ? `<span class="pager-past">Past · ${shortDate(update.as_of)}</span>` : ""}<span class="pager-place num" aria-live="polite"></span></span><button class="pager-button" type="button" data-step="1"><span>Next</span>${arrow}</button></div></div></nav>` : ""}
+      ${pastId ? `<div class="past-bar"><p>Past update · <strong>${reportDate}</strong></p><button class="button" type="button" data-open-update="${esc(latest.history[0].id)}">Back to the latest</button></div>` : ""}
       <main>${full ? pages.map(([id, , content], index) => `<section class="tab-panel" id="panel-${id}" role="tabpanel" aria-labelledby="tab-${id}" hidden>${content}<div class="page-next">${pages[index - 1] ? `<button class="button" type="button" data-step="-1" data-back>${arrow}Back: ${pages[index - 1][1]}</button>` : ""}${pages[index + 1]
         ? `<button class="button" type="button" data-step="1">Next: ${pages[index + 1][1]}${arrow}</button>` : ""}</div></section>`).join("")
         + `<section class="tab-panel" id="panel-past" aria-label="Past updates" hidden>${pastPanel()}</section>` : `<section id="panel-brief">${briefPanel()}</section>`}</main>
       <footer class="footer"><span>${stamp}</span><span>${linearLink}</span></footer>`;
     // Every printed page says whose it is and which one it is.
-    const foot = JSON.stringify(`${client} × Unity Advisory: ${data.project.name}. Update for ${longDate(update.as_of)}`);
+    const foot = JSON.stringify(`${client} × Unity Advisory: ${data.project.name}. ${pastId ? "Past update" : "Update"} for ${reportDate}`);
     document.getElementById("page-foot").textContent = `@page { @bottom-left { content: ${foot}; } @bottom-right { content: "Page " counter(page) " of " counter(pages); } }`;
     document.title = `${client}: ${data.project.name} - ${isDraft ? "draft update" : full ? "update" : "brief"}, ${midDate(update.as_of)}`;
 
@@ -610,6 +618,10 @@
         const text = bar.querySelector(".bar-text");
         delete bar.dataset.fit;
         if (!bar.clientWidth || (bar.dataset.kind !== "leave" && text.scrollWidth <= bar.clientWidth)) return;
+        if (bar.dataset.kind === "leave" && text.scrollWidth > Math.max(bar.offsetLeft, bar.parentElement.clientWidth - bar.offsetLeft - bar.offsetWidth)) {
+          bar.dataset.fit = "above";
+          return;
+        }
         const room = bar.parentElement.clientWidth - bar.offsetLeft - bar.offsetWidth;
         bar.dataset.fit = room > text.scrollWidth + 8 ? "outside" : "outside-left";
       });
@@ -619,14 +631,17 @@
     function layoutChart() {
       const wrap = app.querySelector(".gantt-wrap");
       if (!wrap || !wrap.clientWidth) return;
+      const paper = document.querySelector(".printing-chart") !== null;
+      const fit = paper ? 300 : wrap.clientWidth - wrap.querySelector(".g-label").offsetWidth - 20;
       fitBars();
       app.querySelectorAll("[data-markers] .g-time").forEach((lane) => {
         // Rows are packed for a lane no wider than paper, and labels hang off their marker's %, so print keeps them in place.
-        const width = Math.min(lane.clientWidth, 800);
+        const width = lane.clientWidth;
         const rows = [];
         const placed = [];
         lane.querySelectorAll(".marker-label").forEach((label) => {
           const x = (Number(label.dataset.at) / 100) * width;
+          label.style.maxWidth = `${Math.min(300, Math.max(x, width - x) - 16, fit)}px`;
           const w = label.offsetWidth;
           const left = x + 12 + w > width ? x - 12 - w : x + 12;
           const from = Math.min(left, x - 9);
@@ -645,6 +660,12 @@
         lane.style.minHeight = `${tops.at(-1) + rows.at(-1).height + 10}px`;
       });
       // Week dates need about 26px each, so on a long project only every second or third is written.
+      let right = Infinity;
+      [...app.querySelectorAll(".month")].reverse().forEach((label) => {
+        label.hidden = false;
+        label.hidden = label.offsetLeft + label.offsetWidth + 5 > right;
+        if (!label.hidden) right = label.offsetLeft;
+      });
       const week = app.querySelector(".g-head .g-time").clientWidth / grid.weeks.length;
       app.querySelectorAll("[data-tick]").forEach((tick, index) => { tick.hidden = index % Math.ceil(26 / week) !== 0; });
       // A chart that fits needs no sideways scrolling, which lets its week header follow the reader down the page.
@@ -677,13 +698,23 @@
         const wrap = app.querySelector(".gantt-wrap");
         wrap.scrollLeft = app.querySelector(".today").offsetLeft - app.querySelector(".g-head .g-label").offsetWidth - 80;
       }
+      // A link from the timeline must never land on a decision hidden by an earlier filter.
+      if (goto?.startsWith("due-")) resetFilters();
+      if (goto?.startsWith("handover-")) {
+        const fold = document.getElementById(goto)?.querySelector("[data-fold]");
+        if (fold) toggle(fold, true);
+      }
+      if (goto?.startsWith("phase-")) {
+        document.getElementById(goto)?.querySelectorAll("[data-stage]").forEach((head) => toggle(head, true));
+        syncSwitch("stages", "[data-stage]");
+      }
       const target = goto && document.getElementById(goto);
       if (target) {
         target.scrollIntoView({ block: "start" });
         // The keyboard goes where the reader was taken.
         target.tabIndex = -1;
         target.focus({ preventScroll: true });
-      } else window.scrollTo(0, 0);
+      } else window.scrollTo({ top: 0, behavior: "instant" });
       try { window.history.replaceState(null, "", `#${name}`); } catch { /* A page held inside another has no address of its own; its tabs still work. */ }
     }
     function step(by, focus = false) {
@@ -704,8 +735,14 @@
     });
 
     // By who decides and by what it holds up, both at once. A group with no match is left out.
+    function resetFilters() {
+      app.querySelectorAll("[data-filter]").forEach((select) => { select.value = ""; });
+      filterDecisions({});
+    }
+
     function filterDecisions(want) {
       if (!data.cdrs?.length) return;
+      app.querySelector("[data-reset]").hidden = !(want.decider || want.milestone);
       app.querySelectorAll("#decision-list .record").forEach((record) => {
         record.hidden = !((!want.decider || record.dataset.deciders.split("|").includes(want.decider))
           && (!want.milestone || record.dataset.milestone === want.milestone));
@@ -729,12 +766,35 @@
     const SWITCHES = {
       stages: ["Show stages only", "Show every step", (on) => app.querySelectorAll("[data-stage]").forEach((head) => toggle(head, on))],
       "chart-groups": ["Show phases only", "Show every stage", (on) => app.querySelectorAll("[data-chart-group]").forEach((head) => toggle(head, on))],
-      "decision-detail": ["Show questions only", "Show the detail", (on) => { app.querySelector("#decision-list").dataset.detail = String(on); }],
+      "decision-detail": ["Hide details", "Show details", (on) => { app.querySelector("#decision-list").dataset.detail = String(on); }],
     };
 
+    function syncSwitch(action, selector) {
+      const button = app.querySelector(`[data-action="${action}"]`);
+      if (!button) return;
+      const all = !app.querySelector(`${selector}[aria-expanded="false"]`);
+      button.setAttribute("aria-pressed", String(all));
+      button.textContent = SWITCHES[action][all ? 0 : 1];
+    }
+
     listen(app, "click", (event) => {
+      if (event.target.closest("[data-reset]")) {
+        resetFilters();
+        app.querySelector("[data-filter]")?.focus({ preventScroll: true });
+        return;
+      }
+      const row = event.target.closest(".update-row");
+      if (row && !event.target.closest("button") && window.getSelection().isCollapsed) {
+        row.querySelector(".button")?.click();
+        return;
+      }
       const tab = event.target.closest("[data-tab]");
-      if (tab) { event.preventDefault(); show(tab.dataset.tab, { focus: !tab.dataset.goto, goto: tab.dataset.goto }); return; }
+      if (tab) {
+        event.preventDefault();
+        if (tab.classList.contains("list-more") && tab.dataset.tab === "decisions") resetFilters();
+        show(tab.dataset.tab, { focus: !tab.dataset.goto, goto: tab.dataset.goto });
+        return;
+      }
       const stepper = event.target.closest("[data-step]");
       if (stepper) { step(Number(stepper.dataset.step)); return; }
       if (event.target.closest("[data-archive]")) { show(current === "past" ? "summary" : "past"); return; }
@@ -752,9 +812,14 @@
         return;
       }
       // A phase's whole band on the chart folds it, not only its name.
-      const target = event.target.closest("[data-fold], [data-action]") ?? event.target.closest(".g-group")?.querySelector("[data-fold]");
-      if (!target || event.target.closest("a.issue-link")) return;
-      if (!target.dataset.action) { toggle(target, target.getAttribute("aria-expanded") !== "true"); return; }
+      const target = event.target.closest("[data-fold], [data-action]") ?? event.target.closest(".g-group, .stage")?.querySelector("[data-fold]");
+      if (!target || event.target.closest("a.issue-link") || (!event.target.closest("button") && !window.getSelection().isCollapsed)) return;
+      if (!target.dataset.action) {
+        toggle(target, target.getAttribute("aria-expanded") !== "true");
+        if (target.matches("[data-stage]")) syncSwitch("stages", "[data-stage]");
+        if (target.matches("[data-chart-group]")) syncSwitch("chart-groups", "[data-chart-group]");
+        return;
+      }
       const [shown, hidden, apply] = SWITCHES[target.dataset.action];
       const on = target.getAttribute("aria-pressed") !== "true";
       target.setAttribute("aria-pressed", String(on));
@@ -775,19 +840,32 @@
 
     // Paper shows everything, whatever is filtered or folded on screen. The chart can only be laid out while
     // it is on screen, so its tab is brought in first and put back after.
+    let closedHistory = [];
     listen(window, "beforeprint", () => {
+      closedHistory = [...app.querySelectorAll("details:not([open])")];
+      closedHistory.forEach((detail) => { detail.open = true; });
       filterDecisions({});
       const timeline = app.querySelector("#panel-timeline");
+      // Use the printable chart width for measuring dates, even when exporting from a phone.
       if (!timeline) return;
       timeline.hidden = false;
+      timeline.classList.add("printing-chart");
       layoutChart();
     });
     listen(window, "afterprint", () => {
+      closedHistory.forEach((detail) => { detail.open = false; });
       delete document.documentElement.dataset.printing;
       app.querySelector("[data-filter]")?.dispatchEvent(new Event("change", { bubbles: true }));
+      app.querySelector("#panel-timeline")?.classList.remove("printing-chart");
       tabs.forEach((tab) => { document.getElementById(tab.getAttribute("aria-controls")).hidden = tab.dataset.tab !== current; });
       layoutChart();
     });
+    if (full) {
+      const nav = app.querySelector(".tabbar");
+      const height = new ResizeObserver(() => document.documentElement.style.setProperty("--nav-height", `${nav.offsetHeight}px`));
+      height.observe(nav);
+      drawn.signal.addEventListener("abort", () => height.disconnect());
+    }
     let resizeTimer;
     listen(window, "resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(layoutChart, 120); });
     // Labels are measured in the brand font, so they are placed again once it has loaded.

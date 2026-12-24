@@ -21,7 +21,7 @@ Audience = Literal["internal", "client"]
 _DUE_SOON_DAYS = 14
 # How many dates and asks the summary lists; the rest are counted, and shown in full on their own tabs.
 _SUMMARY_ITEMS = 6
-_BRIEF_ITEMS = 3
+_BRIEF_ITEMS = 4
 _CHANGED_KEYS = ("completed", "started", "blocked", "unblocked", "went_back", "replanned", "added")
 
 
@@ -46,12 +46,34 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
 
 
 def brief_view(view: dict[str, Any]) -> dict[str, Any]:
-    """The brief's data: what it shows and nothing else, since its reader may not be given the rest."""
-    summary = dict(view["summary"])
-    for key in ("coming_up", "asks"):
-        summary[f"{key}_more"] += len(summary[key][_BRIEF_ITEMS:])
-        summary[key] = summary[key][:_BRIEF_ITEMS]
-    return {key: view[key] for key in ("audience", "preview", "project", "update")} | {"page": "brief", "summary": summary}
+    """Only visible fields. Count the outcomes here so no step text reaches the one-pager."""
+    phases = []
+    for group in view["groups"]:
+        stages = []
+        for task in group["tasks"]:
+            steps = task["subtasks"]
+            stages.append({
+                "name": task["name"], "status": task["status"],
+                "done": sum(step["status"] == "completed" for step in steps), "total": len(steps),
+            })
+        phases.append({"name": group["name"], "stages": stages})
+
+    asks = []
+    for item in view["asks"][:_BRIEF_ITEMS]:
+        request = {key: item[key] for key in ("kind", "name", "date", "when")}
+        # The heading already names the client. Keep individual owners and teams.
+        if item["who"] and item["who"] != view["project"]["client"]:
+            request["who"] = item["who"]
+        asks.append(request)
+
+    return {
+        "page": "brief", "preview": view["preview"],
+        "project": {key: view["project"][key] for key in ("name", "client")},
+        "update": {key: view["update"][key] for key in ("headline", "as_of", "week", "weeks")},
+        "phases": phases,
+        "asks": asks,
+        "ask_count": len(view["asks"]),
+    }
 
 
 def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Snapshot]],
@@ -178,13 +200,13 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
     cdrs += sorted((ch for ch in chains if ch["current"]["status"] == "decided"),
                    key=lambda ch: ch["current"]["decided"], reverse=True)
     heads = [ch["current"] for ch in cdrs]
-    decisions = {row["id"]: row["decision"] for row in records["cdrs"]}
+    decided = {row["id"]: row["decision"] for row in records["cdrs"]}
     cdr_summary = {
         "open": sum(row["status"] == "open" for row in heads),
         "due_soon": sum(row["due_soon"] for row in heads),
         "decided": sum(row["status"] == "decided" for row in heads),
         # Only a change to something already decided: a new row that moves an open question's date reverses nothing.
-        "reversals": sum(bool(row["supersedes"] and decisions[row["supersedes"]]) for row in records["cdrs"]),
+        "reversals": sum(bool(row["supersedes"] and decided[row["supersedes"]]) for row in records["cdrs"]),
         "outside": sum(row["status"] == "decided" and bool(row["outside_deciders"]) for row in heads),
     }
 
@@ -218,7 +240,10 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
     leave = [entry | {"clashes": clashes(entry)} for entry in sorted(current["leave"], key=lambda e: e["start"])]
 
     # The chart spans the engagement and every key date, open decision and leave it shows.
-    shown = [project["start"], project["end"]]
+    shown = [project["start"], project["end"], current["as_of"]]
+    shown += [d["due"] for d in deliverables if d["due"]]
+    shown += [task["changes"][0][key] for task in tasks_by_id.values() if task.get("changes")
+              for key in ("start_was", "end_was")]
     shown += [k[key] for k in key_dates for key in ("planned_on", "deliver_on", "review_by") if k[key]]
     shown += [row["decide_by"] for row in heads if row["status"] == "open" and row["decide_by"]]
     shown += [entry[key] for entry in leave for key in ("start", "end")]
@@ -230,6 +255,11 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
     questions = [{"id": q["id"], "question": q["question"], "answer_owner": q.get("answer_owner"),
                   "unlocks": q.get("unlocks")} for q in current["questions"]]
     asks = _asks([blocker_view(b) for b in blockers if b["side"] == "client"], key_dates, heads, deliverables, questions)
+
+    summary = _summary(groups, milestones, key_dates, deliverables, heads, asks, as_of)
+    summary["moved"] = any(since.values())
+    summary["progress"] = _progress(now)
+    summary["previous_progress"] = _progress(previous) if previous else None
 
     view: dict[str, Any] = {
         "page": "full", "preview": False,
@@ -244,7 +274,7 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
             # Weeks of the engagement, counted from its first day, as the client was told the length.
             "week": (as_of - start).days // 7 + 1, "weeks": (end - start).days // 7 + 1,
         },
-        "summary": _summary(groups, milestones, key_dates, deliverables, heads, asks, as_of) | {"moved": any(since.values())},
+        "summary": summary,
         "grid": grid,
         "groups": groups,
         "milestones": milestones,
@@ -333,7 +363,7 @@ def _summary(groups: list[dict[str, Any]], milestones: list[dict[str, Any]], key
                    "under_way": sum(t["status"] == "in_progress" for t in stages),
                    "blocked": sum(t["status"] == "blocked" for t in stages), "late": sum(t["late"] for t in stages)},
         "next_milestone": {key: upcoming[key] for key in ("name", "detail", "date", "when")} if upcoming else None,
-        "decisions": {"open": len(open_decisions), "overdue": sum(d["overdue"] for d in open_decisions),
+        "decisions": {"recorded": len(decisions), "open": len(open_decisions), "overdue": sum(d["overdue"] for d in open_decisions),
                       "next_due": due[0] if due else None, "due_then": due.count(due[0]) if due else 0},
         "late": late, "coming_up": ahead[:_SUMMARY_ITEMS], "coming_up_more": len(ahead[_SUMMARY_ITEMS:]),
         "asks": asks[:_SUMMARY_ITEMS], "asks_more": len(asks[_SUMMARY_ITEMS:]),

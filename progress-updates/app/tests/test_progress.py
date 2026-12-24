@@ -175,6 +175,28 @@ class CheckTest(FolderTest):
         self.assertEqual(first["plan"]["groups"][1]["tasks"][0]["end"], "2027-03-12")
 
 
+    def test_a_rule_made_later_never_locks_a_published_update(self) -> None:
+        first = self.folder.publications()[0][0]
+        self.edit(f"updates/published/{first}.json", lambda d: d.update({"headline": "See BA-31"}))
+        self.folder.check()
+
+    def test_other_trackers_and_costs_are_asked_about_and_not_refused(self) -> None:
+        for word in ("TEAM-123", "£50k", "GBP 2,500", "300 USD"):
+            self.edit("updates/draft.json", lambda d, word=word: d.update({"headline": f"Review {word}"}))
+            self.folder.check()
+            self.assertIn(f"updates/draft.json.headline says {word}: is the client meant to read it?", self.folder.to_confirm())
+
+    def test_a_status_nobody_has_looked_at_again_is_asked_about(self) -> None:
+        asked = [note.split(":")[0] for note in self.folder.to_confirm()]
+        self.assertEqual(asked, ["First screen designs", "Test accounts for the booking system", "Early testers named"])
+        fresh = {"status": "in_progress", "reason": "Two of three named", "since": "2027-02-04"}
+        self.edit("updates/draft.json", lambda d: d["overrides"].update({"testers-named": fresh}))
+        self.assertNotIn("Early testers named", " ".join(self.folder.to_confirm()))
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            main(["check", str(self.folder.root)])
+        self.assertIn("Confirm with the person running this before it is published:\n  First screen designs", said.getvalue())
+
     def test_internal_references_are_refused_in_words_the_client_reads(self) -> None:
         def leak(d: dict[str, Any]) -> None:
             d["headline"] = "Accounts arrived, see BA-77."
@@ -430,7 +452,7 @@ class ViewTest(FolderTest):
         self.assertEqual([(p["name"], p["status"], p["start"], p["end"]) for p in summary["phases"]],
                          [("Data", "completed", "2027-01-04", "2027-01-29"), ("Assistant", "in_progress", "2027-01-18", "2027-04-09")])
         self.assertEqual(summary["next_milestone"]["name"], "Release 1")
-        self.assertEqual(summary["decisions"], {"open": 2, "overdue": 1, "next_due": "2027-02-12", "due_then": 1})
+        self.assertEqual(summary["decisions"], {"recorded": 4, "open": 2, "overdue": 1, "next_due": "2027-02-12", "due_then": 1})
         self.assertEqual([(item["kind"], item["date"]) for item in summary["coming_up"]], [
             ("key_date", "2027-02-26"), ("milestone", "2027-03-15"), ("key_date", "2027-03-19"), ("stage", "2027-03-26"),
             ("stage", "2027-04-09"), ("milestone", "2027-04-30")])
@@ -474,11 +496,21 @@ class ViewTest(FolderTest):
     def test_the_brief_holds_only_what_it_shows(self) -> None:
         full = build_view(self.folder, "client")
         brief = brief_view(full)
-        self.assertEqual(set(brief), {"page", "audience", "preview", "project", "update", "summary"})
-        for key in ("coming_up", "asks"):
-            self.assertEqual(brief["summary"][key], full["summary"][key][:3])
-            self.assertEqual(len(brief["summary"][key]) + brief["summary"][f"{key}_more"],
-                             len(full["summary"][key]) + full["summary"][f"{key}_more"])
+        self.assertEqual(set(brief), {"page", "preview", "project", "update", "phases", "asks", "ask_count"})
+        self.assertEqual(set(brief["project"]), {"client", "name"})
+        self.assertEqual(set(brief["update"]), {"headline", "as_of", "week", "weeks"})
+        self.assertEqual(brief["ask_count"], len(full["asks"]))
+        self.assertEqual([a["name"] for a in brief["asks"]], [a["name"] for a in full["asks"][:4]])
+        for ask in brief["asks"]:
+            self.assertLessEqual(set(ask), {"kind", "name", "date", "when", "who"})
+        for group, phase in zip(full["groups"], brief["phases"], strict=True):
+            self.assertEqual(set(phase), {"name", "stages"})
+            self.assertEqual(phase["name"], group["name"])
+            for task, stage in zip(group["tasks"], phase["stages"], strict=True):
+                self.assertEqual(stage, {
+                    "name": task["name"], "status": task["status"], "total": len(task["subtasks"]),
+                    "done": sum(step["status"] == "completed" for step in task["subtasks"]),
+                })
         text = json.dumps(brief)
         for absent in ("Map each field the assistant needs", "20270108T150000Z", "Dates, rooms and prices only."):
             self.assertNotIn(absent, text)
@@ -824,6 +856,14 @@ class PageTest(FolderTest):
     def test_the_page_carries_the_brand_fonts(self) -> None:
         page = render(build_view(self.folder, "internal"), self.fonts())
         self.assertIn('font-family: "UA Saans"; src: url(data:font/ttf;base64,', page)
+
+    def test_the_brief_includes_only_the_standalone_renderer(self) -> None:
+        page = render(brief_view(build_view(self.folder, "client")), self.fonts())
+        self.assertIn('class="tile"', page)
+        self.assertIn("Export as PDF", page)
+        for hidden in ("Past updates", "data-tab", "data-step", "<nav", "<details", "subtasks",
+                       "linear.app", "BA-1", "override", "tracker_issue", "ddrs", "cdrs", "gantt"):
+            self.assertNotIn(hidden, page)
 
     def test_both_pages_are_written_once_an_update_is_published(self) -> None:
         written, problems = write_pages(self.folder, self.root / "pages", self.fonts())
