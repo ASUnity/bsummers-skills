@@ -92,7 +92,7 @@ h3 { font-size: var(--title); line-height: 1.28; }
   .all-open .board { grid-template-columns: minmax(0, 1fr); gap: var(--group); }
   .all-open .plan { align-items: start; gap: 10px; }
   .all-open.all-open .phase { display: block; break-inside: avoid; }
-  .all-open.all-open .phase .band { flex-direction: row; align-items: center; justify-content: space-between; padding: 7px 12px; }
+  .all-open.all-open .phase .band { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 1px; padding: 6px 12px; }
   .all-open .tiles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: start; }
   .all-open .column { display: grid; gap: var(--gap); }
   .all-open aside ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
