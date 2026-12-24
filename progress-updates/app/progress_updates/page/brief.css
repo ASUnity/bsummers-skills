@@ -117,14 +117,18 @@ aside li p { font-size: 15px; line-height: 1.4; font-weight: 600; margin-top: 5p
 }
 @media screen and (max-width: 700px) {
   :root, .dense { --pad: 10px; --title: 14px; --meta: 12px; --group: 14px; --gutter: 14px; }
-  .tile { flex-basis: 185px; }
+  .tile { flex-basis: 162px; padding-inline: 8px; }
+  .state { font-size: 11.5px; }
+  header .wrap { gap: 8px 12px; }
+  .preview { order: -1; }
+  header .wrap:has(.preview) h1 { order: -2; }
   .client { width: 100%; border: 0; padding: 0; }
   time { margin-left: 0; font-size: 14px; }
   button { margin-left: auto; }
   .intro { padding-block: 16px; }
   .headline { font-size: 21px; }
   .totals { font-size: 14px; }
-  .band, .dense .phase .band { align-items: start; flex-wrap: wrap; }
+  .band, .dense .phase .band { align-items: center; flex-wrap: wrap; }
 }
 @page { size: A4 landscape; margin: 9mm; }
 @media print {
