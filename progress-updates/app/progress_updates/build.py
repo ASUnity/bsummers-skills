@@ -54,11 +54,13 @@ def render(view: dict[str, Any], fonts: Path) -> str:
     # Every "<" in the embedded JSON becomes <, so no text in the data can open or close a tag.
     data = json.dumps(view, ensure_ascii=False).replace("<", "\\u003c")
     title = f"{view['project']['client']}: {view['project']['name']} - progress"
+    # The one-pager has its own renderer. No presentation controls or detail views ship with it.
+    layout = "brief" if view["page"] == "brief" else "page"
     slots = {
         "title": title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"),
         "data": data,
-        "style": font_faces(fonts) + (_PAGE / "page.css").read_text(encoding="utf-8"),
-        "script": (_PAGE / "page.js").read_text(encoding="utf-8"),
+        "style": font_faces(fonts) + (_PAGE / f"{layout}.css").read_text(encoding="utf-8"),
+        "script": (_PAGE / f"{layout}.js").read_text(encoding="utf-8"),
     }
     # The code's notes are for whoever changes it, not for a client who views the page's source.
     for slot in ("style", "script"):

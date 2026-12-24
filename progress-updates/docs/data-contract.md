@@ -264,8 +264,10 @@ Every status shows as words beside its colour.
 
 - **client**: the latest published update only. It is built from published data, so an unfinished
   draft never stops it.
-- **brief**: one screen for someone with a minute: the headline, the figures, where each phase stands,
-  what changed, and the first three dates ahead and asks. Its data holds nothing else.
+- **brief** shows the project, client, reporting date, headline and week. Each phase contains only
+  its name and stages. Each stage carries its name, status, completed step count and total step count.
+  The first four requests follow the published priority order, with an overall request count.
+  The page includes no outcome text, history, decision register or links to other views.
 - **internal**: the draft if there is one, otherwise the latest published update. It adds Linear
   links, an "Internal" and a "Draft" marker, and the reason for every status the team set by hand.
   An unfinished draft stops this page, and `build` lists why.

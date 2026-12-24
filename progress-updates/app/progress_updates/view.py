@@ -21,7 +21,7 @@ Audience = Literal["internal", "client"]
 _DUE_SOON_DAYS = 14
 # How many dates and asks the summary lists; the rest are counted, and shown in full on their own tabs.
 _SUMMARY_ITEMS = 6
-_BRIEF_ITEMS = 3
+_BRIEF_ITEMS = 4
 _CHANGED_KEYS = ("completed", "started", "blocked", "unblocked", "went_back", "replanned", "added")
 
 
@@ -46,26 +46,33 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
 
 
 def brief_view(view: dict[str, Any]) -> dict[str, Any]:
-    """The brief's data: what it shows and nothing else, since its reader may not be given the rest."""
-    summary = dict(view["summary"])
-    for key in ("coming_up", "asks"):
-        summary[f"{key}_more"] += len(summary[key][_BRIEF_ITEMS:])
-        summary[key] = summary[key][:_BRIEF_ITEMS]
-    # The previous step count is shown only when no headline changes were supplied.
-    summary.pop("moved")
-    for key in ("progress", "previous_progress"):
-        if view["update"]["changes"]:
-            summary.pop(key)
-        elif summary[key]:
-            summary[key] = {name: summary[key][name] for name in ("steps", "steps_done")}
-    # Don't send the explanations behind a headline or action to a brief-only reader.
-    summary["asks"] = [{key: item[key] for key in ("kind", "name", "date", "who", "late", "when")}
-                       for item in summary["asks"]]
-    summary["phases"] = [{key: phase[key] for key in ("name", "status", "stages", "late")}
-                         for phase in summary["phases"]]
-    update = view["update"] | {"changes": [{"summary": c["summary"]} for c in view["update"]["changes"]]}
-    return {key: view[key] for key in ("audience", "preview", "project")} | {
-        "page": "brief", "summary": summary, "update": update,
+    """Only visible fields. Count the outcomes here so no step text reaches the one-pager."""
+    phases = []
+    for group in view["groups"]:
+        stages = []
+        for task in group["tasks"]:
+            steps = task["subtasks"]
+            stages.append({
+                "name": task["name"], "status": task["status"],
+                "done": sum(step["status"] == "completed" for step in steps), "total": len(steps),
+            })
+        phases.append({"name": group["name"], "stages": stages})
+
+    asks = []
+    for item in view["asks"][:_BRIEF_ITEMS]:
+        request = {key: item[key] for key in ("kind", "name", "date", "when")}
+        # The heading already names the client. Keep individual owners and teams.
+        if item["who"] and item["who"] != view["project"]["client"]:
+            request["who"] = item["who"]
+        asks.append(request)
+
+    return {
+        "page": "brief", "preview": view["preview"],
+        "project": {key: view["project"][key] for key in ("name", "client")},
+        "update": {key: view["update"][key] for key in ("headline", "as_of", "week", "weeks")},
+        "phases": phases,
+        "asks": asks,
+        "ask_count": len(view["asks"]),
     }
 
 

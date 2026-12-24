@@ -34,9 +34,9 @@ Every status is written in words as well as its colour.
 
 - The **client** page shows the latest published update. Issue IDs, Linear links and the reasons a
   status was set by hand are left out of the page and its data.
-- The **brief** is a page of its own for someone with a minute: the headline, the figures, the phases,
-  what changed, and the next three dates and asks, on one screen and one side of A4. Nothing on it
-  opens, and nothing else is in its data.
+- The **brief** is a one-page delivery plan. Each phase groups small boxes showing each stage's
+  name, status and completed step count. Up to four client requests sit beside the plan. Only
+  PDF export is interactive. The brief includes no step descriptions or presentation data.
 - The **internal** page shows this week's draft, links every step to its Linear issues, and says why
   any status was set by hand.
 

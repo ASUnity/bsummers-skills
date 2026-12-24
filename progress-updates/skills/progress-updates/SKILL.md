@@ -47,8 +47,9 @@ after every edit. Never edit a file in `updates/published/`.
 - **Approve or publish:** Publish. Do not refresh first.
 - **Present to the client:** `build`, then open the client page. The internal page shows drafts and
   Linear links, so it is for the team only. Nothing is read or changed.
-- **Give someone the headlines only:** the brief. It is a page of its own, one screen long, whose data
-  holds only what it shows, so its reader has nothing else to open. `--pdf` puts it on one side of A4.
+- **Give someone the one-page plan.** Use the brief. Check all phase boxes, stage names, statuses,
+  counts and the short client list at 1440 × 900 and 1140 × 700. Nothing expands. Check the
+  `--pdf` output fits one landscape A4 page.
 - **See an earlier week:** this week's client or internal page. **Past updates** in its header opens
   every week's presentation as it was given, so an old page is never rebuilt or sent again.
 - **Open for the team:** `build`, then open the internal page.

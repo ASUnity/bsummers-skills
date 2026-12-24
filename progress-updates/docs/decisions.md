@@ -92,7 +92,9 @@ alternatives.
 
 15. **The brief is a separate file, not a setting.** It is for a reader who should not open the rest.
     Hiding steps would leave everything readable in the page's source, so the brief is built with only
-    the data it shows. It is shorter than the Summary step on purpose: one screen, three of each list.
+    the data it shows. Its own renderer follows the original delivery plan. Stage boxes retain status
+    and counts, and omit individual outcomes. Phase headings sit beside the stages on dense plans
+    to leave room for the short client list and fit a single screen and landscape A4 sheet.
 
 16. **Export uses the browser's own printing, with ready-made PDFs beside it.** No library is needed and
     the text stays selectable. Unity OS's frame does not allow printing or downloads, so the button
