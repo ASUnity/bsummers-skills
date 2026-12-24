@@ -268,9 +268,9 @@ Every status shows as words beside its colour.
 - **client**: the latest published update only. It is built from published data, so an unfinished
   draft or plan never stops it.
 - **brief** shows the project, client, reporting date, headline and week. Each phase contains only
-  its name and stages. Each stage carries its name, status, completed step count and total step count.
+  its name and stages. Each stage carries its name, its status and its steps' names and states, which stay folded until opened.
   The first four requests follow the published priority order, with an overall request count.
-  The page includes no outcome text, history, decision register or links to other views.
+  The page includes no summaries, dates of stages, history, decision register or links to other views.
   The client page holds a copy, without the fonts, that its **One-page version** button opens.
 - **internal**: the draft if there is one, otherwise the latest published update. It adds Linear
   links, an "Internal" and a "Draft" marker, and the reason for every status the team set by hand.
