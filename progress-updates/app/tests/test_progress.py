@@ -91,6 +91,28 @@ class CheckTest(FolderTest):
         self.edit("updates/draft.json", lambda d: d["overrides"].update({"no-such-item": override}))
         self.assertIn("overrides.no-such-item: is not a sub-task", self.problems())
 
+    def test_a_project_without_linear_sets_every_status_by_hand(self) -> None:
+        for key in ("linear_workspace_url", "linear_project_url"):
+            self.edit("project.json", lambda p, key=key: p.pop(key))
+        self.assertIn("names Linear issues, but project.json has no linear_workspace_url", self.problems())
+        for path in (self.folder.root / "updates" / "published").glob("*.json"):
+            path.unlink()
+
+        def no_issues(plan: dict[str, Any]) -> None:
+            for item in [s for g in plan["groups"] for t in g["tasks"] for s in t["subtasks"]] + plan["deliverables"]:
+                item["issues"] = []
+
+        self.edit("plan.json", no_issues)
+        items = ("list-sources", "field-map", "answer-rules", "answer-tests", "data-map")
+        said = {"status": "completed", "reason": "Confirmed in the weekly questions", "since": "2027-02-05"}
+        self.edit("updates/draft.json", lambda d: d.update(
+            {"compared_to": None, "issue_states": {}, "overrides": d["overrides"] | dict.fromkeys(items, said)}))
+        self.folder.publish(NOW)
+        for audience in ("client", "internal"):
+            view = build_view(self.folder, audience)
+            self.assertEqual(view["groups"][0]["tasks"][0]["status"], "completed")
+        self.assertIsNone(view["project"]["linear_project_url"])
+
     def test_plan_dates_must_be_ordered_and_inside_the_engagement(self) -> None:
         def break_dates(plan: dict[str, Any]) -> None:
             plan["groups"][0]["tasks"][0]["end"] = "2027-01-01"

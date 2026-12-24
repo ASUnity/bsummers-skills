@@ -10,6 +10,7 @@ holds a snapshot of the project's registers (see "The registers").
 docs/progress/
 ├── project.json          # settings: name, client, dates, Linear and Folio addresses
 ├── plan.json             # the approved plan: groups, tasks, sub-tasks, milestones, deliverables
+├── sources.md            # where this project's facts are found, for whoever runs the update; the command never reads it
 └── updates/
     ├── draft.json        # this week's update, edited until it is published
     └── published/
@@ -31,8 +32,8 @@ before, and it lists every problem in the first stage that has any.
 | `name` | The client-facing project name, such as "Booking assistant" |
 | `client` | The client's name as the page shows it, such as "Harbour & Vale" |
 | `start`, `end` | The engagement's first day and its handover date. The plan's week grid runs between them. |
-| `linear_workspace_url` | Issue links are built as `<this>/issue/<ID>`. Internal page only. |
-| `linear_project_url` | Internal page only |
+| `linear_workspace_url` | Optional. Issue links are built as `<this>/issue/<ID>`. Internal page only. A project not tracked in Linear leaves it out; its plan then names no issues, and every status is set by hand as an override |
+| `linear_project_url` | Optional. Internal page only |
 | `folio` | Optional. `internal_page_id`, `client_page_id` and `brief_page_id`, once the Folio pages exist |
 
 ## plan.json: the approved plan

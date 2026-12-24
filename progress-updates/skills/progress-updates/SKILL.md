@@ -12,6 +12,9 @@ advancing and dates moving only with a recorded reason. Refreshes that rebuilt t
 Linear issue titles have dropped agreed items, reordered stages and reworded things, so the plan
 belongs to the team and a refresh only works out where it stands.
 
+**Any project, any team.** Nothing here is about one project. Each project has one small folder of its own,
+which Setup writes with the user the first time; nobody fills in a template by hand.
+
 **The folder.** Each project keeps its data in its own repository, in `docs/progress/` unless its
 `CLAUDE.md` names another folder. [../../docs/data-contract.md](../../docs/data-contract.md) defines
 every file. Read it before the first step of any run.
@@ -55,15 +58,23 @@ after every edit. Never edit a file in `updates/published/`.
 - **Change Linear:** only the exact change the user gave, or one they confirmed in the grilling.
 
 Load the `grilling` skill (from the mattpocock-skills plugin) for Setup and for every weekly
-update. Ask everything in one numbered round, each question with a recommended answer, after all
-the reading is finished.
+update; if it is not installed, carry on without it. Ask everything in one numbered round, each question with a
+recommended answer, after all the reading is finished.
+
+**On a machine's first run,** check what is there and say in one short list what is missing and what it costs:
+`uv` and the brand fonts are needed; Google Chrome or Edge only for PDFs; the connectors (Linear, Microsoft 365,
+Notion, Folio) only for the sources and the upload that use them.
 
 ## Setup
 
 1. **Find the sources of the agreed plan:** the engagement letter, the latest steering committee
-   deck, the project's Linear milestones and their target dates, and the project's `CLAUDE.md` for
+   deck, the project's tracker milestones and their target dates, and the project's `CLAUDE.md` for
    the client's names and terms.
-2. **Write `project.json`.** The start date is the kick-off; the end date is handover.
+2. **Write `project.json`.** The start date is the kick-off; the end date is handover. Leave out the two
+   Linear addresses when the project is not tracked there.
+   **Write `sources.md`** beside it from one question: where does this project keep its work, code, decisions,
+   meetings, client emails and chats, and documents? One line each, with the address, project, channel or people
+   to look for, and "none" where there is none. No secrets. Every weekly run reads it first, so nobody is asked again.
 3. **Propose the plan** in one grilling round, then save `plan.json` once it is approved.
    - **Groups and tasks** follow the plan the client was shown, in its order and wording, with its
      dates. A date agreed only roughly ("mid-March") gets a `when` and the date it stands for.
@@ -72,7 +83,8 @@ the reading is finished.
    - **Sub-tasks** are what each task is made of, named for a client reader. Linear issues are
      grouped by subject; a sub-task is one subject under its client-facing name, never an issue
      title. Map each sub-task to the issues that prove it. Work with no issues yet gets an override
-     ("Planned; not yet in Linear") in the first update.
+     ("Planned; not yet in Linear") in the first update. A project with no Linear gives every sub-task and
+     deliverable an empty `issues` list and an override.
    - **Milestones** are the releases, stage gates and handover.
    - **Deliverables** are what each side hands over, with due dates. Anything the client supplies,
      builds, approves or sends is a client deliverable with its owner, never a task in the plan.
@@ -88,9 +100,9 @@ the reading is finished.
 1. **Start** the draft with `start --as-of <steering committee date>`. It carries the last update's
    blockers, risks, questions, overrides and current leave forward for the grilling to confirm or clear. If a draft
    already exists, carry on with it: read the sources again and re-run `tick`.
-2. **Read the sources** as [references/sources.md](references/sources.md) describes: every Linear
-   issue the plan names, the main branch since the last update, and the meetings since the last
-   update. Read everything before asking anything.
+2. **Read the sources** the project's `sources.md` names, as [references/sources.md](references/sources.md)
+   describes: the tracker, the code, and the meetings, emails and chats since the last update. Read
+   everything before asking anything. With no source to read, go straight to the grilling.
 3. **Read the records.** Fetch the client decision register (`docs/cdr/register.csv`), the key dates
    register (`docs/cdr/key_dates.csv`) and the DDR register (`docs/ddr/register.csv`) from the
    branch that holds the project's records to files outside the folder, for example
@@ -102,7 +114,8 @@ the reading is finished.
    claim. `records` refuses a malformed row, and a register that has lost a decision, a key date or a
    date first agreed that an earlier update showed: report either to the user, since only the skill
    that writes the register may fix it. Tell them too about any DDR it says is not in the register.
-4. **Tick.** Write `{issue: state type}` for every issue the plan names to a file outside the folder
+4. **Tick** (only for a project in Linear; otherwise ask about every step not yet complete in the grilling, grouped by
+   stage, and record each answer as an override). Write `{issue: state type}` for every issue the plan names to a file outside the folder
    and run `tick`. It refuses a plan issue with no state: fetch that issue rather than guess. An issue
    Linear cannot find, or shows as trashed, goes in as `deleted`. `tick` prints notes for the
    grilling: deleted issues to remove from the plan, overrides whose issues have moved or now disagree
@@ -182,6 +195,6 @@ Only after the user approves the draft they have seen:
    internal page for the team, then the client page (and the brief, if anyone is to have only that) into Unity OS, through its MCP when it is
    connected and through the portal link otherwise. Anything sent to the client goes only on the
    user's go.
-3. Commit the folder in the project's repository on a branch named `progress/<as_of>`, following the
+3. If the folder is in a repository, commit it on a branch named `progress/<as_of>`, following the
    repository's own rules, once the page IDs are in `project.json`. If the pages do not go online in
    this run, commit without them and again when they do. Never push without the user's go.

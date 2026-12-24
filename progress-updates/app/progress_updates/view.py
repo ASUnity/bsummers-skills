@@ -67,7 +67,8 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
         project = project | current["project"]
     as_of = date.fromisoformat(current["as_of"])
     start, end = date.fromisoformat(project["start"]), date.fromisoformat(project["end"])
-    workspace = project["linear_workspace_url"].rstrip("/")
+    # Left out by a project that is not tracked in Linear, whose plan then names no issues to link.
+    workspace = project.get("linear_workspace_url", "").rstrip("/")
     blockers = current["blockers"]
     tasks_by_id = {t["id"]: t for g in now.plan["groups"] for t in g["tasks"]}
 
@@ -259,7 +260,7 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
         "drift": drift(now.plan),
     }
     if internal:
-        view["project"]["linear_project_url"] = project["linear_project_url"]
+        view["project"]["linear_project_url"] = project.get("linear_project_url")
     return view
 
 

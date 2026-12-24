@@ -60,11 +60,25 @@ progress-updates check │ start │ records │ tick │ moved │ build │ pu
 - [`skills/progress-updates/SKILL.md`](skills/progress-updates/SKILL.md) is what the agent follows.
 - [`docs/decisions.md`](docs/decisions.md) records why it is built this way.
 
-## Install on a machine
+## Set up
 
-[uv](https://docs.astral.sh/uv/) and Python 3.13; the app has no dependencies, and `uv` makes its
-environment on first use. `build` also needs Unity's brand fonts, from the Unity Credentials plugin. The skill also uses the Linear, Microsoft 365, Notion and Unity
-Folio connectors where they are signed in.
+**Once per machine**
+
+| Needed | For |
+| --- | --- |
+| This plugin, and mattpocock-skills beside it | The skill, and the way it asks its questions |
+| [uv](https://docs.astral.sh/uv/) and Python 3.13 | Running the app, which has no dependencies |
+| The Unity Credentials plugin | Unity's brand fonts, which are licensed and never kept here |
+| Google Chrome or Microsoft Edge | PDFs only |
+| Connectors, signed in | Only for what a project uses: Linear for the ticks, Microsoft 365 or Notion for meetings and email, Folio to put the page online |
+
+**Once per project:** ask the agent to "set up progress updates for this project". It asks where the plan, work, meetings
+and emails are, proposes the plan for you to correct, and writes the project's folder. Nothing is filled in by hand.
+
+**Every week:** ask it to "prepare this week's progress update". It reads the project's sources, asks one round of
+questions, builds the pages and shows you a preview. Say yes, and it publishes, makes the PDFs and uploads them.
+
+No source is required. A project with no Linear, no code or no recorded meetings is simply asked more.
 
 ## Development
 

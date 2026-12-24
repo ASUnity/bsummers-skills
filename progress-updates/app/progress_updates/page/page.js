@@ -576,7 +576,7 @@
     const exporter = full || framed ? `<button class="mast-button" type="button" popovertarget="export-menu">Export as PDF</button><div class="export-menu" id="export-menu" popover>${exportMenu}</div>`
       : `<button class="mast-button" type="button" data-print="all">Export as PDF</button>`;
     const stamp = latest.preview ? `Preview, built ${moment(update.published_at)}` : update.published_at ? `Published ${moment(update.published_at)}` : `Draft, not yet shared. Sources read ${moment(update.generated_at)}`;
-    const linearLink = internal ? `<a class="text-link" href="${esc(data.project.linear_project_url)}" target="_blank" rel="noopener">Open the project in Linear</a>` : "";
+    const linearLink = internal && data.project.linear_project_url ? `<a class="text-link" href="${esc(data.project.linear_project_url)}" target="_blank" rel="noopener">Open the project in Linear</a>` : "";
     const count = (n) => (n ? ` <span class="tab-count num">${n} open</span>` : "");
 
     app.innerHTML = `

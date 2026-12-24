@@ -1,11 +1,23 @@
 # Reading the sources
 
-Read every source the project has before the grilling: always Linear, and the code and the meetings
-where there are any (a project with no repository, or no recorded meetings, skips that source and says
-so in the grilling). A source that exists but cannot be reached (a transcript the connector refuses, a
-repository that is not on this machine) is skipped too: carry on with the rest, and in the grilling
-name each one not read and why, so the user can supply it or accept the gap. Linear sets the ticks. The code and the meetings only produce
-candidate items for the grilling; nothing from them reaches the page until the user confirms it.
+Read every source the project has before the grilling. `sources.md` in the progress folder says which
+those are; Setup writes it. **None of them is required.** The grilling alone can fill an update: each
+source only means the person running it is asked less and reminded of more.
+
+| Source | Gives | Without it |
+| --- | --- | --- |
+| Linear | The ticks, worked out from issue states | Every status is asked in the grilling and kept as an override. Another tracker (Jira, Azure DevOps, Planner, a spreadsheet) is read as evidence for those answers |
+| The project's repository | What was merged, deployed or is being tested | Skipped |
+| The decision, key date and design registers | Client decisions, what the client will be shown and when, what is built | `--no-cdr`, `--no-key-dates`, `--no-ddr`; the page leaves those parts out |
+| Meetings | Decisions, actions, dates that moved, blockers | Ask what was agreed since the last update |
+| Email and chat with the client | The same, when it was settled in writing | Ask |
+| Documents: the steering deck, the engagement letter, a plan | The agreed plan at Setup, and changes to it | Ask |
+
+A source that exists but cannot be reached (a transcript the connector refuses, a repository that is not
+on this machine, a connector not signed in) is skipped too: carry on with the rest, and in the grilling
+name each one not read and why, so the user can supply it or accept the gap. Linear sets the ticks.
+Everything else only produces candidate items for the grilling; nothing from it reaches the page until
+the user confirms it.
 
 "Since the last update" means since `generated_at` in the latest file in `updates/published/`: when its
 sources were last read, so nothing falls between two updates.
@@ -32,7 +44,8 @@ Open issues the plan does not name are proposed in the grilling: they belong to 
 a new one, or nowhere on the page. Propose only those created or changed since the last update,
 grouped by subject, one line a group; the first update proposes them all, grouped the same way.
 
-If Linear cannot be read, stop and report the error. Never tick from an older update.
+If the project uses Linear and it cannot be read, say so and stop, unless the user chooses to set the
+statuses by hand this week. Never tick from an older update.
 
 ## The code
 
@@ -69,3 +82,19 @@ decisions:
 Look for decisions the client made or deferred, actions either side took on, dates that moved, and
 anything blocking. Quote the line and the meeting when proposing it in the grilling, so the user can
 check it.
+
+If meetings are not transcribed, or a transcript cannot be read, ask for any notes, and otherwise what
+was agreed since the last update. Never treat a meeting without a transcript as one where nothing was decided.
+
+## Email and chat
+
+Clients often decide things in writing. Through the Microsoft 365 connector, or whichever the team uses
+(Slack, Google), search since the last update for the people and channels `sources.md` names, and for the
+client's name. Look for the same things as in the meetings. Read only what is about the project, propose
+each find with who said it and when, and never put a private message's words on the page. A decision made
+by email is recorded with the email's subject and date.
+
+## Anything else
+
+`sources.md` can name any other place worth reading: a SharePoint or Notion page, a shared spreadsheet, a
+risk log. Read it the same way, as evidence for the grilling.

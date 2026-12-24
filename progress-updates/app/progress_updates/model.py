@@ -150,9 +150,8 @@ def check_project(project: Any, c: Check) -> None:
     project = c.mapping(project, "project.json")
     c.exact_keys(
         project,
-        {"schema_version", "id", "name", "client", "start", "end", "linear_workspace_url",
-         "linear_project_url"},
-        {"folio"},
+        {"schema_version", "id", "name", "client", "start", "end"},
+        {"folio", "linear_workspace_url", "linear_project_url"},
         "project.json",
     )
     if project.get("schema_version") != SCHEMA_VERSION:
@@ -164,8 +163,10 @@ def check_project(project: Any, c: Check) -> None:
     end = c.day(project.get("end"), "project.json.end")
     if start and end and end < start:
         c.fail("project.json.end", "must not be before start")
-    c.https(project.get("linear_workspace_url"), "project.json.linear_workspace_url")
-    c.https(project.get("linear_project_url"), "project.json.linear_project_url")
+    # A project tracked elsewhere, or nowhere, leaves both out and sets every status in the grilling.
+    for key in ("linear_workspace_url", "linear_project_url"):
+        if key in project:
+            c.https(project[key], f"project.json.{key}")
     if "folio" in project:
         folio = c.mapping(project["folio"], "project.json.folio")
         c.exact_keys(folio, set(), {"internal_page_id", "client_page_id", "brief_page_id"}, "project.json.folio")
@@ -216,6 +217,13 @@ def plan_issues(plan: dict[str, Any]) -> list[str]:
     return issues
 
 
+def _plan_items(plan: dict[str, Any]) -> list[Any]:
+    """Every sub-task and deliverable of a plan not yet checked, as far as its shape can be read."""
+    groups = [g for g in plan.get("groups") or [] if isinstance(g, dict)]
+    tasks = [t for g in groups for t in g.get("tasks") or [] if isinstance(t, dict)]
+    return [s for t in tasks for s in t.get("subtasks") or []] + list(plan.get("deliverables") or [])
+
+
 def check_plan(plan: Any, project: dict[str, Any] | None, c: Check, where: str = "plan.json") -> None:
     """Check a plan. With a project, every date must also fall inside the engagement; a published
     update's frozen plan is checked without one, so moving the engagement never breaks history."""
@@ -223,6 +231,9 @@ def check_plan(plan: Any, project: dict[str, Any] | None, c: Check, where: str =
     c.exact_keys(plan, {"schema_version", "groups", "milestones", "deliverables"}, set(), where)
     if plan.get("schema_version") != SCHEMA_VERSION:
         c.fail(f"{where}.schema_version", f"must be {SCHEMA_VERSION}")
+    if project and "linear_workspace_url" not in project and any(
+            item.get("issues") for item in _plan_items(plan) if isinstance(item, dict)):
+        c.fail(where, "names Linear issues, but project.json has no linear_workspace_url to link them to")
     start = date.fromisoformat(project["start"]) if project else None
     end = date.fromisoformat(project["end"]) if project else None
     seen: set[str] = set()
