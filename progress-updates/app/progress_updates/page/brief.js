@@ -77,6 +77,23 @@
       </div>
     </main>`;
   root.querySelector("[data-print]")?.addEventListener("click", () => window.print());
+
+  // Paper's own rules only apply while printing, so to measure a page they are switched on for a moment.
+  function asPaper(measure) {
+    const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule instanceof CSSMediaRule);
+    const media = rules.map((rule) => rule.media.mediaText);
+    rules.forEach((rule, at) => { rule.media.mediaText = media[at].includes("print") ? "all" : "not all"; });
+    try { measure(); } finally { rules.forEach((rule, at) => { rule.media.mediaText = media[at]; }); }
+  }
+  // A long plan or list is made smaller until it fits one A4 sheet, 1054 by 725 pixels inside its margins, with a little to spare.
+  window.addEventListener("beforeprint", () => asPaper(() => {
+    let size = 1;
+    const fits = () => { root.style.width = `${1054 / size}px`; return root.offsetHeight * size <= 716; };
+    while (!fits() && size > .62) size -= .02;
+    root.style.width = "";
+    root.style.zoom = size;
+  }));
+  window.addEventListener("afterprint", () => { root.style.zoom = ""; });
   if (data.inside) {
     const close = () => window.parent.postMessage("close-one-page", "*");
     root.querySelector("[data-close]").addEventListener("click", close);

@@ -84,6 +84,26 @@
     draw(at > 0 ? { ...latest.past[id], history: latest.history.slice(at) } : latest, at > 0 ? id : null, tab);
   }
 
+  // Paper's own rules only apply while printing, so to measure a page they are switched on for a moment.
+  function asPaper(measure) {
+    const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule instanceof CSSMediaRule);
+    const media = rules.map((rule) => rule.media.mediaText);
+    rules.forEach((rule, at) => { rule.media.mediaText = media[at].includes("print") ? "all" : "not all"; });
+    try { measure(); } finally { rules.forEach((rule, at) => { rule.media.mediaText = media[at]; }); }
+  }
+  // The summary is made smaller until it and the header fit one A4 sheet, 1032 by 710 pixels inside its margins.
+  function fitSummary() {
+    const summary = document.getElementById("panel-summary");
+    if (!summary) return;
+    asPaper(() => {
+      app.style.width = "1032px";
+      let size = 1;
+      do { size -= .02; summary.style.zoom = size; }
+      while (size > .6 && summary.getBoundingClientRect().bottom - app.getBoundingClientRect().top > 710);
+      app.style.width = "";
+    });
+  }
+
   function draw(data, pastId, openingTab) {
     drawn.abort();
     drawn = new AbortController();
@@ -417,7 +437,7 @@
         chain.history.some((h) => h.decision) ? flag("check", "Changed after being decided") : "",
         d.outside_deciders.length ? flag("check", "Decided outside the agreed list") : "",
         // "Untracked" is a gap in our own records, so only the team's page says so.
-        d.built && (d.built !== "untracked" || internal) ? `<span class="chip" data-status="${BUILT[d.built][0]}">${BUILT[d.built][1]}</span>` : "",
+        d.built ? `<span class="chip" data-status="${BUILT[d.built][0]}">${BUILT[d.built][1]}</span>` : "",
       ].join("");
       const history = chain.history.length ? `<details class="chain-history"><summary>History: ${[...chain.history, d].map((h) => esc(h.id)).join(", then ")}</summary><ol>${chain.history.map((h) =>
         `<li><span class="record-id">${esc(h.id)}</span> ${h.decision ? `Decided: ${esc(h.decision)}` : `Asked: ${esc(h.question)}${h.decide_by ? ` Decide by <span class="num">${midDate(h.decide_by)}</span>` : ""}`}${h.decided ? `, <span class="num">${midDate(h.decided)}</span>` : ""}${h.decided_by.length ? `, by ${esc(names(h.decided_by))}` : ""}${h.outside_deciders.length ? ` ${flag("check", "Outside the agreed list")}` : ""}
@@ -864,6 +884,7 @@
       closedHistory = [...app.querySelectorAll("details:not([open])")];
       closedHistory.forEach((detail) => { detail.open = true; });
       filterDecisions({});
+      fitSummary();
       const timeline = app.querySelector("#panel-timeline");
       // Use the printable chart width for measuring dates, even when exporting from a phone.
       if (!timeline) return;
@@ -874,6 +895,7 @@
     listen(window, "afterprint", () => {
       closedHistory.forEach((detail) => { detail.open = false; });
       delete document.documentElement.dataset.printing;
+      app.querySelector("#panel-summary")?.style.removeProperty("zoom");
       app.querySelector("[data-filter]")?.dispatchEvent(new Event("change", { bubbles: true }));
       app.querySelector("#panel-timeline")?.classList.remove("printing-chart");
       tabs.forEach((tab) => { document.getElementById(tab.getAttribute("aria-controls")).hidden = tab.dataset.tab !== current; });

@@ -34,7 +34,7 @@ from fixture import (
 from progress_updates.build import render, write_pages, write_pdf, write_preview
 from progress_updates.cli import main, moved_in_draft
 from progress_updates.folder import ProgressFolder
-from progress_updates.model import DataError
+from progress_updates.model import DataError, read_json
 from progress_updates.status import resolve
 from progress_updates.view import brief_view, build_view
 
@@ -55,6 +55,9 @@ class FolderTest(unittest.TestCase):
         value = json.loads(path.read_text(encoding="utf-8"))
         change(value)
         path.write_text(json.dumps(value), encoding="utf-8")
+
+    def asked(self) -> list[str]:
+        return self.folder.to_confirm(NOW.date())
 
     def fonts(self) -> Path:
         """Stand-in font files: the tests check the page, not the brand fonts themselves."""
@@ -181,32 +184,53 @@ class CheckTest(FolderTest):
         self.folder.check()
 
     def test_other_trackers_and_costs_are_asked_about_and_not_refused(self) -> None:
-        for word in ("TEAM-123", "£50k", "GBP 2,500", "300 USD"):
-            self.edit("updates/draft.json", lambda d, word=word: d.update({"headline": f"Review {word}"}))
-            self.folder.check()
-            self.assertIn(f"updates/draft.json.headline says {word}: is the client meant to read it?", self.folder.to_confirm())
+        words = ("TEAM-123", "£50k", "£5m", "GBP 2,500", "300 USD", "40k pounds", "D365")
+        self.edit("updates/draft.json", lambda d: d.update({"headline": f"Review {', then '.join(words)}"}))
+        self.folder.check()
+        self.assertEqual([f"updates/draft.json.headline says {word}: is the client meant to read it?" for word in words],
+                         [note for note in self.asked() if "headline" in note])
+
+    def test_a_milestone_whose_date_has_come_is_asked_about_until_it_is_complete(self) -> None:
+        self.edit("updates/draft.json", lambda d: d.update({"as_of": "2027-03-15"}))
+        self.assertIn("Release 1: reached?", " ".join(self.asked()))
+        reached = {"status": "completed", "reason": "Live on 12 March", "since": "2027-03-12"}
+        self.edit("updates/draft.json", lambda d: d["overrides"].update({"release-1": reached}))
+        self.assertNotIn("Release 1", " ".join(self.asked()))
+
+    def test_a_draft_left_for_a_week_is_asked_about(self) -> None:
+        self.assertNotIn("This update is dated", " ".join(self.asked()))
+        self.assertIn("This update is dated 2027-02-05, 14 days ago", self.folder.to_confirm(date(2027, 2, 19))[0])
+
+    def test_a_moved_milestone_or_deliverable_is_asked_about(self) -> None:
+        def move(plan: dict[str, Any]) -> None:
+            plan["milestones"][0]["date"] = "2027-04-19"
+            plan["deliverables"][2]["due"] = "2027-03-05"
+        self.edit("plan.json", move)
+        self.assertEqual([note for note in self.asked() if "moved from" in note],
+                         ["Release 1: moved from 2027-03-15 to 2027-04-19. Does the update say why?",
+                          "Early testers named: moved from 2027-02-05 to 2027-03-05. Does the update say why?"])
 
     def test_a_status_nobody_has_looked_at_again_is_asked_about(self) -> None:
-        asked = [note.split(":")[0] for note in self.folder.to_confirm()]
+        asked = [note.split(":")[0] for note in self.asked()]
         self.assertEqual(asked, ["First screen designs", "Test accounts for the booking system", "Early testers named"])
         fresh = {"status": "in_progress", "reason": "Two of three named", "since": "2027-02-04"}
         self.edit("updates/draft.json", lambda d: d["overrides"].update({"testers-named": fresh}))
-        self.assertNotIn("Early testers named", " ".join(self.folder.to_confirm()))
+        self.assertNotIn("Early testers named", " ".join(self.asked()))
         said = io.StringIO()
         with contextlib.redirect_stdout(said):
             main(["check", str(self.folder.root)])
-        self.assertIn("Confirm with the person running this before it is published:\n  First screen designs", said.getvalue())
+        self.assertRegex(said.getvalue(), r"(?s)Confirm with the person running this before it is published:\n.*First screen designs")
 
     def test_internal_references_are_refused_in_words_the_client_reads(self) -> None:
         def leak(d: dict[str, Any]) -> None:
             d["headline"] = "Accounts arrived, see BA-77."
             d["questions"] = [{"id": "q", "question": "Is https://linear.app/x right?"}]
-            d["records"]["cdrs"][0]["rationale"] = "As D12 says"
+            d["records"]["cdrs"][0]["rationale"] = "As D2 says"
             d["overrides"]["first-designs"]["reason"] = "Held for BA-9"  # the team's page only
 
         self.edit("updates/draft.json", leak)
         found = self.problems()
-        for text in ("draft.json.headline: names BA-77", "questions[0].question: names linear.app", "rationale: names D12"):
+        for text in ("draft.json.headline: names BA-77", "questions[0].question: names linear.app", "rationale: names D2"):
             self.assertIn(text, found)
         self.assertNotIn("BA-9,", found)
 
@@ -343,6 +367,28 @@ class StepsTest(FolderTest):
         self.assertEqual(frozen["plan"]["groups"][1]["tasks"][0]["end"], "2027-03-26")
         self.assertEqual((frozen["records"], frozen["leave"]), (RECORDS, DRAFT["leave"]))
         self.folder.check()
+
+    def test_publish_refuses_a_time_before_the_last_publication(self) -> None:
+        with self.assertRaisesRegex(DataError, "check its clock"):
+            self.folder.publish(datetime(2027, 1, 20, 9, 0, tzinfo=UTC))
+        self.assertIsNotNone(self.folder.draft())
+
+    def test_giving_the_same_states_again_keeps_when_the_sources_were_read(self) -> None:
+        def read_at() -> str:
+            return json.loads(self.folder.draft_path.read_text(encoding="utf-8"))["generated_at"]
+        before = read_at()
+        self.folder.tick(DRAFT["issue_states"], NOW)
+        self.assertEqual(read_at(), before)
+        self.folder.tick(DRAFT["issue_states"] | {"BA-5": "started"}, NOW)
+        self.assertEqual(read_at(), "2027-02-05T16:00:00Z")
+
+    def test_a_file_in_another_encoding_is_named(self) -> None:
+        path = self.root / "states.json"
+        path.write_text('{"BA-1": "completed"}', encoding="utf-16")
+        with self.assertRaisesRegex(DataError, "is not saved as UTF-8"):
+            read_json(path, "states.json")
+        path.write_text('{"BA-1": "completed"}', encoding="utf-8-sig")
+        self.assertEqual(read_json(path, "states.json"), {"BA-1": "completed"})
 
     def test_publish_refuses_an_unfinished_draft(self) -> None:
         self.edit("updates/draft.json", lambda d: d.update({"headline": ""}))
@@ -931,6 +977,12 @@ class PageTest(FolderTest):
         written, problems = write_pages(self.folder, self.root / "pages", self.fonts())
         self.assertEqual([p.name for p in written], ["booking-assistant-client.html", "booking-assistant-brief.html"])
         self.assertIn("internal page not built: updates/draft.json.headline: must be non-empty text", problems)
+
+    def test_an_unfinished_plan_stops_only_the_internal_page(self) -> None:
+        self.edit("plan.json", lambda plan: plan["groups"][0]["tasks"][0].update({"end": "2030-01-01"}))
+        written, problems = write_pages(self.folder, self.root / "pages", self.fonts())
+        self.assertEqual([p.name for p in written], ["booking-assistant-client.html", "booking-assistant-brief.html"])
+        self.assertIn("internal page not built", problems[0])
 
     def test_no_client_page_before_the_first_publication(self) -> None:
         for path in (self.folder.root / "updates" / "published").glob("*.json"):

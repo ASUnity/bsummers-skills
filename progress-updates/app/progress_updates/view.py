@@ -154,7 +154,7 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
             "due": item["due"], "when": item.get("when"), "status": status,
             "overdue": (status != "completed" and item["due"] is not None
                         and date.fromisoformat(item["due"]) < as_of),
-            "task": tasks_by_id[item["task"]]["name"] if "task" in item else None,
+            "task": tasks_by_id[item["task"]]["name"] if "task" in item else None, "task_id": item.get("task"),
             "changed": changed.get(item["id"]), "source": source(item["id"]),
         })
 
@@ -183,6 +183,8 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
             "overdue": is_open and decide_by is not None and decide_by < as_of.isoformat(),
             "due_soon": is_open and decide_by is not None and as_of.isoformat() <= decide_by <= due_soon_until,
         }
+        if not internal and found["built"] == "untracked":
+            found["built"] = None  # the client page says nothing about it, so neither does its data
         if internal:
             found |= {"tracker_issue": row["tracker_issue"] or None, "ddrs": cdr_ddrs(row)}
         return found
@@ -345,9 +347,9 @@ def _summary(groups: list[dict[str, Any]], milestones: list[dict[str, Any]], key
                "late": d["overdue"]} for d in deliverables
               if d["from"] == "unity" and d["status"] != "completed" and d["due"]]
     # A stage that ends with something handed over is one event, named by what is handed over.
-    handed_over = {(d["task"], d["due"]) for d in deliverables if d["from"] == "unity" and d["status"] != "completed"}
+    handed_over = {(d["task_id"], d["due"]) for d in deliverables if d["from"] == "unity" and d["status"] != "completed"}
     ahead += [{"kind": "stage", "name": t["name"], "detail": None, "date": t["end"], "when": None, "late": t["late"]}
-              for t in stages if t["status"] != "completed" and (t["name"], t["end"]) not in handed_over]
+              for t in stages if t["status"] != "completed" and (t["id"], t["end"]) not in handed_over]
     late = sum(bool(item["late"]) for item in ahead)
     ahead = sorted((item for item in ahead if not item["late"]), key=lambda item: item["date"])
     upcoming = next((m for m in milestones if m["status"] != "completed" and m["date"] >= as_of.isoformat()), None)

@@ -699,9 +699,7 @@ td .sources, td .source-note { margin-top: 6px; }
   .tab-panel { animation: none !important; }
   .tab-panel + .tab-panel { break-before: page; }
   #panel-risks { break-before: auto; margin-top: 40px; break-inside: avoid; }
-  /* The summary keeps to one page: what changed, what comes next and what is needed stand side by side under the phases. */
-  #panel-summary { zoom: .9; }
-  #panel-summary:has(.change-list > :nth-child(3)) { zoom: .83; }
+  /* The summary keeps to one page, made smaller by the script where it has to be: what changed, what comes next and what is needed stand side by side under the phases. */
   .summary-lists { margin-top: 24px; gap: 16px 22px; break-inside: avoid; }
   .summary-lists .list-head, .summary-lists > section h2 { padding: 9px 20px; }
   .summary-lists .change { padding: 10px 18px; }

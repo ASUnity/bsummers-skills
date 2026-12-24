@@ -14,7 +14,7 @@ from typing import Any
 from .build import write_pages, write_pdf, write_preview
 from .folder import ProgressFolder
 from .history import moved
-from .model import Check, DataError, check_records, named_ddrs, read_json
+from .model import Check, DataError, check_overrides, check_records, named_ddrs, plan_ids, read_json
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
             if unnamed:
                 print("Named only as an organisation; put a person's name to each when it is known:")
                 print("\n".join(f"  {line}" for line in unnamed))
-            _print_to_confirm(folder)
+            _print_to_confirm(folder, now)
         elif args.step == "start":
             folder.start(args.as_of, now)
             print("Started updates/draft.json. Fill in this week's statuses, headline and changes.")
@@ -99,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
             out = args.out or Path(tempfile.gettempdir()) / "progress-updates" / folder.project()["id"]
             written, problems = (write_preview(folder, out, args.fonts, now), []) if args.preview else write_pages(folder, out, args.fonts)
             if args.preview:
-                _print_to_confirm(folder)
+                _print_to_confirm(folder, now)
             for page in list(written) if args.pdf else []:
                 if not page.stem.endswith("-internal"):
                     try:
@@ -124,8 +124,8 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _print_to_confirm(folder: ProgressFolder) -> None:
-    notes = folder.to_confirm()
+def _print_to_confirm(folder: ProgressFolder, now: datetime) -> None:
+    notes = folder.to_confirm(now.astimezone().date())
     if notes:
         print("Confirm with the person running this before it is published:")
         print("\n".join(f"  {note}" for note in notes))
@@ -134,10 +134,11 @@ def _print_to_confirm(folder: ProgressFolder) -> None:
 def moved_in_draft(folder: ProgressFolder) -> dict[str, list[dict[str, Any]]] | None:
     """What moved in the draft since the last publication, or None before the first publication.
 
-    It runs mid-week, before the headline is written, so it checks only that the folder, the
-    draft's Linear states and its register snapshot are sound, not the whole draft.
+    It runs mid-week, before the headline is written, so it checks only that the folder, the plan, the
+    draft's statuses and its register snapshot are sound, not the whole draft.
     """
     folder.check(include_draft=False)
+    plan = folder.checked_plan()
     draft = folder.draft()
     if draft is None:
         raise FileNotFoundError("there is no updates/draft.json: run `start` first")
@@ -145,6 +146,7 @@ def moved_in_draft(folder: ProgressFolder) -> dict[str, list[dict[str, Any]]] | 
     if not publications:
         return None
     c = Check()
+    check_overrides(draft.get("overrides"), plan_ids(plan), c, "updates/draft.json.overrides")
     check_records(draft.get("records"), c, "updates/draft.json.records")
     c.raise_if_any()
     return moved(folder.snapshot(publications[-1][1]), folder.snapshot(draft))

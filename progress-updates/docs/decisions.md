@@ -116,8 +116,8 @@ alternatives.
     log still names each reworded or rescheduled question.
 
 21. **What a rule cannot judge is asked, not refused.** `check` lists hand-set statuses nobody has touched
-    since the last update, other trackers' ticket numbers and amounts of money, for the person running it to
-    confirm. Refusing them would block a real "COVID-19" or a finance project; saying nothing let last
+    since the last update, milestones whose date has come, milestones and deliverables that moved, a draft more than
+    six days old, other trackers' ticket numbers and amounts of money, for the person running it to confirm. Refusing them would block a real "COVID-19" or a finance project; saying nothing let last
     week's statuses go out as this week's.
 
 20. **Compare progress beside the report.** Each archive row shows the number of steps complete,

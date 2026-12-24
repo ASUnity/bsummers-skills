@@ -82,7 +82,7 @@ class ProgressFolder:
                       for item in latest[kind] if item.get(key) and only_organisation(item[key], client)]
         return found
 
-    def to_confirm(self) -> list[str]:
+    def to_confirm(self, today: date) -> list[str]:
         """What only a person can settle before this draft goes to a client; run after a passing check.
 
         A status set by hand is carried forward each week, so one nobody has looked at again reads as news.
@@ -91,17 +91,27 @@ class ProgressFolder:
         if draft is None:
             return []
         items, before = index(plan), publications[-1][1]["overrides"] if publications else {}
-        notes = [f"{items[key]['name']}: still {override['status'].replace('_', ' ')}? It was set by hand and has not been touched since the last update"
+        as_of = date.fromisoformat(draft["as_of"])
+        notes = []
+        if (today - as_of).days > 6:
+            notes.append(f"This update is dated {as_of}, {(today - as_of).days} days ago: is that still the date it is for? "
+                         "If not, correct as_of and read the sources again")
+        # Nothing completes a milestone but the team saying so, and one left alone reads as late.
+        notes += [f"{m['name']}: reached? It was due on {m['date']}, and the client sees it as late until it is set complete by hand"
+                  for m in plan["milestones"]
+                  if date.fromisoformat(m["date"]) <= as_of and draft["overrides"].get(m["id"], {}).get("status") != "completed"]
+        if publications:
+            notes += _moved_without_reason(publications[-1][1]["plan"], plan)
+        notes += [f"{items[key]['name']}: still {override['status'].replace('_', ' ')}? It was set by hand and has not been touched since the last update"
                  for key, override in draft["overrides"].items()
                  if override["status"] != "completed" and before.get(key) == override]
         notes += [f"{path} says {found.group()}: is the client meant to read it?"
                   for path, text in client_words(plan, draft, "updates/draft.json", self.project())
-                  if (found := DOUBTFUL_WORDS.search(text))]
+                  for found in DOUBTFUL_WORDS.finditer(text)]
         return notes
 
-    def check(self, include_draft: bool = True) -> None:
-        """Check the folder, stage by stage, since each stage relies on the one before. Raises
-        DataError listing every problem in the first stage that has any."""
+    def checked_plan(self) -> dict[str, Any]:
+        """The current plan, once it and the project are sound."""
         c = Check()
         project = self.project()
         check_project(project, c)
@@ -109,6 +119,20 @@ class ProgressFolder:
         plan = self.plan()
         check_plan(plan, project, c)
         c.raise_if_any()
+        return plan
+
+    def check(self, include_draft: bool = True) -> None:
+        """Check the folder, stage by stage, since each stage relies on the one before. Raises
+        DataError listing every problem in the first stage that has any.
+
+        Without the draft, the current plan is left out too: a published update holds its own, so a
+        plan half way through an edit never stops the client page.
+        """
+        c = Check()
+        project = self.project()
+        check_project(project, c)
+        c.raise_if_any()
+        plan = self.checked_plan() if include_draft else {}
 
         previous: tuple[str, dict[str, Any]] | None = None
         for publication_id, update in self.publications():
@@ -140,7 +164,9 @@ class ProgressFolder:
         expected = {"id": previous[0], "published_at": previous[1]["published_at"]} if previous else None
         if update["compared_to"] != expected:
             c.fail(f"{where}.compared_to",
-                   f"must be {json.dumps(expected)}: the publication just before it" if expected
+                   f"must be {json.dumps(expected)}: the publication just before it"
+                   + (". Two updates were published from the same one: keep the earlier, take this file out, and publish "
+                      "this week's again with `start`" if update["state"] == "published" else "") if expected
                    else "must be null: there is no earlier publication")
         if previous and date.fromisoformat(update["as_of"]) < date.fromisoformat(previous[1]["as_of"]):
             c.fail(f"{where}.as_of", f"is before the previous update's date, {previous[1]['as_of']}")
@@ -247,8 +273,10 @@ class ProgressFolder:
             check_cdrs_kept(earlier, records, c, str(cdr) if cdr else "--no-cdr")
             check_key_dates_kept(earlier, records, c, str(key_dates) if key_dates else "--no-key-dates")
         c.raise_if_any()
+        # Reading a register again, once a decision is recorded in it, is not reading every source again.
+        if draft["records"] is None:
+            draft["generated_at"] = _utc(now)
         draft["records"] = records
-        draft["generated_at"] = _utc(now)
         self._write(self.draft_path, draft)
         return draft["records"]
 
@@ -262,14 +290,17 @@ class ProgressFolder:
         now rests on fewer issues because some were cancelled.
         """
         draft = self._require_draft()
-        plan = self.plan()
+        plan = self.checked_plan()
         wanted = plan_issues(plan)
         missing = [issue for issue in wanted if issue not in issue_states]
         if missing:
             raise DataError([f"no Linear state given for {', '.join(missing)}: fetch these issues"])
         publications = self.publications()
+        # The same states given again, after the plan changed, do not mean the sources were read again.
+        recorded = draft["issue_states"]
+        if not recorded or any(issue_states.get(issue, state) != state for issue, state in recorded.items()):
+            draft["generated_at"] = _utc(now)
         draft["issue_states"] = {issue: issue_states[issue] for issue in wanted}
-        draft["generated_at"] = _utc(now)
         self._write(self.draft_path, draft)
         states = draft["issue_states"]
         previous = publications[-1][1]["issue_states"] if publications else {}
@@ -302,6 +333,9 @@ class ProgressFolder:
         self.check()
         draft = self._require_draft()
         published_at = now.astimezone(UTC)
+        publications = self.publications()
+        if publications and _utc(published_at) < publications[-1][1]["published_at"]:
+            raise DataError([f"the last update was published at {publications[-1][1]['published_at']}, after this machine's time: check its clock"])
         publication_id = published_at.strftime("%Y%m%dT%H%M%SZ")
         frozen = dict(draft)
         frozen["state"] = "published"
@@ -332,6 +366,16 @@ class ProgressFolder:
         temporary = path.with_suffix(".json.tmp")
         temporary.write_text(_serialise(value), encoding="utf-8")
         temporary.replace(path)
+
+
+def _moved_without_reason(published: dict[str, Any], plan: dict[str, Any]) -> list[str]:
+    """Milestones and deliverables whose date moved: only a stage's move carries a reason, so the headline or a change must."""
+    notes = []
+    for kind, key in (("milestones", "date"), ("deliverables", "due")):
+        was = {item["id"]: item[key] for item in published[kind]}
+        notes += [f"{item['name']}: moved from {was[item['id']] or 'no date'} to {item[key] or 'no date'}. Does the update say why?"
+                  for item in plan[kind] if was.get(item["id"], item[key]) != item[key]]
+    return notes
 
 
 def _publication_time(publication_id: str) -> str:

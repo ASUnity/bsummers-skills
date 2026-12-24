@@ -179,7 +179,7 @@ the first), its `as_of` is not earlier than that publication's, and a published 
 | `kind` | `progress-update` |
 | `state` | `draft` or `published` |
 | `as_of` | The date the update describes. The page's "today" line sits here. |
-| `generated_at` | When the sources were read |
+| `generated_at` | When the sources were read. Giving `tick` the same states again, or reading a register again, does not move it |
 | `published_at` | Null in a draft; set by `publish` |
 | `compared_to` | The previous publication's `id` and `published_at`, or null for the first update |
 | `headline` | One sentence, change first |
@@ -196,9 +196,10 @@ the first), its `as_of` is not earlier than that publication's, and a published 
 | `project` | Published updates only: the project's `name`, `client`, `start` and `end` as they stood, so a later change to `project.json` never alters a published page |
 
 Words the client reads (everything but IDs, `issues`, `issue_states`, `overrides` and the registers'
-`tracker_issue`, `ddrs` and links) may not name a tracker issue, a Linear address or a DDR id: `check`
-checks the draft and archived updates for these references and currency amounts. Review the wording
-as well, since automated checks cannot recognise every sensitive reference.
+`tracker_issue`, `ddrs` and links) may not name one of the plan's tracker issues, a Linear address or a DDR id its register holds: `check` refuses
+a draft that does. It asks about amounts of money, other trackers' tickets and anything else shaped like a DDR id,
+which may be meant. It checks drafts only, since a published update is never changed. Review the wording as well: no
+check recognises every sensitive reference, and item IDs are in the client page's data, so keep them neutral.
 
 ### How statuses are worked out
 
@@ -265,7 +266,7 @@ Every status shows as words beside its colour.
 `progress-updates build` writes three self-contained HTML files from the folder:
 
 - **client**: the latest published update only. It is built from published data, so an unfinished
-  draft never stops it.
+  draft or plan never stops it.
 - **brief** shows the project, client, reporting date, headline and week. Each phase contains only
   its name and stages. Each stage carries its name, status, completed step count and total step count.
   The first four requests follow the published priority order, with an overall request count.

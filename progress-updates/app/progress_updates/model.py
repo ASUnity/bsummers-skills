@@ -596,6 +596,18 @@ def _people(value: str, c: Check, path: str) -> list[Any]:
 # --- updates --------------------------------------------------------------------------------------
 
 
+def check_overrides(value: Any, ids: dict[str, str], c: Check, where: str) -> None:
+    for item_id, override_value in c.mapping(value, where).items():
+        path = f"{where}.{item_id}"
+        if ids.get(item_id) not in ("subtask", "deliverable", "task", "milestone"):
+            c.fail(path, "is not a sub-task, deliverable, task or milestone in the plan")
+        override = c.mapping(override_value, path)
+        c.exact_keys(override, {"status", "reason", "since"}, set(), path)
+        c.one_of(override.get("status"), STATUSES, f"{path}.status")
+        c.text(override.get("reason"), f"{path}.reason")
+        c.day(override.get("since"), f"{path}.since")
+
+
 def check_update(update: Any, current_plan: dict[str, Any], project: dict[str, Any], c: Check,
                  where: str) -> None:
     """Check one update's shape against a checked plan and project.
@@ -673,17 +685,7 @@ def check_update(update: Any, current_plan: dict[str, Any], project: dict[str, A
         c.one_of(state_type, ISSUE_STATES, f"{where}.issue_states.{issue}")
 
     ids = plan_ids(plan)
-    overrides = c.mapping(update.get("overrides"), f"{where}.overrides")
-    for item_id, override_value in overrides.items():
-        path = f"{where}.overrides.{item_id}"
-        if ids.get(item_id) not in ("subtask", "deliverable", "task", "milestone"):
-            c.fail(path, "is not a sub-task, deliverable, task or milestone in the plan")
-        override = c.mapping(override_value, path)
-        c.exact_keys(override, {"status", "reason", "since"}, set(), path)
-        c.one_of(override.get("status"), STATUSES, f"{path}.status")
-        c.text(override.get("reason"), f"{path}.reason")
-        c.day(override.get("since"), f"{path}.since")
-
+    check_overrides(update.get("overrides"), ids, c, f"{where}.overrides")
     deliverables = {d["id"]: d for d in plan["deliverables"]}
     # Only the summary and side are needed, as in the old tool; the rest shows when the team knows it.
     blockers = _check_items(update.get("blockers"), f"{where}.blockers", c,
@@ -730,8 +732,12 @@ def check_update(update: Any, current_plan: dict[str, Any], project: dict[str, A
             c.fail(f"{path}.end", "must not be before start")
 
 
-# Another tracker's ticket, or an amount of money: often a slip in a client's update, sometimes meant, so it is asked about.
-DOUBTFUL_WORDS = re.compile(r"\b[A-Z][A-Z0-9]*-[1-9]\d*\b|[$£€]\s*\d[\d,.]*\w?|\b(?:GBP|USD|EUR)\s*\d[\d,.]*|\d[\d,.]*\s*(?:GBP|USD|EUR)\b")
+# Another tracker's ticket, what may be a DDR id (or Dynamics' D365), or an amount of money: often a slip in a
+# client's update, sometimes meant, so it is asked about.
+DOUBTFUL_WORDS = re.compile(
+    r"\b[A-Z][A-Z0-9]*-[1-9]\d*\b|\bD[1-9]\d*\b"
+    r"|[$£€]\s*\d[\d,.]*(?:k|m|bn)?\b|\b(?:GBP|USD|EUR)\s*\d[\d,.]*(?:k|m|bn)?\b"
+    r"|\b\d[\d,.]*\s*(?:k|m|bn|thousand|million)?\s*(?:GBP|USD|EUR|pounds|euros?|dollars)\b")
 
 # Keys whose values never reach the client page, or hold IDs the page turns into names.
 _NOT_CLIENT_TEXT = frozenset({
@@ -742,10 +748,13 @@ _NOT_CLIENT_TEXT = frozenset({
 
 def check_client_text(plan: dict[str, Any], update: dict[str, Any], c: Check, where: str,
                       project: dict[str, Any]) -> None:
-    """Refuse a tracker issue, a Linear address or a DDR id in words the client will read, the masthead included."""
+    """Refuse a tracker issue, a Linear address or one of the register's DDR ids in words the client will read, the masthead included."""
     prefixes = sorted({issue.split("-")[0] for issue in plan_issues(plan)})
     issue = rf"(?i:\b(?:{'|'.join(prefixes)})-\d+\b)|" if prefixes else ""
-    internal = re.compile(rf"{issue}(?i:linear\.app)|\bD\d+\b")
+    records = update["records"]
+    ddrs = sorted({ddr for row in records["cdrs"] for ddr in cdr_ddrs(row)} | set(records["ddr_built"] or ()))
+    ddr = rf"|\b(?:{'|'.join(ddrs)})\b" if ddrs else ""
+    internal = re.compile(rf"{issue}(?i:linear\.app){ddr}")
 
     for path, text in client_words(plan, update, where, project):
         if found := internal.search(text):
@@ -797,10 +806,12 @@ def _check_items(value: Any, path: str, c: Check, required: set[str], optional: 
 def read_json(path: Path, name: str) -> Any:
     """Read one JSON file, reporting a missing or malformed file as a problem with its name."""
     try:
-        with path.open(encoding="utf-8") as handle:
+        with path.open(encoding="utf-8-sig") as handle:
             return json.load(handle)
     except FileNotFoundError as error:
         raise DataError([f"{name}: is missing"]) from error
+    except UnicodeDecodeError as error:
+        raise DataError([f"{name}: is not saved as UTF-8: save it again in that encoding"]) from error
     except json.JSONDecodeError as error:
         raise DataError([f"{name}: is not valid JSON ({error.msg}, line {error.lineno})"]) from error
 

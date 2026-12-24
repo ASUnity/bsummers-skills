@@ -77,7 +77,8 @@ Notion, Folio) only for the sources and the upload that use them.
    tracker (Linear, Jira, Planner), the code (GitHub, Azure DevOps), the decision registers, meetings (Teams, Notion),
    client emails (Outlook), team chats and channels (Teams, Slack), chats no connector reaches (WhatsApp), and documents (SharePoint,
    OneDrive, Notion). One line each, with the exact project, channel, people or folder to read, "ask" where only the
-   user can look, and "none" where there is none. No secrets. Every weekly run reads what it names and nothing else.
+   user can look, and "none" where there is none. No secrets. If the client can read this repository, they can read this file too, so
+   describe an internal chat plainly or put "ask". Every weekly run reads what it names and nothing else.
 3. **Propose the plan** in one grilling round, then save `plan.json` once it is approved.
    - **Groups and tasks** follow the plan the client was shown, in its order and wording, with its
      dates. A date agreed only roughly ("mid-March") gets a `when` and the date it stands for.
@@ -102,7 +103,9 @@ Notion, Folio) only for the sources and the upload that use them.
 
 1. **Start** the draft with `start --as-of <steering committee date>`. It carries the last update's
    blockers, risks, questions, overrides and current leave forward for the grilling to confirm or clear. If a draft
-   already exists, carry on with it: read the sources again and re-run `tick`.
+   already exists, carry on with it: set its `as_of` to the date this update is for, take out leave that has ended, read
+   the sources again and re-run `tick`. If last week's update was committed on a branch of its own, merge that branch
+   first: two updates started from the same one cannot both be kept.
 2. **Read the sources** the project's `sources.md` names, as [references/sources.md](references/sources.md)
    describes: the tracker, the code, and the meetings, emails and chats since the last update. Read
    everything before asking anything. With no source to read, go straight to the grilling.
@@ -113,7 +116,7 @@ Notion, Folio) only for the sources and the upload that use them.
    records branch where the project's `CLAUDE.md` names one, else `main`. If neither has `docs/cdr/`,
    ask in the grilling and run `records` once answered, before `check` in step 7.
    A register the project does not have is passed as `--no-cdr`, `--no-key-dates` or `--no-ddr`; with
-   no DDR register the pages say the build is not tracked. `records` refuses a malformed row, and a register that has lost a decision, a key date or a
+   no DDR register the internal page says the build is not tracked. `records` refuses a malformed row, and a register that has lost a decision, a key date or a
    date first agreed that an earlier update showed: report either to the user, since only the skill
    that writes the register may fix it. Tell them too about any DDR it says is not in the register.
 4. **Tick** (only for a project in Linear; otherwise ask about every step not yet complete in the grilling, grouped by
@@ -146,6 +149,8 @@ Notion, Folio) only for the sources and the upload that use them.
    - **Blockers raised or cleared.** When the team is waiting on the client, record it once, as a
      client blocker, naming the client deliverable it waits for, what it holds up and since when
      where the sources say.
+   - **Milestones whose date has come.** Nothing completes a milestone but a hand-set override, and until it has one
+     the client sees it as late. Ask whether each was reached, and when.
    - **Risks and questions** to add or close, including any the ticks now contradict (a risk that work
      has not started, when it has).
    - **The headline and up to three changes,** with your proposed wording, and how the user wants to
@@ -155,7 +160,8 @@ Notion, Folio) only for the sources and the upload that use them.
      unasked. It goes in the draft's `health`, is asked afresh each week, and the page shows nothing without it.
 7. **Apply only what the user confirmed.** A moved task gets a `changes` entry holding its old dates
    and the reason before its dates change; `check` refuses a moved task without one. When a date moves, look at the stages that
-   start or finish around it and ask whether they move too. After any change
+   start or finish around it and ask whether they move too. A milestone or deliverable that moves has no reason of its
+   own on the page, so say why in the headline or a change. After any change
    to the plan's issues, run `tick` again with the same states file. Run `check` until it passes, and put everything it lists to confirm to the user: above all, each hand-set
    status nobody has looked at since last week.
 8. **Build and look.** `build`, open the internal page, and press Next through every step: the summary, the
