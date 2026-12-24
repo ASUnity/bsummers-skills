@@ -46,7 +46,7 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
 
 
 def brief_view(view: dict[str, Any]) -> dict[str, Any]:
-    """Only visible fields. Count the outcomes here so no step text reaches the one-pager."""
+    """Only visible fields: each stage with its steps' names and states, and nothing else about them."""
     phases = []
     for group in view["groups"]:
         stages = []
@@ -54,7 +54,7 @@ def brief_view(view: dict[str, Any]) -> dict[str, Any]:
             steps = task["subtasks"]
             stages.append({
                 "name": task["name"], "status": task["status"],
-                "done": sum(step["status"] == "completed" for step in steps), "total": len(steps),
+                "steps": [{"name": step["name"], "status": step["status"]} for step in steps],
             })
         phases.append({"name": group["name"], "stages": stages})
 

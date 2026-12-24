@@ -354,12 +354,16 @@
       const used = new Set(tasks.flatMap((t) => [t.status, ...t.subtasks.map((s) => s.status)]));
       const legend = ["completed", "in_progress", "blocked", "not_started"].filter((s) => used.has(s)).map((s) => `<span>${icon(s)}${STATUS[s]}</span>`).join("");
       const folds = tasks.some((t) => t.subtasks.length);
+      // The same columns for every phase, so cards line up down the page: as few rows as fit, then the widest cards.
+      const rows = (cols) => data.groups.reduce((sum, group) => sum + Math.ceil(group.tasks.length / cols), 0);
+      const columns = (most) => Array.from({ length: most }, (_, i) => i + 1).reduce((best, cols) => (rows(cols) < rows(best) ? cols : best));
+      const grid = `--cols:${Math.max(3, columns(4))};--cols-wide:${Math.max(3, columns(5))}`;
       const phases = data.groups.map((group) => {
         const done = doneCount(group.tasks);
         const state = stateOf(group.tasks);
         return `<section class="phase" id="phase-${esc(group.id)}"><div class="phase-head"><div><h3>${esc(group.name)}</h3>${group.summary ? `<p>${esc(group.summary)}</p>` : ""}</div>
             <span class="phase-count" data-status="${state}">${icon(state)}${done === group.tasks.length ? "Complete" : `${done} of ${group.tasks.length} complete`}</span></div>
-          <div class="stage-grid">${group.tasks.map(stageCard).join("")}</div></section>`;
+          <div class="stage-grid" style="${grid}">${group.tasks.map(stageCard).join("")}</div></section>`;
       }).join("");
       return `${section("plan", "Progress", "", phases, `<div class="block-tools"><div class="legend" aria-label="Key">${legend}</div>${folds
         ? `<button class="button" type="button" data-action="stages" aria-pressed="true">Show stages only</button>` : ""}</div>`)}${deliverables()}`;

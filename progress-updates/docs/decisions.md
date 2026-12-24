@@ -92,8 +92,9 @@ alternatives.
 
 15. **The brief is a separate file, not a setting.** It is for a reader who should not open the rest.
     Hiding steps would leave everything readable in the page's source, so the brief is built with only
-    the data it shows. Its own renderer follows the original delivery plan. Stage boxes retain status
-    and counts, and omit individual outcomes. Phase headings sit beside the stages on dense plans
+    the data it shows. Its own renderer follows the original delivery plan. Stage boxes show status
+    and counts, and open to their steps' names: one stage, a phase, or the whole plan. Fully open, each phase
+    is a column read from top to bottom, made smaller so that it still fits the window and one sheet. Phase headings sit beside the stages on dense plans
     to leave room for the short client list and fit a single screen and landscape A4 sheet.
     The client page's header also opens it, over the whole window and apart from the steps, so whoever is
     presenting has it to hand. The link points one way: the separate file never leads to the presentation.
@@ -106,9 +107,10 @@ alternatives.
     colour worked out from late dates would be wrong as often as right. It is optional, needs a reason,
     and is asked again each week.
 
-18. **Repeated cards stay compact.** A phase's stage cards are at least 238px wide and four or five fit
-    a row, so a phase is taken in at a glance. When room is freed it goes to more cards a row, never to
-    wider ones: a redesign that made them 45% wider filled the page with the same words.
+18. **Stage cards line up and stay compact.** Every phase uses the same columns, chosen to give the fewest rows,
+    so cards line up down the page. Cards in a row share one height, but a card's list ends with its last
+    step. Measure the section before and after any redesign: it may not get taller. Rows instead of cards
+    were tried on 24 December and read as loose text without the cards' borders and banding.
 
 19. **Only a change to something decided counts as a reversal.** The written spec counts every replacing
     row, but a new row is also how an open question gets a new date. On the first real register that gave

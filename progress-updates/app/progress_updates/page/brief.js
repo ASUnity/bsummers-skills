@@ -20,20 +20,28 @@
     not_started: '<circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.7" fill="none"/>',
   };
 
-  function tile(stage) {
-    const progress = stage.total ? `${stage.done} of ${stage.total} done` : "No steps listed";
-    return `<li class="tile" data-status="${esc(stage.status)}">
-      <h3>${esc(stage.name)}</h3>
-      <div class="state"><span><svg viewBox="0 0 16 16" aria-hidden="true">${symbols[stage.status]}</svg>${status[stage.status]}</span><span>${progress}</span></div>
-    </li>`;
+  const icon = (state) => `<svg viewBox="0 0 16 16" aria-hidden="true">${symbols[state]}</svg>`;
+  const caret = '<svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
+
+  // Each stage opens in place to its steps, so everything stays on the one page.
+  function tile(stage, id) {
+    const { name, steps } = stage;
+    const progress = steps.length ? `${completed(steps)} of ${steps.length} done` : "No steps listed";
+    const state = `<div class="state"><span>${icon(stage.status)}${status[stage.status]}</span><span>${progress}</span></div>`;
+    if (!steps.length) return `<div class="tile" role="listitem" data-status="${esc(stage.status)}"><h3>${esc(name)}</h3>${state}</div>`;
+    return `<div class="tile" role="listitem" data-status="${esc(stage.status)}">
+      <h3><button type="button" data-open="${id}" aria-expanded="false" aria-controls="steps-${id}">${esc(name)}${caret}</button></h3>${state}
+      <ul class="steps" id="steps-${id}" hidden>${steps.map((step) => `<li data-status="${esc(step.status)}">${icon(step.status)}<span>${esc(step.name)}<span class="unseen">, ${status[step.status]}</span></span></li>`).join("")}</ul>
+    </div>`;
   }
 
-  function phaseBox({ name, stages }) {
-    // Balance rows (e.g. six stages become two rows of three, not four and two).
-    const cols = Math.ceil(stages.length / Math.ceil(stages.length / 4));
+  // One set of columns for the whole plan, so boxes line up from phase to phase.
+  const columns = Math.min(4, Math.max(...phases.map((phase) => phase.stages.length)));
+
+  function phaseBox({ name, stages }, at) {
     return `<section class="phase">
-      <div class="band"><h2>${esc(name)}</h2><span>${completed(stages)} of ${stages.length} complete</span></div>
-      <ol class="tiles" style="--cols:${cols}">${stages.map(tile).join("")}</ol>
+      <div class="band"><h2>${stages.some((s) => s.steps.length) ? `<button type="button" data-open-phase="${at}" aria-expanded="false">${esc(name)}${caret}</button>` : esc(name)}</h2><span>${completed(stages)} of ${stages.length} complete</span></div>
+      <div class="tiles" role="list"><div class="column">${stages.map((stage, n) => tile(stage, `${at}-${n}`)).join("")}</div></div>
     </section>`;
   }
 
@@ -64,12 +72,13 @@
     </div></header>
     <main class="wrap">
       <div class="intro">
-        <p class="headline">${esc(update.headline)}</p>
+        <div><p class="headline">${esc(update.headline)}</p>
         <p class="totals"><span>Week <strong>${update.week} of ${update.weeks}</strong></span>
-          <span><strong>${completed(all)} of ${all.length}</strong> stages complete</span></p>
+          <span><strong>${completed(all)} of ${all.length}</strong> stages complete</span></p></div>
+        ${all.some((s) => s.steps.length) ? '<button type="button" data-open-all aria-expanded="false">Show every step</button>' : ""}
       </div>
       <div class="board">
-        <div class="plan">${phases.map(phaseBox).join("")}</div>
+        <div class="plan" style="--cols:${columns}">${phases.map(phaseBox).join("")}</div>
         <aside><div class="band"><h2>What we need from ${esc(project.client)}</h2></div>
           ${count ? `<ol>${asks.map(ask).join("")}</ol>` : '<p class="empty">Nothing needed at this update.</p>'}
           ${count > asks.length ? `<p class="more">Showing ${asks.length} of ${count} requests</p>` : ""}
@@ -78,6 +87,92 @@
     </main>`;
   root.querySelector("[data-print]")?.addEventListener("click", () => window.print());
 
+  const main = root.querySelector("main");
+  const stageButtons = [...root.querySelectorAll("[data-open]")];
+  const inPhase = (at) => stageButtons.filter((button) => button.dataset.open.startsWith(`${at}-`));
+  const isOpen = (button) => button.getAttribute("aria-expanded") === "true";
+
+  // With every step showing, each phase is a column its stages run down, and a long phase takes more than one. These
+  // are the ways to share a window between them, from at most one stage a column to at most eight.
+  const plan = root.querySelector(".plan");
+  const shares = [1, 2, 3, 4, 5, 6, 7, 8].map((most) => phases.map((phase) => Math.max(1, Math.ceil(phase.stages.length / most))))
+    .filter((share, at, all) => share.reduce((a, b) => a + b, 0) <= 8 && all.findIndex((other) => other.join() === share.join()) === at);
+  const allOpen = () => root.classList.contains("all-open");
+  // Real columns, since a browser's own multi-column layout can drop a box when it prints.
+  const boxes = [...plan.children].map((phase) => [...phase.querySelectorAll(".tile")]);
+  const weigh = (box) => 3 + box.querySelectorAll(".steps li").length;
+  // In order, into at most `into` columns, with the tallest as short as it can be.
+  function split(list, into) {
+    for (let most = Math.max(...list.map(weigh)); ; most += 1) {
+      const columns = [[]];
+      let height = 0;
+      list.forEach((box) => {
+        if (height && height + weigh(box) > most) { columns.push([]); height = 0; }
+        columns.at(-1).push(box);
+        height += weigh(box);
+      });
+      if (columns.length <= into) return columns;
+    }
+  }
+  function arrange(share) {
+    const focused = document.activeElement;
+    plan.style.gridTemplateColumns = share ? share.map((n) => `minmax(0, ${n}fr)`).join(" ") : "";
+    [...plan.children].forEach((phase, at) => phase.querySelector(".tiles").replaceChildren(...split(boxes[at], share ? share[at] : 1).map((list) => {
+      const column = document.createElement("div");
+      column.className = "column";
+      column.append(...list);
+      return column;
+    })));
+    if (focused !== document.activeElement) focused.focus({ preventScroll: true });
+  }
+
+  // The arrangement and size that fit, as [size, share]: the fewest, widest columns whose type is nearly as large as
+  // any arrangement's. Size is 0 when nothing fits at `smallest`.
+  function best(fits, smallest) {
+    const sized = (allOpen() ? shares : [null]).map((share) => {
+      arrange(share);
+      for (let size = 1; size >= smallest; size = Math.round((size - .02) * 100) / 100) if (fits(size)) return [size, share];
+      return [0, share];
+    });
+    const largest = Math.max(...sized.map(([size]) => size));
+    return sized.filter(([size]) => size >= largest * .9).at(-1);
+  }
+
+  // The plan is made a little smaller so that it still fits the window. In a window too short for that, such as a
+  // small frame, it stays at full size and scrolls.
+  function fitWindow() {
+    const scale = (size) => { main.style.zoom = size === 1 ? "" : size; main.style.maxWidth = size === 1 ? "" : `${1500 / size}px`; };
+    scale(1);
+    arrange(null);
+    if (window.innerWidth < 1080) return;
+    const [size, share] = best((at) => { scale(at); return document.documentElement.scrollHeight <= window.innerHeight; }, .68);
+    scale(size || 1);
+    arrange(size ? share : allOpen() ? shares.find((one) => one.reduce((a, b) => a + b, 0) <= 5) ?? shares.at(-1) : null);
+  }
+
+  function open(buttons, on) {
+    buttons.forEach((button) => {
+      button.setAttribute("aria-expanded", String(on));
+      document.getElementById(button.getAttribute("aria-controls")).hidden = !on;
+    });
+    root.querySelectorAll("[data-open-phase]").forEach((button) => button.setAttribute("aria-expanded", String(inPhase(button.dataset.openPhase).every(isOpen))));
+    const every = root.querySelector("[data-open-all]");
+    every.setAttribute("aria-expanded", String(stageButtons.every(isOpen)));
+    every.textContent = isOpen(every) ? "Hide steps" : "Show every step";
+    root.classList.toggle("opened", stageButtons.some(isOpen));
+    root.classList.toggle("all-open", isOpen(every) && phases.length > 2 && phases.length < 7);
+    fitWindow();
+  }
+
+  main.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-open], [data-open-phase], [data-open-all]");
+    if (!button) return;
+    const group = button.dataset.open ? [button] : button.dataset.openPhase ? inPhase(button.dataset.openPhase) : stageButtons;
+    open(group, !isOpen(button));
+  });
+  window.addEventListener("resize", fitWindow);
+  document.fonts.ready.then(fitWindow);
+
   // Paper's own rules only apply while printing, so to measure a page they are switched on for a moment.
   function asPaper(measure) {
     const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule instanceof CSSMediaRule);
@@ -85,15 +180,15 @@
     rules.forEach((rule, at) => { rule.media.mediaText = media[at].includes("print") ? "all" : "not all"; });
     try { measure(); } finally { rules.forEach((rule, at) => { rule.media.mediaText = media[at]; }); }
   }
-  // A long plan or list is made smaller until it fits one A4 sheet, 1054 by 725 pixels inside its margins, with a little to spare.
+// A long plan or list is made smaller until it fits one A4 sheet, 1054 by 725 pixels inside its margins, with a little to spare.
   window.addEventListener("beforeprint", () => asPaper(() => {
-    let size = 1;
-    const fits = () => { root.style.width = `${1054 / size}px`; return root.offsetHeight * size <= 716; };
-    while (!fits() && size > .62) size -= .02;
+    main.style.zoom = main.style.maxWidth = "";
+    const [size, share] = best((at) => { root.style.width = `${1054 / at}px`; return root.offsetHeight * at <= 716; }, .5);
+    arrange(share);
     root.style.width = "";
-    root.style.zoom = size;
+    root.style.zoom = size || .5;
   }));
-  window.addEventListener("afterprint", () => { root.style.zoom = ""; });
+  window.addEventListener("afterprint", () => { root.style.zoom = ""; fitWindow(); });
   if (data.inside) {
     const close = () => window.parent.postMessage("close-one-page", "*");
     root.querySelector("[data-close]").addEventListener("click", close);

@@ -426,8 +426,10 @@ button.marker-label { border: 1px solid var(--sage); cursor: pointer; transition
 
 /* --- Plan: stage cards tinted by state ------------------------------------------------------ */
 
-.phase + .phase { margin-top: 40px; }
-.phase-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 24px; margin-bottom: 16px; }
+.phase + .phase { margin-top: 26px; }
+.phase-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 4px 24px; margin-bottom: 10px; }
+.phase-head > div { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: baseline; gap: 0 14px; min-width: 0; }
+.phase-count { flex: none; }
 .phase-head h3 { font-size: 20px; }
 .phase-head p { color: var(--muted); }
 .phase-count { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14.5px; font-weight: 600; }
@@ -438,19 +440,18 @@ button.marker-label { border: 1px solid var(--sage); cursor: pointer; transition
   .stage:has(button.stage-head):hover { box-shadow: 0 0 0 1px var(--forest); }
   .g-group:hover .g-fold { background: #d0d3d0; }
 }
-.stage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)); gap: 12px; align-items: stretch; }
+.stage-grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+@media (min-width: 1330px) { .stage-grid { grid-template-columns: repeat(var(--cols-wide), minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .stage-grid { grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)); } }
 .stage { display: flex; flex-direction: column; border: 1.5px solid var(--rule); border-radius: var(--radius-panel); background: var(--white); }
-/* Cards in a row share one height, so each card's inner panel runs to the bottom too. */
-.stage > .collapse { flex: 1; }
-.stage > .collapse > div { display: flex; flex-direction: column; }
-.stage .stage-body { flex: 1; }
+/* Cards in a row share one height, but the white list ends with its last step, so a short one never looks half empty. */
 /* A folded card beside an open one keeps its own height rather than stretching into an empty box. */
 .stage-grid:has(> .stage > .stage-head[aria-expanded="true"]) > .stage:has(> .stage-head[aria-expanded="false"]) { align-self: start; }
 .stage[data-status="completed"] { background: var(--done-tint); border-color: var(--done-edge); }
 .stage[data-status="not_started"] { background: var(--zebra); }
 .stage[data-status="in_progress"] { background: var(--active-tint); border-color: var(--active-edge); }
 .stage[data-status="blocked"] { background: var(--blocked-tint); border-color: var(--blocked); }
-.stage-head { display: grid; grid-template-columns: minmax(0, 1fr) 16px; gap: 5px 8px; width: 100%; padding: 11px 12px 10px 14px; border: 0; border-radius: var(--radius-panel); background: transparent; text-align: left; }
+.stage-head { display: grid; grid-template-columns: minmax(0, 1fr) 16px; gap: 3px 8px; width: 100%; padding: 11px 12px 10px 14px; border: 0; border-radius: var(--radius-panel); background: transparent; text-align: left; }
 button.stage-head { cursor: pointer; transition: background-color 160ms var(--ease); }
 @media (hover: hover) { button.stage-head:hover { background: rgba(27, 39, 29, .06); } }
 .stage-head .caret { margin-top: 2px; }
@@ -463,7 +464,7 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
 .progress[data-status="in_progress"] > span { background: var(--active-edge); }
 .progress[data-status="blocked"] > span { background: var(--blocked); }
 .stage-body { overflow: hidden; margin: 0 6px 6px; border-radius: 8px; background: var(--white); box-shadow: 0 0 0 1px rgba(27, 39, 29, .07); }
-.stage-summary { padding: 6px 9px; background: #fafbf9; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.stage-summary { padding: 5px 9px; background: #fafbf9; color: var(--muted); font-size: 12.5px; line-height: 1.3; }
 .steps li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 4px 8px; align-items: start; padding: 5px 9px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.35; }
 .steps:first-child li:first-child { border-top: 0; }
 .steps li:nth-child(odd) { background: var(--zebra); }
@@ -483,9 +484,11 @@ button.stage-head { cursor: pointer; transition: background-color 160ms var(--ea
 @media screen {
   .stage { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; }
   .stage:has(.stage-head[aria-expanded="false"]) { display: flex; }
-  .stage-head { grid-template-rows: 1fr auto; padding-block: 8px; }
+  .stage-head { grid-template-rows: auto 1fr; padding-block: 7px 6px; }
+  .stage-meta { align-self: start; }
   .stage-title, .stage-head .caret { align-self: start; }
-  .steps li { line-height: 1.31; padding-block: 4.5px; }
+  .stage > .collapse { align-self: start; }
+  .steps li { font-size: 12.5px; line-height: 1.3; padding-block: 3.5px; }
 }
 
 /* --- Tables --------------------------------------------------------------------------------- */
