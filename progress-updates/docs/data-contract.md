@@ -228,8 +228,9 @@ Every status shows as words beside its colour.
   list. A decided CDR is **built** when every DDR it names is built in
   production, **partly** built when any is built or partly built, and **not yet** when all are unbuilt.
   It is **not tracked** when `ddr_built` is `null` or lacks any DDR it names (or it names none): the
-  page then says the build is not tracked. Count every superseding row as a **reversal**, including
-  changes to an open question. The weekly change log describes the two kinds separately.
+  internal page then says the build is not tracked, and the client page says nothing. A superseding row counts
+  as **changed after deciding** only when the row it replaces held a decision; rewording an open question,
+  or moving its date, does not. The weekly change log describes the two kinds separately.
 - **Key dates** are listed by `deliver_on`, with the **slip** in days from `planned_on`. A
   `planned` key date is **late for delivery** (`delivery_overdue`) once `deliver_on` is before
   `as_of`; a `delivered` one is **late for review** (`review_overdue`) once `review_by` is.

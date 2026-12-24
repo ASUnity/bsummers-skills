@@ -14,7 +14,7 @@ every session, in every project.
 | `llm-as-judge/` | judge, label or score many items with one tightly scoped Claude sub-agent per item, run as a workflow |
 | `marketing_materials/` | the design system for branded decks, one-pagers and documents |
 | `ui-dev/` | a plugin, not a single skill: skills and a hook for designing and building interfaces. It has its own README. |
-| `progress-updates/` | a plugin: a project's steering committee update, ticked from Linear and published as an internal and a client page. It needs `uv`, and has its own README. |
+| `progress-updates/` | a plugin: any project's weekly steering committee update, built as a client presentation, a one-page version and an internal page, with or without Linear. It needs `uv`, and has its own README. |
 | `mattpocock-skills/` | a plugin: Matt Pocock's engineering skills (grilling, implement, to-tickets, triage, tdd and the rest) with Benedict's changes, including the rewind skills `prepare-rewind` and `carry-on-rewind` |
 
 A folder with a `SKILL.md` at its top is one skill. A folder with `.claude-plugin/plugin.json` is a
