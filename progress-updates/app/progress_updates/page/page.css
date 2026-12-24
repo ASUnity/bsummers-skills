@@ -603,7 +603,7 @@ td .sources, td .source-note { margin-top: 6px; }
   .age { display: none; }
   /* A past week has a PDF of its own, so the archive is left out of this one's. */
   #panel-past, [data-printing="summary"] .tab-panel:not(#panel-summary) { display: none !important; }
-  #panel-brief { zoom: .96; }
+  #panel-brief { zoom: 1.2; }
   #panel-brief .day-row, #panel-brief .brief-change { padding-block: 9px; }
   .part { margin-top: 26px; }
   .hero .facts { margin-top: 18px; }
