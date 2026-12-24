@@ -77,5 +77,5 @@ uv tool run ty check progress_updates tests
 ```
 
 The tests use a made-up project (`tests/fixture.py`) and need no network. Check a change to the page
-in a browser at 1366×768, 1920×1080 and 390 wide, in both pages, with every stage open, and in
-the printed PDF.
+in a browser at 1140 wide (Unity OS's frame), 1440, 1920 and 390, on every page and step, with every
+stage open, and in the printed PDF.
