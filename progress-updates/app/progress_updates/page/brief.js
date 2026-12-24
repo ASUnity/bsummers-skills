@@ -46,7 +46,9 @@
       <p>${esc(item.name)}</p>${item.who ? `<span class="owner">${esc(item.who)}</span>` : ""}</li>`;
   }
 
-  const print = window.parent === window
+  // Opened from the presentation, this page sits in a frame of the presentation's own, which can print.
+  const host = data.inside ? window.parent : window;
+  const print = host.parent === host
     ? `<button type="button" data-print><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 2v10 M6 8l4 4 4-4 M3 12v5h14v-5"/></svg>Export as PDF</button>`
     : '<span class="frame-note">Open full screen to export as PDF</span>';
 
@@ -58,6 +60,7 @@
       <h1>${esc(project.name)}</h1><span class="client">${esc(project.client)} × Unity Advisory</span>
       ${data.preview ? '<strong class="preview">Preview, not published</strong>' : ""}
       <time datetime="${esc(update.as_of)}">${reportDate}</time>${print}
+      ${data.inside ? '<button type="button" data-close><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M5 5l10 10 M15 5L5 15"/></svg>Close</button>' : ""}
     </div></header>
     <main class="wrap">
       <div class="intro">
@@ -74,4 +77,9 @@
       </div>
     </main>`;
   root.querySelector("[data-print]")?.addEventListener("click", () => window.print());
+  if (data.inside) {
+    const close = () => window.parent.postMessage("close-one-page", "*");
+    root.querySelector("[data-close]").addEventListener("click", close);
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
+  }
 })();

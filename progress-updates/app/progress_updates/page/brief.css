@@ -125,6 +125,8 @@ aside li p { font-size: 15px; line-height: 1.4; font-weight: 600; margin-top: 5p
   .client { width: 100%; border: 0; padding: 0; }
   time { margin-left: 0; font-size: 14px; }
   button { margin-left: auto; }
+  button + button { margin-left: 0; }
+  button svg { display: none; }
   .intro { padding-block: 16px; }
   .headline { font-size: 21px; }
   .totals { font-size: 14px; }

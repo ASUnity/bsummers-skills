@@ -857,6 +857,15 @@ class PageTest(FolderTest):
         page = render(build_view(self.folder, "internal"), self.fonts())
         self.assertIn('font-family: "UA Saans"; src: url(data:font/ttf;base64,', page)
 
+    def test_the_client_page_opens_the_same_one_page_version_and_the_internal_page_has_none(self) -> None:
+        client = build_view(self.folder, "client")
+        def held(page: str) -> dict[str, Any]:
+            return json.loads(page.split('type="application/json">')[1].split("</script>")[0])
+        inside = held(render(client, self.fonts()))["one_page"]
+        self.assertNotIn("@font-face", inside)
+        self.assertEqual(held(inside), brief_view(client) | {"inside": True})
+        self.assertNotIn("one_page", held(render(build_view(self.folder, "internal"), self.fonts())))
+
     def test_the_brief_includes_only_the_standalone_renderer(self) -> None:
         page = render(brief_view(build_view(self.folder, "client")), self.fonts())
         self.assertIn('class="tile"', page)

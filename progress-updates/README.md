@@ -34,7 +34,8 @@ Every status is written in words as well as its colour.
 
 - The **client** page shows the latest published update. Issue IDs, Linear links and the reasons a
   status was set by hand are left out of the page and its data.
-- The **brief** is a one-page delivery plan. Each phase groups small boxes showing each stage's
+- The **brief** is a one-page delivery plan. It is a file of its own, to send to someone who needs nothing else,
+  and the client page's header has a **One-page version** button that opens the same page over the presentation. Each phase groups small boxes showing each stage's
   name, status and completed step count. Up to four client requests sit beside the plan. Only
   PDF export is interactive. The brief includes no step descriptions or presentation data.
 - The **internal** page shows this week's draft, links every step to its Linear issues, and says why

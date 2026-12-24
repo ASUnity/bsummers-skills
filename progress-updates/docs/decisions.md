@@ -95,6 +95,8 @@ alternatives.
     the data it shows. Its own renderer follows the original delivery plan. Stage boxes retain status
     and counts, and omit individual outcomes. Phase headings sit beside the stages on dense plans
     to leave room for the short client list and fit a single screen and landscape A4 sheet.
+    The client page's header also opens it, over the whole window and apart from the steps, so whoever is
+    presenting has it to hand. The link points one way: the separate file never leads to the presentation.
 
 16. **Export uses the browser's own printing, with ready-made PDFs beside it.** No library is needed and
     the text stays selectable. Unity OS's frame does not allow printing or downloads, so the button

@@ -102,6 +102,11 @@ a { color: var(--forest); }
 .export-menu button span { display: block; color: var(--muted); font-size: 13px; font-weight: 500; }
 @media (hover: hover) { .export-menu button:hover { background: var(--hover); } }
 
+/* The one-page version covers the whole window, so it reads as a page of its own and not as a step. */
+.one-page { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #f2ece3; }
+.one-page iframe { display: block; width: 100%; height: 100%; border: 0; }
+html:has(> body > .one-page[open]) { overflow: hidden; }
+
 .tabbar { position: sticky; top: 0; z-index: 20; background: var(--white); border-bottom: 1px solid var(--band-edge); }
 .tabbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .tabs { display: flex; gap: 4px; min-width: 0; margin-left: -14px; overflow-x: auto; scrollbar-width: none; }
@@ -622,7 +627,8 @@ td .sources, td .source-note { margin-top: 6px; }
 @media screen and (max-width: 760px) {
   :root { --label: 150px; }
   .mast-meta { margin-left: 0; gap: 8px; font-size: 13px; }
-  .mast-button { padding-inline: 10px; gap: 6px; }
+  .mast-button { padding-inline: 9px; gap: 6px; }
+  .mast-button svg { display: none; }
   .mast-date { flex-basis: 100%; }
   .masthead-inner { gap: 8px; }
   .tabs { margin: 0; width: 100%; flex-wrap: wrap; gap: 0; }
@@ -684,7 +690,7 @@ td .sources, td .source-note { margin-top: 6px; }
   .headline { font-size: 30px; }
   body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   main { max-width: none; padding: 20px 0 0; zoom: .74; }
-  .tabbar, .page-next, .past-bar, .button, .list-more .arrow, a.phase-row .arrow, .caret, .mast-button, .export-menu, .filters, .footer, button.list-more, .screen { display: none !important; }
+  .tabbar, .page-next, .past-bar, .button, .list-more .arrow, a.phase-row .arrow, .caret, .mast-button, .export-menu, .one-page, .filters, .footer, button.list-more, .screen { display: none !important; }
   .list-more { border-top: 1px solid var(--line); }
   .masthead { padding: 10px 20px; border-radius: 8px; }
   .masthead-inner { max-width: none; padding: 0; }

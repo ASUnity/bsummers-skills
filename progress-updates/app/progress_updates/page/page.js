@@ -583,6 +583,8 @@
     const download = toolIcon("M10 2v10 M6 8l4 4 4-4 M3 12v5h14v-5");
     const exporter = full || framed ? `<button class="mast-button" type="button" popovertarget="export-menu">${download}Export as PDF</button><div class="export-menu" id="export-menu" popover>${exportMenu}</div>`
       : `<button class="mast-button" type="button" data-print="all">${download}Export as PDF</button>`;
+    // A page of its own that opens over this one. A past week has none: this one shows the latest update.
+    const onePage = data.one_page && !pastId ? `<button class="mast-button" type="button" data-one-page>${toolIcon("M5 2.5h10v15H5z M8 6.5h4 M8 10h4 M8 13.5h2")}One-page version</button>` : "";
     const stamp = latest.preview && !pastId ? `Preview, built ${moment(update.published_at)}` : update.published_at ? `Published ${moment(update.published_at)}` : `Draft, not yet shared. Sources read ${moment(update.generated_at)}`;
     const linearLink = internal && data.project.linear_project_url ? `<a class="text-link" href="${esc(data.project.linear_project_url)}" target="_blank" rel="noopener">Open the project in Linear</a>` : "";
     const count = (n) => (n ? ` <span class="tab-count num">${n} open</span>` : "");
@@ -590,7 +592,7 @@
     app.innerHTML = `
       <header class="masthead"><div class="masthead-inner">
         <div class="lockup"><span class="lockup-client">${esc(client)} × Unity Advisory</span><h1 class="lockup-name">${esc(data.project.name)}</h1></div>
-        <div class="mast-meta">${badges}${dated}${archive}${exporter}</div>
+        <div class="mast-meta">${badges}${dated}${archive}${onePage}${exporter}</div>
       </div></header>
       ${full ? `<nav class="tabbar" aria-label="Steps"><div class="tabbar-inner"><div class="tabs" role="tablist">${pages.map(([id, name, , n]) =>
         `<button class="tab" type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" data-tab="${id}">${name}${count(n)}</button>`).join("")}</div>
@@ -777,6 +779,22 @@
       button.textContent = SWITCHES[action][all ? 0 : 1];
     }
 
+    function openOnePage() {
+      const sheet = document.createElement("dialog");
+      sheet.className = "one-page";
+      sheet.setAttribute("aria-label", "One-page version");
+      const frame = document.createElement("iframe");
+      frame.title = "One-page version";
+      const faces = document.querySelector("style").textContent.match(/@font-face \{[^}]*\}/g).join("\n");
+      frame.srcdoc = data.one_page.replace("<style>", () => `<style>${faces}`);
+      sheet.append(frame);
+      document.body.append(sheet);
+      const onMessage = (event) => { if (event.source === frame.contentWindow && event.data === "close-one-page") sheet.close(); };
+      window.addEventListener("message", onMessage);
+      sheet.addEventListener("close", () => { window.removeEventListener("message", onMessage); sheet.remove(); });
+      sheet.showModal();
+    }
+
     listen(app, "click", (event) => {
       if (event.target.closest("[data-reset]")) {
         resetFilters();
@@ -798,6 +816,7 @@
       const stepper = event.target.closest("[data-step]");
       if (stepper) { step(Number(stepper.dataset.step)); return; }
       if (event.target.closest("[data-archive]")) { show(current === "past" ? "summary" : "past"); return; }
+      if (event.target.closest("[data-one-page]")) { openOnePage(); return; }
       const past = event.target.closest("[data-open-update]");
       if (past) {
         open(past.dataset.openUpdate, "summary");
