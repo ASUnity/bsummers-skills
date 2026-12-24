@@ -168,7 +168,7 @@ def check_project(project: Any, c: Check) -> None:
     c.https(project.get("linear_project_url"), "project.json.linear_project_url")
     if "folio" in project:
         folio = c.mapping(project["folio"], "project.json.folio")
-        c.exact_keys(folio, set(), {"internal_page_id", "client_page_id", "summary_page_id"}, "project.json.folio")
+        c.exact_keys(folio, set(), {"internal_page_id", "client_page_id", "brief_page_id"}, "project.json.folio")
         for key, value in folio.items():
             c.text(value, f"project.json.folio.{key}")
 

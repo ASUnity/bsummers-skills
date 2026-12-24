@@ -33,7 +33,7 @@ before, and it lists every problem in the first stage that has any.
 | `start`, `end` | The engagement's first day and its handover date. The plan's week grid runs between them. |
 | `linear_workspace_url` | Issue links are built as `<this>/issue/<ID>`. Internal page only. |
 | `linear_project_url` | Internal page only |
-| `folio` | Optional. `internal_page_id`, `client_page_id` and `summary_page_id`, once the Folio pages exist |
+| `folio` | Optional. `internal_page_id`, `client_page_id` and `brief_page_id`, once the Folio pages exist |
 
 ## plan.json: the approved plan
 
@@ -264,8 +264,8 @@ Every status shows as words beside its colour.
 
 - **client**: the latest published update only. It is built from published data, so an unfinished
   draft never stops it.
-- **summary**: the client page's Summary tab as a page of its own: the headline, where each phase
-  stands, what changed, what comes next and what the client owes. Its data holds nothing else.
+- **brief**: one screen for someone with a minute: the headline, the figures, where each phase stands,
+  what changed, and the first three dates ahead and asks. Its data holds nothing else.
 - **internal**: the draft if there is one, otherwise the latest published update. It adds Linear
   links, an "Internal" and a "Draft" marker, and the reason for every status the team set by hand.
   An unfinished draft stops this page, and `build` lists why.
@@ -281,6 +281,6 @@ own frozen data, so one link opens any week. Their history says what moved each 
 plan's steps were complete (a task with no sub-tasks counts as one step), and how each task's dates
 have changed against the original plan.
 
-`build --preview` writes the client and summary pages from a copy of the folder in which the draft has
-been published, so what is approved is what is later published; both say "Preview, not published". `build --pdf` prints the client and
-summary pages with Chrome or Edge.
+`build --preview` writes the client page and the brief from a copy of the folder in which the draft has
+been published, so what is approved is what is later published; both say "Preview, not published". `build --pdf` prints the client
+page and the brief with Chrome or Edge.

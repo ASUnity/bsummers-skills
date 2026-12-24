@@ -9,10 +9,12 @@
   // --- Text helpers --------------------------------------------------------------------------
 
   const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  // A date written in a sentence never breaks between its day and its month.
+  const DATE_IN_WORDS = /\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/g;
   // Optional fields arrive as null and print as nothing; a missing field is a bug, so it throws.
   const esc = (value) => {
     if (value === undefined) throw new Error("A value the page needs is missing from its data.");
-    return String(value ?? "").replace(/[&<>"']/g, (ch) => ESCAPES[ch]);
+    return String(value ?? "").replace(/[&<>"']/g, (ch) => ESCAPES[ch]).replace(DATE_IN_WORDS, "$1\u00a0$2");
   };
   const DAY = 86400000;
   const toDay = (iso) => Date.parse(`${iso}T00:00:00Z`);
@@ -101,7 +103,7 @@
       return links.length ? `<div class="sources">Linear: ${links.join("")}</div>` : "";
     };
 
-    // --- Summary: the headline and where things stand. Also the whole of the summary page -----
+    // --- Summary: the headline and where things stand ------------------------------------------
 
     // How old the page is on the day it is read, so a page left between weekly meetings is never taken for today's.
     function lastUpdated() {
@@ -131,16 +133,16 @@
       return `<dl class="card facts">${cells.map(([name, value, note]) => `<div><dt>${name}</dt><dd><strong>${value}</strong>${note ? `<span>${note}</span>` : ""}</dd></div>`).join("")}</dl>`;
     }
 
+    function phaseSaid(phase) {
+      const count = `${phase.stages.filter((s) => s === "completed").length} of ${phase.stages.length} complete`;
+      return { completed: STATUS.completed, not_started: STATUS.not_started }[phase.status] ?? `${STATUS[phase.status]}, ${count}`;
+    }
+
     function phaseRows() {
       const rows = data.summary.phases.map((phase) => {
-        const done = phase.stages.filter((s) => s === "completed").length;
-        const count = `${done} of ${phase.stages.length} complete`;
-        const said = { completed: STATUS.completed, not_started: STATUS.not_started }[phase.status] ?? `${STATUS[phase.status]}, ${count}`;
         const row = `<span class="phase-name">${icon(phase.status)}<span>${esc(phase.name)}</span></span>${segments(phase.stages)}
-          <span class="phase-said">${said}${phase.late ? ` ${flag("late", `${phase.late} late`)}` : ""}</span><span class="phase-dates">${span(phase.start, phase.end)}</span>`;
-        // On the full page each row opens its phase in the plan; the summary page has nowhere to go.
-        return full ? `<li><a class="phase-row" href="#phase-${esc(phase.id)}" data-tab="plan" data-goto="phase-${esc(phase.id)}">${row}${arrow}</a></li>`
-          : `<li><div class="phase-row">${row}</div></li>`;
+          <span class="phase-said">${phaseSaid(phase)}${phase.late ? ` ${flag("late", `${phase.late} late`)}` : ""}</span><span class="phase-dates">${span(phase.start, phase.end)}</span>`;
+        return `<li><a class="phase-row" href="#phase-${esc(phase.id)}" data-tab="progress" data-goto="phase-${esc(phase.id)}">${row}${arrow}</a></li>`;
       }).join("");
       return `<section class="part"><h2>Where each phase stands</h2><div class="card list-card"><div class="phase-row list-head" aria-hidden="true"><span>Phase</span><span>Stages</span><span>Progress</span><span>Dates</span></div><ol>${rows}</ol></div></section>`;
     }
@@ -151,30 +153,45 @@
     const dayRow = (item, meta, note = "") => `<li class="day-row"><span class="day num">${item.date ? shortDate(item.date) : NO_DAY[item.kind] ?? "No date"}</span>
       <div><span class="row-title">${esc(item.kind === "key_date" ? shortName(item.name) : item.name)}</span><span class="row-meta">${meta.filter(Boolean).join("")}</span>${note ? `<span class="row-note">${note}</span>` : ""}</div></li>`;
     const askRow = (item) => dayRow(item, [item.late ? lateFlag(true) : "", `<span>${ASK[item.kind]}</span>`, item.who ? `<span>${esc(item.who)}</span>` : "",
-      item.when ? `<span>${esc(item.when)}</span>` : "", item.since ? `<span>Open since <span class="num">${shortDate(item.since)}</span></span>` : ""], esc(item.note));
+      item.when ? `<span>${esc(item.when)}</span>` : "", item.since ? `<span>Open since <span class="num">${shortDate(item.since)}</span></span>` : ""], full ? esc(item.note) : "");
 
     // The next few dates and asks, side by side; the rest are counted, and one press away on the full page.
     function nextUp() {
       const s = data.summary;
-      // On paper, as on the summary page, there is nothing to press, so the rest is only counted.
-      const more = (count, tab, words) => (!count ? "" : `${full ? `<button class="list-more" type="button" data-tab="${tab}">${words}${arrow}</button>` : ""}<p class="list-more"${full ? " data-paper" : ""}>And ${count} more</p>`);
+      // On paper there is nothing to press, so the rest is only counted.
+      const more = (count, tab, words) => (!count || !full ? "" : `<button class="list-more" type="button" data-tab="${tab}">${words}${arrow}</button><p class="list-more" data-paper>And ${count} more</p>`);
+      // The brief has no room for a line that says so, so its headings give the count.
+      const of = (items, left) => (!full && left ? ` <span class="num">${items.length} of ${items.length + left}</span>` : "");
       const panel = (title, rows, empty, foot) => `<section class="card list-card"><h3 class="list-head">${title}</h3>${rows ? `<ol>${rows}</ol>` : `<p class="empty">${empty}</p>`}${foot}</section>`;
       const late = s.late ? `<li class="day-row"><span class="day" data-late>Late</span><div><span class="row-title">${plural(s.late, "date of ours has", "dates of ours have")} passed</span><span class="row-meta"><span>Shown in red on the timeline</span></span></div></li>` : "";
       const ahead = late + s.coming_up.map((item) => dayRow(item, [`<span>${AHEAD[item.kind]}</span>`,
         item.detail ? `<span>${esc(item.detail)}</span>` : "", item.when ? `<span>${esc(item.when)}</span>` : ""])).join("");
-      return `<div class="part pair">${panel("Coming up", ahead, "Everything in the plan is done.", more(s.coming_up_more, "timeline", "See the whole timeline"))}
-        ${panel(`What we need from ${esc(client)}`, s.asks.map(askRow).join(""), "Nothing is waiting on you right now.",
-          more(s.asks_more, "decisions", `See all ${s.asks.length + s.asks_more}`))}</div>`;
+      return `${panel(`Coming up${of(s.coming_up, s.coming_up_more)}`, ahead, "Everything in the plan is done.", more(s.coming_up_more, "timeline", "See the whole timeline"))}
+        ${panel(`What we need from ${esc(client)}${of(s.asks, s.asks_more)}`, s.asks.map(askRow).join(""), "Nothing is waiting on you right now.",
+          more(s.asks_more, "decisions", `See all ${s.asks.length + s.asks_more}`))}`;
+    }
+
+    const opening = () => {
+      const health = update.health ? `<p class="health"><span class="chip" data-status="${HEALTH[update.health.status][0]}">${HEALTH[update.health.status][1]}</span>${esc(update.health.reason)}</p>` : "";
+      return `<section class="hero"><p class="hero-meta">${lastUpdated()}</p><h2 class="headline">${esc(update.headline)}</h2>${health}${facts()}</section>`;
+    };
+    const sinceWhen = () => (update.compared_to ? `Since ${longDate(update.compared_to)}` : "This week");
+    const nothingNew = () => (!data.summary.moved ? "Nothing has moved since the last update." : full ? "What moved is listed under Past updates." : "Work moved on, with no headline change to report.");
+
+    // The brief: the whole update on one screen, for someone with a minute. It is a page of its own, with nothing to open.
+    function briefPanel() {
+      const strip = data.summary.phases.map((phase) => `<li><span class="phase-name">${icon(phase.status)}<span>${esc(phase.name)}</span></span>${segments(phase.stages)}<span class="phase-said">${phaseSaid(phase)}${phase.late ? ` ${flag("late", `${phase.late} late`)}` : ""}</span></li>`).join("");
+      const changes = update.changes.map((c) => `<li class="brief-change">${esc(c.summary)}</li>`).join("");
+      return `${opening()}<ol class="card phase-strip">${strip}</ol>
+        <div class="brief-columns"><section class="card list-card"><h3 class="list-head">${sinceWhen()}</h3>${changes ? `<ol>${changes}</ol>` : `<p class="empty">${nothingNew()}</p>`}</section>${nextUp()}</div>`;
     }
 
     function summaryPanel() {
-      const since = update.compared_to ? longDate(update.compared_to) : null;
       // The first update has nothing to compare with, so its changes show as this week's news.
-      const changes = !since && !update.changes.length ? "" : `<section class="part"><h2>${since ? `Since ${esc(since)}` : "This week"}</h2>${update.changes.length
+      const changes = !update.compared_to && !update.changes.length ? "" : `<section class="part"><h2>${sinceWhen()}</h2>${update.changes.length
         ? `<div class="change-list">${update.changes.map((c) => `<article class="card change"><h3>${esc(c.summary)}</h3><p>${esc(c.why_it_matters)}</p></article>`).join("")}</div>`
-        : `<div class="card empty">${!data.summary.moved ? "Nothing has moved since the last update." : full ? "What moved is listed under History." : "Work moved on, with no headline change to report."}</div>`}</section>`;
-      const health = update.health ? `<p class="health"><span class="chip" data-status="${HEALTH[update.health.status][0]}">${HEALTH[update.health.status][1]}</span>${esc(update.health.reason)}</p>` : "";
-      return `<section class="hero"><p class="hero-meta">${lastUpdated()}</p><h2 class="headline">${esc(update.headline)}</h2>${health}${facts()}</section>${phaseRows()}<div class="lower">${changes}${nextUp()}</div>`;
+        : `<div class="card empty">${nothingNew()}</div>`}</section>`;
+      return `${opening()}${phaseRows()}<div class="lower">${changes}<div class="part pair">${nextUp()}</div></div>`;
     }
 
     // --- Timeline (Gantt) --------------------------------------------------------------------
@@ -211,7 +228,7 @@
           const when = here.length === 1 && first.when ? esc(first.when) : shortDate(date);
           const words = `<strong>${here.length === 1 ? esc(first.name) : `${here.length} ${many}`}</strong><small>${[here.length === 1 && first.detail ? esc(first.detail) : "",
             state === "completed" && kind !== "decision" ? "done" : when].filter(Boolean).join(", ")}${late ? (kind === "decision" || kind === "client" ? ", past its date" : ", late") : ""}</small>${here.length > 1 ? `<span class="visually-hidden">: ${here.map((item) => esc(item.name)).join("; ")}</span>` : ""}`;
-          const label = link ? `<button class="marker-label" type="button" data-at="${pct(date)}" data-tab="${link}" data-goto="${link === "plan" ? "deliverables" : kind === "decision" ? `due-${date}` : "actions"}">${words}</button>`
+          const label = link ? `<button class="marker-label" type="button" data-at="${pct(date)}" data-tab="${link}" data-goto="${link === "progress" ? "deliverables" : kind === "decision" ? `due-${date}` : "actions"}">${words}</button>`
             : `<span class="marker-label" data-at="${pct(date)}">${words}</span>`;
           return `<span class="marker" data-kind="${kind}" data-status="${state}" data-late="${late}" style="left:${pct(date)}%"></span>${label}`;
         }).join("");
@@ -219,18 +236,19 @@
       };
       const handed = (side) => data.deliverables.filter((d) => d.from === side && d.due)
         .map((d) => ({ name: d.name, detail: null, date: d.due, when: d.when, status: d.status, late: d.overdue }));
+      const milestones = lane("Milestones", "milestone", data.milestones.map((m) => ({ ...m, late: m.overdue })), "milestones");
       const lanes = [
-        lane("Milestones", "milestone", data.milestones.map((m) => ({ ...m, late: m.overdue })), "milestones"),
         lane("Decisions due", "decision", openDecisions.filter((d) => d.decide_by)
           .map((d) => ({ name: d.subject, detail: null, date: d.decide_by, when: null, status: "not_started", late: d.overdue })), "decisions", "decisions"),
-        lane(`From ${esc(client)}`, "client", handed("client"), "items", "plan"),
-        lane("From Unity", "unity", handed("unity"), "items", "plan"),
+        lane(`From ${esc(client)}`, "client", handed("client"), "items", "progress"),
+        lane("From Unity", "unity", handed("unity"), "items", "progress"),
       ].join("");
 
       // The ids start with the kind, so a phase the plan calls "leave" is never mistaken for the leave rows.
       const group = (id, title, range, rows) => `<div class="g-row g-group"><div class="g-label"><button class="g-fold" type="button" aria-expanded="true" aria-controls="chart-${id}" data-fold data-chart-group>${caret}<span>${title}</span></button></div>
           <div class="g-time">${range ? `<span class="phase-bar" style="${place(range[0], range[1])}"></span>` : ""}</div></div>
         <div class="collapse g-rows" id="chart-${id}" data-open="true"><div>${rows}</div></div>`;
+      const dates = lanes ? group("dates", "Decisions and deliverables", null, lanes) : "";
       const keyDates = data.key_dates.length ? group("key-dates", "Key dates", null, data.key_dates.map(keyDateRow).join("")) : "";
       const leave = data.leave.length ? group("leave", "Leave", null, data.leave.map(leaveRow).join("")) : "";
       const phases = data.groups.map((g) => group(`phase-${esc(g.id)}`, esc(g.name),
@@ -249,10 +267,10 @@
           <button class="button" type="button" data-action="chart-groups" aria-pressed="true">Show phases only</button></div>
         <div class="gantt-wrap"><div class="gantt" style="--weeks:${grid.weeks.length}">
           <div class="g-head" aria-hidden="true"><div class="g-row"><div class="g-label">Week of</div><div class="g-time">${monthLabels}${weekTicks}<span class="today-label" data-edge="${todayAt < 6 ? "start" : todayAt > 94 ? "end" : ""}" style="left:${todayAt}%">As of <span class="num">${shortDate(update.as_of)}</span></span></div></div></div>
-          <div class="g-body">${lanes}${keyDates}${leave}${phases}</div>
+          <div class="g-body">${milestones}${phases}${dates}${keyDates}${leave}</div>
           <span class="today" style="left:calc(var(--label) + (100% - var(--label)) * ${todayAt / 100})" aria-hidden="true"></span>
         </div></div>`;
-      return `${section("timeline", "Timeline", `From ${midDate(data.project.start)} to handover on ${midDate(data.project.end)}.`, chart)}${keyDateTable()}`;
+      return `${section("timeline", "Timeline", `From ${midDate(data.project.start)} to handover on ${midDate(data.project.end)}.`, chart)}${keyDateTable()}${movedDates()}`;
     }
 
     // A key date's bar runs from delivery to the end of the client's review; a hollow mark shows the date first agreed.
@@ -294,9 +312,9 @@
         <div class="g-time">${baseline}<span class="bar" data-status="${esc(task.status)}" data-late="${task.late}" style="${place(task.start, task.end)}"><span class="bar-text">${span(task.start, task.end)}</span></span><span class="visually-hidden">${esc(said)}</span></div></div>`;
     }
 
-    // --- Plan: every stage as a card, every step ticked, then what each side hands over --------
+    // --- Progress: every stage as a card, every step ticked, then what each side hands over ----
 
-    function planPanel() {
+    function progressPanel() {
       const tasks = data.groups.flatMap((group) => group.tasks);
       const used = new Set(tasks.flatMap((t) => [t.status, ...t.subtasks.map((s) => s.status)]));
       const legend = ["completed", "in_progress", "blocked", "not_started"].filter((s) => used.has(s)).map((s) => `<span>${icon(s)}${STATUS[s]}</span>`).join("");
@@ -308,7 +326,7 @@
             <span class="phase-count" data-status="${state}">${icon(state)}${done === group.tasks.length ? "Complete" : `${done} of ${group.tasks.length} complete`}</span></div>
           <div class="stage-grid">${group.tasks.map(stageCard).join("")}</div></section>`;
       }).join("");
-      return `${section("plan", "Plan", "", phases, `<div class="block-tools"><div class="legend" aria-label="Key">${legend}</div>${folds
+      return `${section("plan", "Progress", "", phases, `<div class="block-tools"><div class="legend" aria-label="Key">${legend}</div>${folds
         ? `<button class="button" type="button" data-action="stages" aria-pressed="true">Show stages only</button>` : ""}</div>`)}${deliverables()}`;
     }
 
@@ -441,7 +459,7 @@
       return blockers + risks;
     }
 
-    // --- History: how far the plan had got at each update, and what moved in between -----------
+    // --- Past updates: every week's presentation, saved whole. An archive, so not one of the steps --
 
     const MOVED = [
       ["completed", "Completed"], ["started", "Started"], ["blocked", "Blocked"], ["unblocked", "No longer blocked"],
@@ -477,16 +495,27 @@
     const entryName = (entry) => (entry.state === "draft" ? "This week's draft" : `${longDate(entry.as_of)}${latest.history.filter((e) => e.as_of === entry.as_of && e.published_at).length > 1
       ? `, ${moment(entry.published_at).split(", ").at(-1)}` : ""}`);
 
-    function historyPanel() {
+    function movedDates() {
+      if (!data.drift.length) return "";
+      return section("drift", "Dates that have moved", "Each stage's first agreed dates against today's, and why.",
+        `<div class="card table-card"><table class="drift-table"><thead><tr><th scope="col">Stage</th><th scope="col">Originally</th><th scope="col">Now</th><th scope="col">Moved by</th><th scope="col">Why</th></tr></thead><tbody>${data.drift.map((row) => {
+          const slip = row.slip_days === 0 ? "End date unchanged" : `${row.slip_days > 0 ? "Later by" : "Earlier by"} ${howLong(Math.abs(row.slip_days))}`;
+          return `<tr><td class="name">${esc(row.name)}<span class="sub">${esc(row.group)}</span></td><td data-col="Originally">${span(row.baseline.start, row.baseline.end)}</td><td data-col="Now">${span(row.current.start, row.current.end)}</td><td class="num" data-col="Moved by">${slip}</td><td data-col="Why">${row.changes.map((ch) => `<p><span class="num">${shortDate(ch.on)}</span>: ${esc(ch.reason)}</p>`).join("")}</td></tr>`;
+        }).join("")}</tbody></table></div>`);
+    }
+
+    // The whole project's updates, whichever week is open, so any week can be reached from any other.
+    function pastPanel() {
+      const { history } = latest;
       const share = (p) => Math.round((p.steps_done / p.steps) * 100);
       // One place for each week of the project, so the space left is the time left. Each column is measured
       // against the plan as it was that week, which may have grown since.
       // It runs from the first update if the project's start was moved after it. A week with two updates shows the later one.
-      const from = Math.min(toDay(data.project.start), ...data.history.map((e) => toDay(e.as_of)));
+      const from = Math.min(toDay(latest.project.start), ...history.map((e) => toDay(e.as_of)));
       const weekOf = (at) => Math.floor((at - from) / (7 * DAY));
-      const until = Math.max(toDay(data.project.end), ...data.history.map((e) => toDay(e.as_of)));
+      const until = Math.max(toDay(latest.project.end), ...history.map((e) => toDay(e.as_of)));
       const weeks = Array.from({ length: weekOf(until) + 1 }, (_, week) => {
-        const entry = data.history.find((e) => weekOf(toDay(e.as_of)) === week);
+        const entry = history.find((e) => weekOf(toDay(e.as_of)) === week);
         return { entry, day: new Date(from + week * 7 * DAY).toISOString().slice(0, 10) };
       });
       const columns = weeks.map(({ entry, day }, week) => {
@@ -495,57 +524,53 @@
         return entry ? `<li><span class="trend-value num">${share(entry.progress)}%</span><span class="trend-track"><span style="height:${share(entry.progress)}%"></span></span>${label}<span class="visually-hidden">${shortDate(entry.as_of)}: ${entry.progress.steps_done} of ${entry.progress.steps} steps</span></li>`
           : `<li aria-hidden="true"><span class="trend-value">&nbsp;</span><span class="trend-track" data-empty></span>${label}</li>`;
       }).join("");
-      const chart = data.history.length < 2 ? "" : section("progress", "Progress so far", "Share of the plan's steps complete at each update, by week to handover. Each date is the first day of its week.",
+      const chart = history.length < 2 ? "" : section("trend", "Progress so far", "Share of the plan's steps complete at each update, by week to handover. Each date is the first day of its week.",
         `<div class="card trend"><ol>${columns}</ol></div>`);
 
-      const entries = data.history.map((entry, index) => {
+      const entries = history.map((entry, index) => {
         const kinds = entry.moved ? MOVED.filter(([key]) => entry.moved[key].length) : [];
-        const before = data.history[index + 1]?.progress;
+        const before = history[index + 1]?.progress;
         const more = before ? entry.progress.steps_done - before.steps_done : 0;
         const detail = [
           entry.changes.length ? `<div class="update-changes">${entry.changes.map((c) => `<p><strong>${esc(c.summary)}</strong> ${esc(c.why_it_matters)}</p>`).join("")}</div>` : "",
           !entry.moved ? `<p class="sub">The first update. Each one after it is compared with the one before.</p>`
             : kinds.length ? `<div class="moved">${kinds.map(([key, label]) => `<div><h4>${label} <span class="count num">${entry.moved[key].length}</span></h4><ul>${entry.moved[key].map((item) => movedItem(key, item)).join("")}</ul></div>`).join("")}</div>`
               : `<p class="sub">Nothing in the plan moved.</p>`,
-          index ? `<button class="button" type="button" data-open-update="${esc(entry.id)}">Open the page as it stood</button>` : "",
         ].join("");
-        return `<div class="update"><button class="update-head" type="button" aria-expanded="${index === 0}" aria-controls="moved-${index}" data-fold>
-            <span class="update-date">${entryName(entry)}</span><span class="update-headline">${entry.headline ? esc(entry.headline) : "Headline not written yet"}</span>
-            <span class="update-progress"><span class="num">${entry.progress.steps_done} of ${entry.progress.steps} steps</span>${more > 0 ? `<span class="sub num">${more} more than last time</span>` : ""}</span>${caret}</button>
-          <div class="collapse" id="moved-${index}" data-open="${index === 0}"><div><div class="update-body">${detail}</div></div></div></div>`;
+        const here = entry.id === (pastId ?? history[0].id);
+        return `<article class="update"><div class="update-row"><h3 class="update-date">${entryName(entry)}${index === 0 ? ` <span class="chip" data-flag="plain">Latest</span>` : ""}</h3>
+            <div class="update-headline"><p>${entry.headline ? esc(entry.headline) : "Headline not written yet"}</p>
+              <button class="update-more" type="button" aria-expanded="false" aria-controls="moved-${index}" data-fold>${caret}<span>What moved that week</span></button></div>
+            <p class="update-progress"><span class="num">${entry.progress.steps_done} of ${entry.progress.steps} steps</span>${more > 0 ? `<span class="sub num">${more} more than last time</span>` : ""}</p>
+            <button class="button" type="button" ${here ? `data-tab="summary"` : `data-open-update="${esc(entry.id)}"`}>Open<span class="visually-hidden">: the update for ${entryName(entry)}</span></button></div>
+          <div class="collapse" id="moved-${index}" data-open="false"><div><div class="update-body">${detail}</div></div></div></article>`;
       }).join("");
-      const updates = section("updates", "Every update", data.history.length > 1 ? `What moved each week.<span class="screen"> Open any of them to see the whole page as it stood.</span>`
-        : "This is the first. Each week's update is added here, so any past week can be opened from this same link.", `<div class="card updates">${entries}</div>`);
+      const updates = section("updates", "Past updates", history.length > 1 ? "Each week's presentation is saved here in full, as it was given. Open one to go through it again."
+        : "This is the first update. Each week's presentation will be saved here in full, on this same link.", `<div class="card updates">${entries}</div>`);
 
-      const drift = data.drift.length ? section("drift", "Dates that have moved", "Each stage's first agreed dates against today's, and why.",
-        `<div class="card table-card"><table class="drift-table"><thead><tr><th scope="col">Stage</th><th scope="col">Originally</th><th scope="col">Now</th><th scope="col">Moved by</th><th scope="col">Why</th></tr></thead><tbody>${data.drift.map((row) => {
-          const slip = row.slip_days === 0 ? "End date unchanged" : `${row.slip_days > 0 ? "Later by" : "Earlier by"} ${howLong(Math.abs(row.slip_days))}`;
-          return `<tr><td class="name">${esc(row.name)}<span class="sub">${esc(row.group)}</span></td><td data-col="Originally">${span(row.baseline.start, row.baseline.end)}</td><td data-col="Now">${span(row.current.start, row.current.end)}</td><td class="num" data-col="Moved by">${slip}</td><td data-col="Why">${row.changes.map((ch) => `<p><span class="num">${shortDate(ch.on)}</span>: ${esc(ch.reason)}</p>`).join("")}</td></tr>`;
-        }).join("")}</tbody></table></div>`) : "";
-      return chart + updates + drift;
+      return updates + chart;
     }
 
     // --- Page --------------------------------------------------------------------------------
 
     const openCount = data.summary.decisions.open;
+    // The steps of the presentation, in the order a steering committee takes them. It ends on what we need from
+    // the client, so the meeting ends on it too. A step with nothing to say is left out.
     const pages = !full ? [] : [
       ["summary", "Summary", summaryPanel()],
       ["timeline", "Timeline", timelinePanel()],
-      ["plan", "Plan", planPanel()],
-      ["decisions", "Decisions and actions", decisionsPanel(), openCount],
+      ["progress", "Progress", progressPanel()],
       ourBlockers.length || data.risks.length ? ["risks", ourBlockers.length ? "Blockers and risks" : "Risks", risksPanel()] : null,
-      ["history", "History", historyPanel()],
+      ["decisions", "Decisions and actions", decisionsPanel(), openCount],
     ].filter(Boolean);
 
     const badges = [
       internal ? `<span class="mast-badge" data-kind="internal">Internal: not for ${esc(client)}</span>` : "",
       isDraft || latest.preview ? `<span class="mast-badge" data-kind="draft">${isDraft ? "Draft" : "Preview, not published"}</span>` : "",
     ].join("");
-    // One link for the whole project: this picker opens any past update in the same page.
     const dated = `<span class="mast-date">Update for <strong>${longDate(update.as_of)}</strong></span>`;
-    const picker = full && latest.history.length > 1
-      ? `${dated}<label class="mast-pick"><span>Update for</span><select data-pick>${latest.history.map((entry, index) => `<option value="${esc(entry.id)}"${entry.id === (pastId ?? latest.history[0].id) ? " selected" : ""}>${entryName(entry)}${index === 0 ? ", latest" : ""}</option>`).join("")}</select></label>`
-      : dated;
+    // One link for the whole project: every week's presentation opens from here. It is an archive, so it sits apart from the steps.
+    const archive = full ? `<button class="mast-button" type="button" data-archive>Past updates${latest.history.length > 1 ? ` <span class="num">(${latest.history.length - 1})</span>` : ""}</button>` : "";
     const exportMenu = framed ? `<p>This window can't save a PDF. Open the page full screen and choose Export as PDF there, or ask the team for the PDF.</p>`
       : `<button type="button" data-print="summary">Summary only<span>The headlines, to forward or print</span></button><button type="button" data-print="all">The whole update<span>Every tab, in order</span></button>`;
     const exporter = full || framed ? `<button class="mast-button" type="button" popovertarget="export-menu">Export as PDF</button><div class="export-menu" id="export-menu" popover>${exportMenu}</div>`
@@ -557,18 +582,20 @@
     app.innerHTML = `
       <header class="masthead"><div class="masthead-inner">
         <div class="lockup"><span class="lockup-client">${esc(client)} × Unity Advisory</span><h1 class="lockup-name">${esc(data.project.name)}</h1></div>
-        <div class="mast-meta">${badges}${picker}${exporter}</div>
+        <div class="mast-meta">${badges}${dated}${archive}${exporter}</div>
       </div></header>
-      ${full ? `<nav class="tabbar" aria-label="Pages"><div class="tabbar-inner" role="tablist">${pages.map(([id, name, , n]) =>
-        `<button class="tab" type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" data-tab="${id}">${name}${count(n)}</button>`).join("")}</div></nav>` : ""}
-      ${pastId ? `<div class="past-bar"><p>You are looking at the update for <strong>${longDate(update.as_of)}</strong>, as it stood then.</p><button class="button" type="button" data-open-update="${esc(latest.history[0].id)}">Back to the latest</button></div>` : ""}
-      <main>${full ? pages.map(([id, , content], index) => `<section class="tab-panel" id="panel-${id}" role="tabpanel" aria-labelledby="tab-${id}" hidden>${content}${pages[index + 1]
-        ? `<div class="page-next"><button class="button" type="button" data-tab="${pages[index + 1][0]}">Next: ${pages[index + 1][1]}${arrow}</button></div>` : ""}</section>`).join("") : `<section id="panel-summary">${summaryPanel()}</section>`}</main>
+      ${full ? `<nav class="tabbar" aria-label="Steps"><div class="tabbar-inner"><div class="tabs" role="tablist">${pages.map(([id, name, , n]) =>
+        `<button class="tab" type="button" role="tab" id="tab-${id}" aria-controls="panel-${id}" data-tab="${id}">${name}${count(n)}</button>`).join("")}</div>
+        <div class="pager"><button class="pager-button" type="button" data-step="-1">${arrow}<span>Back</span></button><span class="pager-place num" aria-live="polite"></span><button class="pager-button" type="button" data-step="1"><span>Next</span>${arrow}</button></div></div></nav>` : ""}
+      ${pastId ? `<div class="past-bar"><p>This is the update for <strong>${longDate(update.as_of)}</strong>, as it was given.</p><button class="button" type="button" data-open-update="${esc(latest.history[0].id)}">Back to the latest</button></div>` : ""}
+      <main>${full ? pages.map(([id, , content], index) => `<section class="tab-panel" id="panel-${id}" role="tabpanel" aria-labelledby="tab-${id}" hidden>${content}<div class="page-next">${pages[index - 1] ? `<button class="button" type="button" data-step="-1" data-back>${arrow}Back: ${pages[index - 1][1]}</button>` : ""}${pages[index + 1]
+        ? `<button class="button" type="button" data-step="1">Next: ${pages[index + 1][1]}${arrow}</button>` : ""}</div></section>`).join("")
+        + `<section class="tab-panel" id="panel-past" aria-label="Past updates" hidden>${pastPanel()}</section>` : `<section id="panel-brief">${briefPanel()}</section>`}</main>
       <footer class="footer"><span>${stamp}</span><span>${linearLink}</span></footer>`;
     // Every printed page says whose it is and which one it is.
     const foot = JSON.stringify(`${client} × Unity Advisory: ${data.project.name}. Update for ${longDate(update.as_of)}`);
     document.getElementById("page-foot").textContent = `@page { @bottom-left { content: ${foot}; } @bottom-right { content: "Page " counter(page) " of " counter(pages); } }`;
-    document.title = `${client}: ${data.project.name} - ${isDraft ? "draft update" : full ? "update" : "summary"}, ${midDate(update.as_of)}`;
+    document.title = `${client}: ${data.project.name} - ${isDraft ? "draft update" : full ? "update" : "brief"}, ${midDate(update.as_of)}`;
 
     // --- Behaviour ---------------------------------------------------------------------------
 
@@ -626,16 +653,24 @@
     }
 
     const tabs = [...app.querySelectorAll("[role=tab]")];
+    // The step on screen, or "past" for the archive, which is not one of them.
+    let current = "summary";
     function show(name, { focus = false, goto = null } = {}) {
-      tabs.forEach((tab) => {
-        const on = tab.dataset.tab === name;
-        tab.setAttribute("aria-selected", String(on));
-        tab.tabIndex = on ? 0 : -1;
-        if (on && focus) tab.focus({ preventScroll: true });
-        document.getElementById(tab.getAttribute("aria-controls")).hidden = !on;
+      current = name;
+      const at = tabs.findIndex((tab) => tab.dataset.tab === name);
+      app.querySelectorAll(".tab-panel").forEach((panel) => { panel.hidden = panel.id !== `panel-${name}`; });
+      tabs.forEach((tab, index) => {
+        tab.setAttribute("aria-selected", String(index === at));
+        tab.tabIndex = index === Math.max(at, 0) ? 0 : -1;
+        if (index === at && focus) tab.focus({ preventScroll: true });
         // On a phone the tabs scroll sideways, so the one just opened is brought into view.
-        if (on) tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 16;
+        if (index === at) tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 16;
       });
+      app.querySelector(".pager").hidden = at === -1;
+      app.querySelector(".pager-place").textContent = `${at + 1} of ${tabs.length}`;
+      app.querySelector('.pager [data-step="-1"]').disabled = at === 0;
+      app.querySelector('.pager [data-step="1"]').disabled = at === tabs.length - 1;
+      app.querySelector("[data-archive]").setAttribute("aria-pressed", String(at === -1));
       if (name === "timeline") {
         layoutChart();
         // A chart too wide for the window opens on the present, not on its first week.
@@ -651,17 +686,20 @@
       } else window.scrollTo(0, 0);
       try { window.history.replaceState(null, "", `#${name}`); } catch { /* A page held inside another has no address of its own; its tabs still work. */ }
     }
-    const current = () => tabs.find((tab) => tab.getAttribute("aria-selected") === "true")?.dataset.tab;
+    function step(by, focus = false) {
+      const to = tabs[tabs.findIndex((tab) => tab.dataset.tab === current) + by];
+      if (to) show(to.dataset.tab, { focus });
+    }
 
-    listen(app, "keydown", (event) => {
-      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-      if (!step || !event.target.matches("[role=tab]")) return;
-      const at = tabs.findIndex((tab) => tab.dataset.tab === current());
-      show(tabs[(at + step + tabs.length) % tabs.length].dataset.tab, { focus: true });
+    // The left and right keys go back and on from anywhere on the page, as in any presentation.
+    listen(document, "keydown", (event) => {
+      const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (!by || !full || current === "past" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest?.("select, input, [popover]")) return;
+      event.preventDefault();
+      step(by, event.target.matches?.("[role=tab]"));
     });
 
     listen(app, "change", (event) => {
-      if (event.target.matches("[data-pick]")) { open(event.target.value, current()); app.querySelector("[data-pick]").focus(); return; }
       if (event.target.matches("[data-filter]")) filterDecisions(Object.fromEntries([...app.querySelectorAll("[data-filter]")].map((s) => [s.dataset.filter, s.value])));
     });
 
@@ -697,9 +735,12 @@
     listen(app, "click", (event) => {
       const tab = event.target.closest("[data-tab]");
       if (tab) { event.preventDefault(); show(tab.dataset.tab, { focus: !tab.dataset.goto, goto: tab.dataset.goto }); return; }
+      const stepper = event.target.closest("[data-step]");
+      if (stepper) { step(Number(stepper.dataset.step)); return; }
+      if (event.target.closest("[data-archive]")) { show(current === "past" ? "summary" : "past"); return; }
       const past = event.target.closest("[data-open-update]");
       if (past) {
-        open(past.dataset.openUpdate, past.closest(".past-bar") ? current() : "summary");
+        open(past.dataset.openUpdate, "summary");
         app.querySelector("[role=tab][aria-selected=true]").focus({ preventScroll: true });
         return;
       }
@@ -744,17 +785,17 @@
     listen(window, "afterprint", () => {
       delete document.documentElement.dataset.printing;
       app.querySelector("[data-filter]")?.dispatchEvent(new Event("change", { bubbles: true }));
-      tabs.forEach((tab) => { document.getElementById(tab.getAttribute("aria-controls")).hidden = tab.dataset.tab !== current(); });
+      tabs.forEach((tab) => { document.getElementById(tab.getAttribute("aria-controls")).hidden = tab.dataset.tab !== current; });
       layoutChart();
     });
     let resizeTimer;
     listen(window, "resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(layoutChart, 120); });
     // Labels are measured in the brand font, so they are placed again once it has loaded.
-    document.fonts.ready.then(() => { if (current() === "timeline") layoutChart(); });
+    document.fonts.ready.then(() => { if (current === "timeline") layoutChart(); });
 
-    if (full) show(tabs.some((tab) => tab.dataset.tab === openingTab) ? openingTab : "summary");
+    if (full) show(openingTab === "past" || tabs.some((tab) => tab.dataset.tab === openingTab) ? openingTab : "summary");
   }
 
-  // A link can end in a tab's name, such as #decisions; anything else opens on the summary.
+  // A link can end in a step's name, such as #decisions, or in #past; anything else opens on the summary.
   draw(latest, null, location.hash.slice(1));
 })();

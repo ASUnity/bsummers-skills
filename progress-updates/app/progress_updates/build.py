@@ -1,4 +1,4 @@
-"""Write the client, summary and internal pages: one self-contained HTML file each, data embedded."""
+"""Write the client, brief and internal pages: one self-contained HTML file each, data embedded."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from typing import Any
 
 from .folder import ProgressFolder
 from .model import DataError
-from .view import build_view, summary_view
+from .view import brief_view, build_view
 
 _PAGE = Path(__file__).parent / "page"
 _SLOT = re.compile(r"\{\{(title|data)\}\}|/\*\{\{(style|script)\}\}\*/")
@@ -70,7 +70,7 @@ def render(view: dict[str, Any], fonts: Path) -> str:
 
 
 def write_pages(folder: ProgressFolder, out: Path, fonts: Path) -> tuple[list[Path], list[str]]:
-    """Write <id>-client.html and <id>-summary.html once an update is published, and <id>-internal.html.
+    """Write <id>-client.html and <id>-brief.html once an update is published, and <id>-internal.html.
 
     The client's pages and the internal page are built apart, so an unfinished draft stops only the
     internal page. Returns the pages written and the problems that stopped any page.
@@ -100,7 +100,7 @@ def _write_client_pages(folder: ProgressFolder, out: Path, fonts: Path, preview:
     view, project_id = build_view(folder, "client") | {"preview": preview}, folder.project()["id"]
     suffix = "-preview" if preview else ""
     return [_write(view, out / f"{project_id}-client{suffix}.html", fonts),
-            _write(summary_view(view), out / f"{project_id}-summary{suffix}.html", fonts)]
+            _write(brief_view(view), out / f"{project_id}-brief{suffix}.html", fonts)]
 
 
 def _write(view: dict[str, Any], path: Path, fonts: Path) -> Path:

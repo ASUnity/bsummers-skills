@@ -5,17 +5,17 @@ theirs in Unity OS, the firm's client platform, where a Folio page can be attach
 service as a deliverable.
 
 `project.json` holds the page IDs under `folio` once the pages exist: `client_page_id`,
-`summary_page_id` and `internal_page_id`.
+`brief_page_id` and `internal_page_id`.
 
 ## One link for the whole project
 
 Each week is a new version of the same Folio page and the same Unity OS deliverable, never a new page.
-The client's link opens on where things stand now, and the page itself holds every week before: the
-date picker at the top and the History tab open any past update as it stood. So upload with the
+The client's link opens on where things stand now, and the page itself holds every week before:
+**Past updates** in its header opens any of them as it was given. So upload with the
 `page_id` in `project.json`, and never send a link made for one week.
 
-The summary page has a link of its own. It is for someone who should see the headlines and nothing
-else; its data holds only what it shows.
+The brief has a link of its own. It is for someone who should see the headlines and nothing else; its
+data holds only what it shows.
 
 ## Upload a page
 
@@ -55,10 +55,10 @@ and any lead contact, who sees every service. So the first time, check that list
 and only then invite the client's project lead. In their portal the page has a **Full screen** button.
 **Unpublish** takes a shared page back.
 
-**The PDF.** The page's **Export as PDF** button saves the summary on one page or the whole update.
+**The PDF.** The page's **Export as PDF** button saves the summary or the whole update.
 Unity OS and Folio show the page in a frame that is not allowed to print, so there the button says to
 open the page full screen first. The PDF holds everything, whatever is filtered or folded on screen;
-of past updates it gives the headline only. `build --pdf` makes the same two files, to attach to an email or a
+each past week has a PDF of its own. `build --pdf` makes the same two files, to attach to an email or a
 deliverable.
 
 Each later week's upload is a new version of the same Folio page, but the deliverable stays on the

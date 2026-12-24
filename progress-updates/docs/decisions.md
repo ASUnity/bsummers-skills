@@ -11,7 +11,7 @@ alternatives.
 2. **The plan carries real dates, and a moved date keeps its old dates and the reason.** The old
    timeline needed a relative-week table in a Linear document, and without one it showed no
    timeline at all. The plan the client is given has calendar dates; recording each move with
-   its reason is what lets the History tab show slippage honestly.
+   its reason is what lets the Timeline show slippage honestly.
 
 3. **Git is the store, not a database.** The pages are static files on Folio and cannot read a
    database while open; the data is a few small files. Git gives the history, review in pull
@@ -74,22 +74,24 @@ alternatives.
     be opened at any time in between, the page says at the top when it was last updated and how long
     ago that was.
 
-13. **One tab for each question a reader brings.** Summary (how is it going), Timeline (when), Plan
-    (what is being done), Decisions and actions (what do you need from us), Risks, History. The first
-    version followed the spec's two pages, and its delivery page ran to eighteen screens in Unity OS's
-    frame; on 23 December the team asked for the Gantt chart to have a tab of its own and for more
-    room. On the chart, dates that several decisions share take one mark with a count, because a line
-    each took more height than every stage of the plan.
+13. **A presentation in five steps, in the order a steering committee takes them.** Summary (how is it
+    going), Timeline (when), Progress (what has been done), Risks (what could go wrong), Decisions and
+    actions (what do you need from us). Each is one item on the meeting's agenda, and the asks come
+    last so the meeting ends on them. Back and Next stay in one place, and the arrow keys work, because
+    someone is presenting it. The first version followed the spec's two pages, and its delivery page
+    ran to eighteen screens in Unity OS's frame; on 23 December the team asked for the Gantt chart to
+    stand alone and for more room. On the chart the plan's own bars come first, and dates that several
+    decisions share take one mark with a count, because a line each took more height than every stage.
 
-14. **One link, with every past week inside it.** The client keeps one address for the whole project.
-    Folio and Unity OS keep versions of a page, but the client cannot open an old one there, so the
-    page carries each published update's own data and draws it again on request. About 50 KB a week, it
-    stays well inside what Folio accepts for a project of a year. A past week is built from its frozen
-    file, so it shows what was said then, not what is known now.
+14. **Past updates is an archive in the header, not a step.** Nobody presents the history. Each week's
+    presentation is kept whole, from its frozen file, and opens in the same page with its own steps, so
+    the client keeps one link and what they see of a past week is what they were shown. Folio and Unity
+    OS keep versions of a page, but the client cannot open an old one there. A week adds about 50 KB.
+    It is drawn with today's design; only what it says is frozen.
 
-15. **The summary page is a separate file, not a setting.** It is for a reader who should not open the
-    rest. Hiding tabs would leave everything readable in the page's source, so the page is built with
-    only the data it shows. It is the same Summary tab, so there is one design to keep.
+15. **The brief is a separate file, not a setting.** It is for a reader who should not open the rest.
+    Hiding steps would leave everything readable in the page's source, so the brief is built with only
+    the data it shows. It is shorter than the Summary step on purpose: one screen, three of each list.
 
 16. **Export uses the browser's own printing, with ready-made PDFs beside it.** No library is needed and
     the text stays selectable. Unity OS's frame does not allow printing or downloads, so the button
@@ -98,3 +100,7 @@ alternatives.
 17. **On track, at risk or off track is the team's to say.** Steering committees expect it, but a
     colour worked out from late dates would be wrong as often as right. It is optional, needs a reason,
     and is asked again each week.
+
+18. **Repeated cards stay compact.** A phase's stage cards are at least 238px wide and four or five fit
+    a row, so a phase is taken in at a glance. When room is freed it goes to more cards a row, never to
+    wider ones: a redesign that made them 45% wider filled the page with the same words.

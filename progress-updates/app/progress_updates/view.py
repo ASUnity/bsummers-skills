@@ -4,7 +4,7 @@ The internal page shows the draft if there is one and keeps Linear links, overri
 CDRs' tracker issues and DDR ids. The client page shows the latest published update only, and those
 fields are never added to it, so they cannot leak through the page's embedded data. Either page
 also holds every earlier published update as it stood, so one link shows this week and any week
-before it. The summary page is cut from the client page's data and holds only what it shows.
+before it. The brief is cut from the client page's data and holds only what it shows.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ Audience = Literal["internal", "client"]
 _DUE_SOON_DAYS = 14
 # How many dates and asks the summary lists; the rest are counted, and shown in full on their own tabs.
 _SUMMARY_ITEMS = 6
+_BRIEF_ITEMS = 3
 _CHANGED_KEYS = ("completed", "started", "blocked", "unblocked", "went_back", "replanned", "added")
 
 
@@ -44,9 +45,13 @@ def build_view(folder: ProgressFolder, audience: Audience) -> dict[str, Any]:
     return view | {"past": past}
 
 
-def summary_view(view: dict[str, Any]) -> dict[str, Any]:
-    """The summary page's data: what it shows and nothing else, since its reader may not be given the rest."""
-    return {key: view[key] for key in ("audience", "preview", "project", "update", "summary")} | {"page": "summary"}
+def brief_view(view: dict[str, Any]) -> dict[str, Any]:
+    """The brief's data: what it shows and nothing else, since its reader may not be given the rest."""
+    summary = dict(view["summary"])
+    for key in ("coming_up", "asks"):
+        summary[f"{key}_more"] += len(summary[key][_BRIEF_ITEMS:])
+        summary[key] = summary[key][:_BRIEF_ITEMS]
+    return {key: view[key] for key in ("audience", "preview", "project", "update")} | {"page": "brief", "summary": summary}
 
 
 def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Snapshot]],

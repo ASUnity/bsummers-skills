@@ -36,7 +36,7 @@ from progress_updates.cli import main, moved_in_draft
 from progress_updates.folder import ProgressFolder
 from progress_updates.model import DataError
 from progress_updates.status import resolve
-from progress_updates.view import build_view, summary_view
+from progress_updates.view import brief_view, build_view
 
 NOW = datetime(2027, 2, 5, 16, 0, tzinfo=UTC)
 
@@ -449,10 +449,15 @@ class ViewTest(FolderTest):
         summary = build_view(self.folder, "internal")["summary"]
         self.assertEqual((len(summary["asks"]), summary["asks_more"]), (6, 3))
 
-    def test_the_summary_page_holds_only_what_it_shows(self) -> None:
-        summary = summary_view(build_view(self.folder, "client"))
-        self.assertEqual(set(summary), {"page", "audience", "preview", "project", "update", "summary"})
-        text = json.dumps(summary)
+    def test_the_brief_holds_only_what_it_shows(self) -> None:
+        full = build_view(self.folder, "client")
+        brief = brief_view(full)
+        self.assertEqual(set(brief), {"page", "audience", "preview", "project", "update", "summary"})
+        for key in ("coming_up", "asks"):
+            self.assertEqual(brief["summary"][key], full["summary"][key][:3])
+            self.assertEqual(len(brief["summary"][key]) + brief["summary"][f"{key}_more"],
+                             len(full["summary"][key]) + full["summary"][f"{key}_more"])
+        text = json.dumps(brief)
         for absent in ("Map each field the assistant needs", "20270108T150000Z", "Dates, rooms and prices only."):
             self.assertNotIn(absent, text)
 
@@ -802,12 +807,12 @@ class PageTest(FolderTest):
         written, problems = write_pages(self.folder, self.root / "pages", self.fonts())
         self.assertEqual(problems, [])
         self.assertEqual([p.name for p in written],
-                         ["booking-assistant-client.html", "booking-assistant-summary.html", "booking-assistant-internal.html"])
+                         ["booking-assistant-client.html", "booking-assistant-brief.html", "booking-assistant-internal.html"])
 
     def test_a_preview_shows_the_draft_as_published_and_publishes_nothing(self) -> None:
         written = write_preview(self.folder, self.root / "pages", self.fonts(), NOW)
         self.assertEqual([p.name for p in written],
-                         ["booking-assistant-client-preview.html", "booking-assistant-summary-preview.html"])
+                         ["booking-assistant-client-preview.html", "booking-assistant-brief-preview.html"])
         self.assertIn(DRAFT["headline"], written[0].read_text(encoding="utf-8"))
         self.assertEqual(len(self.folder.publications()), 2)
         self.assertEqual(self.folder.draft(), DRAFT)
@@ -853,7 +858,7 @@ class PageTest(FolderTest):
     def test_an_unfinished_draft_stops_only_the_internal_page(self) -> None:
         self.edit("updates/draft.json", lambda d: d.update({"headline": ""}))
         written, problems = write_pages(self.folder, self.root / "pages", self.fonts())
-        self.assertEqual([p.name for p in written], ["booking-assistant-client.html", "booking-assistant-summary.html"])
+        self.assertEqual([p.name for p in written], ["booking-assistant-client.html", "booking-assistant-brief.html"])
         self.assertIn("internal page not built: updates/draft.json.headline: must be non-empty text", problems)
 
     def test_no_client_page_before_the_first_publication(self) -> None:

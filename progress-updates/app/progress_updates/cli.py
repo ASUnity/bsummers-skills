@@ -50,12 +50,12 @@ def main(argv: list[str] | None = None) -> int:
     ddr.add_argument("--no-ddr", action="store_true",
                      help="the project keeps no DDR register, so the page shows build state as not tracked")
     step("moved", "print what moved in the draft since the last published update, as JSON")
-    build = step("build", "write the client and summary pages (once published) and the internal page")
+    build = step("build", "write the client page and the brief (once published) and the internal page")
     build.add_argument("--out", type=Path, help="output folder (default: a temporary folder)")
     build.add_argument("--fonts", type=Path, required=True, help="the Unity brand pack's fonts folder (UA Saans and UA Saans Mono)")
     build.add_argument("--preview", action="store_true",
-                       help="write the client and summary pages as the draft would publish them; nothing is published")
-    build.add_argument("--pdf", action="store_true", help="also save the client and summary pages as PDFs, using Chrome or Edge")
+                       help="write the client page and the brief as the draft would publish them; nothing is published")
+    build.add_argument("--pdf", action="store_true", help="also save the client page and the brief as PDFs, using Chrome or Edge")
     step("publish", "freeze the draft as this week's published update")
 
     args = parser.parse_args(argv)

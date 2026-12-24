@@ -1,6 +1,6 @@
 ---
 name: progress-updates
-description: Prepare, refresh, approve or present a project's steering committee update, a page with a one-page summary, a Gantt chart, the plan's stages ticked off, what the client owes, the client's decision record (CDRs, read from the project's register), risks, and a history that opens any past week, built as a client page, a summary-only page and an internal page, each with a PDF. Use whenever someone asks for a project update, a steerco or steering committee update, a weekly update, a progress page, a client status view or a delivery briefing, to tick off progress, or to set up a new project's update, including from another project's repository.
+description: Prepare, refresh, approve or present a project's steering committee update, a presentation in five steps (summary, Gantt timeline, progress with the plan's stages ticked off, risks, and what the client must decide and do, from the project's CDR register) with every past week saved whole, built as a client page, a one-screen brief and an internal page, with PDFs. Use whenever someone asks for a project update, a steerco or steering committee update, a weekly update, a progress page, a client status view or a delivery briefing, to tick off progress, or to set up a new project's update, including from another project's repository.
 ---
 
 # Progress updates
@@ -30,7 +30,7 @@ uv run --project <app> progress-updates <step and its arguments, as in the table
 | `tick docs/progress <states.json>` | Records this week's Linear state for every issue the plan names, and prints notes for the grilling |
 | `records docs/progress [--cdr F \| --no-cdr] [--key-dates F \| --no-key-dates] [--ddr F \| --no-ddr]` | Reads the client decision, key dates and DDR registers and keeps a copy in the draft; it never writes them |
 | `moved docs/progress` | Prints what moved since the last published update |
-| `build docs/progress --fonts <brand fonts> --out <folder> [--preview] [--pdf]` | Writes the client page and the summary page once an update is published, and the internal page; lists anything that stopped a page. `--preview` writes the client's two pages as the draft would publish them, and publishes nothing. `--pdf` also saves the client's pages as PDFs, using the machine's Chrome or Edge |
+| `build docs/progress --fonts <brand fonts> --out <folder> [--preview] [--pdf]` | Writes the client page and the brief once an update is published, and the internal page; lists anything that stopped a page. `--preview` writes the client's two pages as the draft would publish them, and publishes nothing. `--pdf` also saves the client's pages as PDFs, using the machine's Chrome or Edge |
 | `publish docs/progress` | Freezes the draft as this week's published update |
 
 `build` needs Unity's brand fonts, which are licensed and so never kept in this repo: pass the `brand/assets/fonts` folder of the Unity Credentials plugin's `marketing-materials` skill. A synced plugin keeps it at `~/.claude/plugins/synced/<id>/unity-credentials/skills/marketing-materials/brand/assets/fonts`, so find it with a search for `unity-credentials/skills/marketing-materials/brand/assets/fonts` under `~/.claude/plugins/`. If it is not installed, ask the user to install that plugin.
@@ -47,10 +47,10 @@ after every edit. Never edit a file in `updates/published/`.
 - **Approve or publish:** Publish. Do not refresh first.
 - **Present to the client:** `build`, then open the client page. The internal page shows drafts and
   Linear links, so it is for the team only. Nothing is read or changed.
-- **Give someone the headlines only:** the summary page. It is a page of its own whose data holds only
-  what it shows, so its reader has nothing else to open. `--pdf` puts it on one side of A4 in an ordinary week.
-- **See an earlier week:** this week's client or internal page. Its date picker and its History tab open every
-  published update as it stood, so an old page is never rebuilt or sent again.
+- **Give someone the headlines only:** the brief. It is a page of its own, one screen long, whose data
+  holds only what it shows, so its reader has nothing else to open. `--pdf` puts it on one side of A4.
+- **See an earlier week:** this week's client or internal page. **Past updates** in its header opens
+  every week's presentation as it was given, so an old page is never rebuilt or sent again.
 - **Open for the team:** `build`, then open the internal page.
 - **Change Linear:** only the exact change the user gave, or one they confirmed in the grilling.
 
@@ -141,10 +141,10 @@ the reading is finished.
 7. **Apply only what the user confirmed.** A moved task gets a `changes` entry holding its old dates
    and the reason before its dates change; `check` refuses a moved task without one. After any change
    to the plan's issues, run `tick` again with the same states file. Run `check` until it passes.
-8. **Build and look.** `build`, open the internal page, and read every tab: the summary, the
-   timeline's key dates, decisions due and leave, each stage card against the plan, what the client is
-   asked for, the decisions, the risks and what moved. Then `build --preview` and read the client page
-   and the summary page, which show what the client will see, marked as a preview so they are not sent by mistake. Check that no words the client will read carry a guest's
+8. **Build and look.** `build`, open the internal page, and press Next through every step: the summary, the
+   timeline's bars, decisions due, key dates and leave, each stage card against the plan, the risks,
+   what the client is asked for and the decisions. Then look at what moved, under Past updates. Then `build --preview` and read the client page
+   and the brief, which show what the client will see, marked as a preview so they are not sent by mistake. Check that no words the client will read carry a guest's
    details, such as a name or booking reference, quoted from a source: publishing freezes them. Report what ticked,
    what moved and why, each override held, and anything left open. Give the page's path.
 
@@ -179,7 +179,7 @@ Only after the user approves the draft they have seen:
    publication ID.
 2. Put the pages online as [references/publishing.md](references/publishing.md) describes, each as a new
    version of the page it already has, so the client keeps one link for the whole project: the
-   internal page for the team, then the client page (and the summary page, if anyone is to have only that) into Unity OS, through its MCP when it is
+   internal page for the team, then the client page (and the brief, if anyone is to have only that) into Unity OS, through its MCP when it is
    connected and through the portal link otherwise. Anything sent to the client goes only on the
    user's go.
 3. Commit the folder in the project's repository on a branch named `progress/<as_of>`, following the
