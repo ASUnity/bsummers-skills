@@ -813,7 +813,15 @@
       frame.srcdoc = data.one_page.replace("<style>", () => `<style>${faces}`);
       sheet.append(frame);
       document.body.append(sheet);
-      const onMessage = (event) => { if (event.source === frame.contentWindow && event.data === "close-one-page") sheet.close(); };
+      const onMessage = (event) => {
+        if (event.source !== frame.contentWindow || !sheet.open) return;
+        if (event.data === "close-one-page") sheet.close();
+        if (event.data === "show-requests") {
+          sheet.close();
+          resetFilters();
+          show("decisions", { focus: true });
+        }
+      };
       window.addEventListener("message", onMessage);
       sheet.addEventListener("close", () => { window.removeEventListener("message", onMessage); sheet.remove(); });
       sheet.showModal();

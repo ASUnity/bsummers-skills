@@ -60,12 +60,10 @@ h2 { font-size: 18px; line-height: 1.25; letter-spacing: -.01em; }
 .band > span { font-size: var(--meta); color: #40513e; font-weight: 600; white-space: nowrap; }
 .column { display: contents; }
 .tiles { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--gap); padding: var(--pad); }
-.tile {
-  position: relative;
-  min-width: 0;
-  --tone: #536156; --edge: #d2d8d3; --tint: #f3f4f3;
-  display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
-  border: 1px solid var(--edge); border-radius: 8px; background: var(--tint); padding: var(--pad);
+.tile { min-width: 0; --tone: #536156; --edge: #d2d8d3; --tint: #f3f4f3; }
+.stage-head {
+  position: relative; display: flex; flex-direction: column; justify-content: space-between;
+  gap: var(--gap); padding: var(--pad); border: 1px solid var(--edge); border-radius: 8px; background: var(--tint);
 }
 .tile[data-status="completed"] { --tone: #236236; --edge: #bdd5c1; --tint: #e6f2e7; }
 .tile[data-status="in_progress"] { --tone: #775700; --edge: #dcb954; --tint: #fff6dc; }
@@ -73,7 +71,7 @@ h2 { font-size: 18px; line-height: 1.25; letter-spacing: -.01em; }
 h3 { font-size: var(--title); line-height: 1.28; }
 /* The whole box opens the stage, not only its name. */
 .tile h3 button::after { content: ""; position: absolute; inset: 0; border-radius: 8px; }
-@media (hover: hover) { .tile:has(button):hover { border-color: var(--tone); } .phase .band:has(button):hover { background: #d3d8d3; } }
+@media (hover: hover) { .stage-head:has(button):hover { border-color: var(--tone); } .phase .band:has(button):hover { background: #d3d8d3; } }
 /* Small on purpose, so a whole plan's steps still fit one page. */
 .steps { overflow: hidden; border-radius: 5px; background: white; box-shadow: 0 0 0 1px #1c271d12; }
 .steps li { display: grid; grid-template-columns: 11px minmax(0, 1fr); gap: 6px; padding: 2.5px 7px; color: #38443a; font-size: 12px; line-height: 1.28; }
@@ -83,12 +81,18 @@ h3 { font-size: var(--title); line-height: 1.28; }
 .steps li[data-status="completed"] svg { color: #236236; }
 .steps li[data-status="in_progress"] svg { color: #775700; }
 .steps li[data-status="blocked"] svg { color: #9a271e; }
-.opened { --gap: 6px; --pad: 7px; --group: 8px; }
-.opened .tile { justify-content: flex-start; gap: 4px; padding: 6px 7px 7px; }
-.opened .intro { padding-block: 10px; }
 /* With every step showing, each phase is a column and its stages run down it in order, each only as tall as its
    steps. The requests move to the foot, so the plan has the full width. */
-@media screen and (min-width: 1080px), print {
+@media print {
+  .tile {
+    display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    border: 1px solid var(--edge); border-radius: 8px; background: var(--tint); padding: var(--pad);
+  }
+  .stage-head { display: contents; }
+  .dense .tile { gap: 4px; padding-inline: 7px; }
+  .all-open { --gap: 6px; --pad: 7px; --group: 8px; }
+  .all-open .tile { justify-content: flex-start; gap: 4px; padding: 6px 7px 7px; }
+  .all-open .intro { padding-block: 10px; }
   .all-open .board { grid-template-columns: minmax(0, 1fr); gap: var(--group); }
   .all-open .plan { align-items: start; gap: 10px; }
   .all-open.all-open .phase { display: block; break-inside: avoid; }
@@ -103,8 +107,7 @@ h3 { font-size: var(--title); line-height: 1.28; }
   .all-open aside .band { padding-block: 5px; }
   .all-open aside .more { padding: 5px 14px; }
 }
-/* A closed box beside an open one keeps its own height rather than stretching into an empty one. */
-.tiles:has([aria-expanded="true"]) .tile:not(:has([aria-expanded="true"])) { align-self: flex-start; }
+
 .state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 6px; font-size: var(--meta); color: #465449; }
 .state span { white-space: nowrap; }
 .state span:first-child { display: inline-flex; gap: 5px; align-items: center; font-weight: 600; color: var(--tone); }
@@ -121,7 +124,6 @@ aside li p { font-size: 15px; line-height: 1.4; font-weight: 600; margin-top: 5p
 
 /* Larger plans put the phase heading alongside its stages to keep the rows shallow. */
 .dense { --pad: 9px; --gap: 8px; --title: 14px; --meta: 12.5px; --group: 12px; }
-.dense .tile { gap: 8px; }
 .dense .band { padding: 6px 14px; }
 .dense h2 { font-size: 16px; }
 .dense .intro { padding-block: 16px; }
@@ -139,11 +141,10 @@ aside li p { font-size: 15px; line-height: 1.4; font-weight: 600; margin-top: 5p
   .board { gap: 18px; }
   h2 { font-size: 16px; }
   .band { padding: 7px 14px; }
-  .tile { gap: 8px; }
   .dense { --group: 7px; --pad: 5px; --gap: 5px; --meta: 11.5px; --title: 13px; }
   .dense .phase h2 { font-size: 14px; }
   .dense .phase .band { padding-block: 6px; gap: 5px; }
-  .dense .tile { gap: 4px; padding-inline: 7px; }
+  .dense .stage-head { gap: 4px; padding-inline: 7px; }
   .dense h3 { line-height: 1.2; }
   .dense .intro { padding-block: 10px; }
   .dense header .wrap { padding-block: 7px; }
@@ -161,7 +162,7 @@ aside li p { font-size: 15px; line-height: 1.4; font-weight: 600; margin-top: 5p
 @media screen and (max-width: 700px) {
   :root, .dense { --pad: 10px; --title: 14px; --meta: 12px; --group: 14px; --gutter: 14px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tile { padding-inline: 8px; }
+  .tile .stage-head { padding-inline: 8px; }
   .state { font-size: 11.5px; }
   header .wrap { gap: 8px 12px; }
   .preview { order: -1; }
@@ -177,10 +178,47 @@ aside li p { font-size: 15px; line-height: 1.4; font-weight: 600; margin-top: 5p
   .totals { font-size: 14px; }
   .band, .dense .phase .band { align-items: center; flex-wrap: wrap; }
 }
+/* Keep the same grid and reading size as details open. Only the rows below should move. */
+@media screen {
+  :root { scrollbar-gutter: stable; }
+  /* The first row lines up the stage headings. Lists share the second row but end at their last step. */
+  .tile { display: grid; grid-row: span 2; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .tile:has([aria-expanded="true"]) .stage-head { border-color: var(--tone); border-radius: 8px 8px 0 0; }
+  .steps { align-self: start; border: 1px solid var(--edge); border-top: none; box-shadow: none; border-radius: 0 0 8px 8px; }
+  p.more:has(+ button) { display: none; }
+  .phase .band { position: relative; }
+  .band button::after { content: ""; position: absolute; inset: 0; }
+  .steps li { font-size: 13px; padding: 5px 7px; }
+  button.more { width: 100%; background: white; border: none; border-top: 1px solid var(--line); color: var(--blue); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  button.more:focus-visible { outline: 2px solid var(--blue); outline-offset: -4px; }
+  .intro button { min-width: 144px; text-align: center; }
+}
+@media screen and (min-width: 1080px) {
+  :root { scroll-padding-top: 76px; }
+  header { position: sticky; top: 0; z-index: 2; }
+  .dense .phase .band { justify-content: flex-start; }
+  .dense .phase h2 { width: 100%; }
+  .dense { --pad: 8px; --group: 10px; }
+  .dense .stage-head { gap: 6px; }
+}
+@media screen and (min-width: 1080px) and (max-height: 810px) {
+  .dense { --pad: 4px; --group: 6px; }
+  .dense .stage-head { gap: 3px; padding: 4px 6px; }
+  .dense .wrap { padding-inline: 18px; }
+  .dense .board { grid-template-columns: minmax(0, 1fr) 22%; gap: 14px; }
+  .dense .phase { grid-template-columns: 15% minmax(0, 1fr); }
+  .dense .phase .band { padding: 7px 8px; }
+}
+@media screen and (max-width: 370px) {
+  .tiles { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .caret { transition: none; }
+}
 @page { size: A4 landscape; margin: 9mm; }
 @media print {
   :root { background: white; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  header button, .intro button, .frame-note, .caret { display: none; }
+  header button, .intro button, .frame-note, .caret, button.more { display: none; }
   .wrap { max-width: none; padding-inline: 0; }
   header { padding-inline: 16px; border-radius: 7px; }
   .phase, aside { border: 1px solid var(--line); box-shadow: none; }

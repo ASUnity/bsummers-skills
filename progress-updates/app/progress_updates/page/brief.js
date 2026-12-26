@@ -28,9 +28,9 @@
     const { name, steps } = stage;
     const progress = steps.length ? `${completed(steps)} of ${steps.length} done` : "No steps listed";
     const state = `<div class="state"><span>${icon(stage.status)}${status[stage.status]}</span><span>${progress}</span></div>`;
-    if (!steps.length) return `<div class="tile" role="listitem" data-status="${esc(stage.status)}"><h3>${esc(name)}</h3>${state}</div>`;
+    if (!steps.length) return `<div class="tile" role="listitem" data-status="${esc(stage.status)}"><div class="stage-head"><h3>${esc(name)}</h3>${state}</div></div>`;
     return `<div class="tile" role="listitem" data-status="${esc(stage.status)}">
-      <h3><button type="button" data-open="${id}" aria-expanded="false" aria-controls="steps-${id}">${esc(name)}${caret}</button></h3>${state}
+      <div class="stage-head"><h3><button type="button" data-open="${id}" aria-expanded="false" aria-controls="steps-${id}">${esc(name)}${caret}</button></h3>${state}</div>
       <ul class="steps" id="steps-${id}" hidden>${steps.map((step) => `<li data-status="${esc(step.status)}">${icon(step.status)}<span>${esc(step.name)}<span class="unseen">, ${status[step.status]}</span></span></li>`).join("")}</ul>
     </div>`;
   }
@@ -53,6 +53,10 @@
     return `<li><div class="kind">${labels[item.kind]}${timing ? `<span>${timing}</span>` : ""}</div>
       <p>${esc(item.name)}</p>${item.who ? `<span class="owner">${esc(item.who)}</span>` : ""}</li>`;
   }
+
+  // Only the presentation has the rest of the requests. The standalone file stays self-contained.
+  const more = `<p class="more">Showing ${asks.length} of ${count} requests</p>`
+    + (data.inside ? `<button type="button" class="more" data-requests>See all ${count} requests</button>` : "");
 
   // Opened from the presentation, this page sits in a frame of the presentation's own, which can print.
   const host = data.inside ? window.parent : window;
@@ -81,7 +85,7 @@
         <div class="plan" style="--cols:${columns}">${phases.map(phaseBox).join("")}</div>
         <aside><div class="band"><h2>What we need from ${esc(project.client)}</h2></div>
           ${count ? `<ol>${asks.map(ask).join("")}</ol>` : '<p class="empty">Nothing needed at this update.</p>'}
-          ${count > asks.length ? `<p class="more">Showing ${asks.length} of ${count} requests</p>` : ""}
+          ${count > asks.length ? more : ""}
         </aside>
       </div>
     </main>`;
@@ -92,8 +96,8 @@
   const inPhase = (at) => stageButtons.filter((button) => button.dataset.open.startsWith(`${at}-`));
   const isOpen = (button) => button.getAttribute("aria-expanded") === "true";
 
-  // With every step showing, each phase is a column its stages run down, and a long phase takes more than one. These
-  // are the ways to share a window between them, from at most one stage a column to at most eight.
+  // On paper only, try different column counts for each phase with every step open.
+  // The screen grid never changes when a stage opens or closes.
   const plan = root.querySelector(".plan");
   const shares = [1, 2, 3, 4, 5, 6, 7, 8].map((most) => phases.map((phase) => Math.max(1, Math.ceil(phase.stages.length / most))))
     .filter((share, at, all) => share.reduce((a, b) => a + b, 0) <= 8 && all.findIndex((other) => other.join() === share.join()) === at);
@@ -130,24 +134,12 @@
   // any arrangement's. Size is 0 when nothing fits at `smallest`.
   function best(fits, smallest) {
     const sized = (allOpen() ? shares : [null]).map((share) => {
-      arrange(share);
+      if (share) arrange(share);
       for (let size = 1; size >= smallest; size = Math.round((size - .02) * 100) / 100) if (fits(size)) return [size, share];
       return [0, share];
     });
     const largest = Math.max(...sized.map(([size]) => size));
     return sized.filter(([size]) => size >= largest * .9).at(-1);
-  }
-
-  // The plan is made a little smaller so that it still fits the window. In a window too short for that, such as a
-  // small frame, it stays at full size and scrolls.
-  function fitWindow() {
-    const scale = (size) => { main.style.zoom = size === 1 ? "" : size; main.style.maxWidth = size === 1 ? "" : `${1500 / size}px`; };
-    scale(1);
-    arrange(null);
-    if (window.innerWidth < 1080) return;
-    const [size, share] = best((at) => { scale(at); return document.documentElement.scrollHeight <= window.innerHeight; }, .68);
-    scale(size || 1);
-    arrange(size ? share : allOpen() ? shares.find((one) => one.reduce((a, b) => a + b, 0) <= 5) ?? shares.at(-1) : null);
   }
 
   function open(buttons, on) {
@@ -159,19 +151,26 @@
     const every = root.querySelector("[data-open-all]");
     every.setAttribute("aria-expanded", String(stageButtons.every(isOpen)));
     every.textContent = isOpen(every) ? "Hide steps" : "Show every step";
-    root.classList.toggle("opened", stageButtons.some(isOpen));
-    root.classList.toggle("all-open", isOpen(every) && phases.length > 2 && phases.length < 7);
-    fitWindow();
+    root.classList.toggle("all-open", isOpen(every) && phases.length > 2 && phases.length < 7 && shares.length > 0);
   }
 
   main.addEventListener("click", (event) => {
     const button = event.target.closest("[data-open], [data-open-phase], [data-open-all]");
     if (!button) return;
     const group = button.dataset.open ? [button] : button.dataset.openPhase ? inPhase(button.dataset.openPhase) : stageButtons;
-    open(group, !isOpen(button));
+    const opening = !isOpen(button);
+    open(group, opening);
+    // At the foot of the window the new list can be entirely out of sight. Keep its heading in view.
+    if (opening && button.dataset.open) {
+      const steps = document.getElementById(button.getAttribute("aria-controls"));
+      if (steps.firstElementChild.getBoundingClientRect().bottom > innerHeight) {
+        const head = button.closest(".stage-head").getBoundingClientRect();
+        const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+        const reveal = Math.min(head.top - offset, steps.getBoundingClientRect().bottom - innerHeight + 12);
+        if (reveal > 0) window.scrollBy(0, reveal);
+      }
+    }
   });
-  window.addEventListener("resize", fitWindow);
-  document.fonts.ready.then(fitWindow);
 
   // Paper's own rules only apply while printing, so to measure a page they are switched on for a moment.
   function asPaper(measure) {
@@ -180,16 +179,24 @@
     rules.forEach((rule, at) => { rule.media.mediaText = media[at].includes("print") ? "all" : "not all"; });
     try { measure(); } finally { rules.forEach((rule, at) => { rule.media.mediaText = media[at]; }); }
   }
-// A long plan or list is made smaller until it fits one A4 sheet, 1054 by 725 pixels inside its margins, with a little to spare.
-  window.addEventListener("beforeprint", () => asPaper(() => {
-    main.style.zoom = main.style.maxWidth = "";
-    const [size, share] = best((at) => { root.style.width = `${1054 / at}px`; return root.offsetHeight * at <= 716; }, .5);
-    arrange(share);
-    root.style.width = "";
-    root.style.zoom = size || .5;
-  }));
-  window.addEventListener("afterprint", () => { root.style.zoom = ""; fitWindow(); });
+  // A long plan or list is made smaller until it fits one A4 sheet, 1054 by 725 pixels inside its margins, with a little to spare.
+  let screenY;
+  window.addEventListener("beforeprint", () => {
+    screenY = window.scrollY;
+    asPaper(() => {
+      const [size, share] = best((at) => { root.style.width = `${1054 / at}px`; return root.offsetHeight * at <= 716; }, .5);
+      if (share) arrange(share);
+      root.style.width = "";
+      root.style.zoom = size || .5;
+    });
+  });
+  window.addEventListener("afterprint", () => {
+    root.style.zoom = "";
+    if (allOpen()) arrange(null);
+    window.scrollTo(0, screenY);
+  });
   if (data.inside) {
+    root.querySelector("[data-requests]")?.addEventListener("click", () => window.parent.postMessage("show-requests", "*"));
     const close = () => window.parent.postMessage("close-one-page", "*");
     root.querySelector("[data-close]").addEventListener("click", close);
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
