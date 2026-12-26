@@ -112,10 +112,11 @@ alternatives.
     step. Measure the section before and after any redesign: it may not get taller. Rows instead of cards
     were tried on 24 December and read as loose text without the cards' borders and banding.
 
-19. **Only a change to something decided counts as a reversal.** The written spec counts every replacing
-    row, but a new row is also how an open question gets a new date. On the first real register that gave
-    five reversals before the client had decided anything, which would read as an accusation. The change
-    log still names each reworded or rescheduled question.
+19. **Distinguish revisions from changes after agreement.** The team sees one revision for every
+    replacement in the register. Client totals match the history they can read, excluding drafts of
+    questions they never received. A revised deadline for an open question leaves the count of
+    changes after agreement untouched. This keeps the full count without implying that the client
+    reversed a decision.
 
 21. **What a rule cannot judge is asked, not refused.** `check` lists hand-set statuses nobody has touched
     since the last update, milestones whose date has come, milestones and deliverables that moved, a draft more than

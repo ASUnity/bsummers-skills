@@ -452,6 +452,14 @@
         ${list(facts, "record-facts")}<div class="record-detail">${changeBox}${list(reasons, "record-reasons")}${history}</div></article>`;
     }
 
+    function revisionNote({ revisions, reversals }) {
+      if (!revisions) return `What ${esc(client)} has decided, and what is still open.`;
+      const total = plural(revisions, "revision", "revisions");
+      if (!reversals) return `${total} to open questions. No agreed decisions changed.`;
+      if (revisions === reversals) return `${total} ${revisions === 1 ? "to an agreed decision" : "to agreed decisions"}.`;
+      return `Of ${total}, ${revisions - reversals} came before a decision and ${reversals} came after.`;
+    }
+
     function decisionsPanel() {
       const actions = data.asks.filter((item) => item.kind !== "decision");
       const actionList = section("actions", `Actions for ${esc(client)}`, "", actions.length
@@ -459,7 +467,7 @@
       if (!data.cdrs.length) return actionList;
 
       const s = data.cdr_summary;
-      const totals = [["Open", s.open], ["Due within 2 weeks", s.due_soon], ["Decided", s.decided], ["Changed after deciding", s.reversals]];
+      const totals = [["Open", s.open], ["Due within 2 weeks", s.due_soon], ["Decided", s.decided], ["Changes after agreement", s.reversals]];
       const nobody = data.cdrs.filter((c) => c.current.status === "open" && !c.current.deciders.length).length;
       if (nobody) totals.push(["Decider not agreed yet", nobody]);
       if (s.outside) totals.push(["Outside the agreed list", s.outside]);
@@ -485,8 +493,7 @@
         <button class="button reset-filters" type="button" data-reset hidden>Clear filters</button>
         <button class="button" type="button" data-action="decision-detail" aria-pressed="true">Hide details</button></div>`;
       const jump = actions.length ? `<button type="button" class="button jump-actions" data-tab="decisions" data-goto="actions">${plural(actions.length, "action", "actions")} for ${esc(client)}${arrow}</button>` : "";
-      const note = `What ${esc(client)} has decided, and what is still open.`;
-      return section("decisions", "Decisions", note,
+      return section("decisions", "Decisions", revisionNote(s),
         `${summary}${tools}<p class="card empty filter-empty" role="status" hidden>No decisions match. Clear a filter to see more.</p><div id="decision-list">${openGroups}${decidedGroup}</div>`, jump) + actionList;
     }
 

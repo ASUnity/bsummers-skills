@@ -813,6 +813,7 @@ class RegisterViewTest(FolderTest):
                          "records": RECORDS | {"cdrs": rows}}
         (self.folder.root / "updates" / "draft.json").write_text(json.dumps(draft), encoding="utf-8")
         view = build_view(self.folder, "internal")
+        self.assertEqual(view["cdr_summary"]["revisions"], 2)
         self.assertEqual(view["cdr_summary"]["reversals"], 1)  # still only C4, which changed a decided C1
         self.assertEqual((view["history"][0]["moved"]["changed"], [r["id"] for r in view["history"][0]["moved"]["restated"]]),
                          ([], ["C6"]))
@@ -834,6 +835,8 @@ class RegisterViewTest(FolderTest):
         self.folder.publish(NOW.replace(hour=17))
         client = build_view(self.folder, "client")
         histories = [{ch["current"]["id"]: [h["id"] for h in ch["history"]] for ch in view["cdrs"]} for view in (client, team)]
+        self.assertEqual([v["cdr_summary"]["revisions"] for v in (client, team)], [2, 4])
+        self.assertEqual([v["cdr_summary"]["reversals"] for v in (client, team)], [1, 1])
         self.assertEqual([(h["C7"], h["C9"]) for h in histories], [(["C2"], []), (["C2", "C6"], ["C8"])])
         moved = client["history"][0]["moved"]
         self.assertEqual([(row["id"], row["supersedes"]) for row in moved["restated"]], [("C7", "C2")])
@@ -864,7 +867,7 @@ class RegisterViewTest(FolderTest):
 
     def test_the_summary_counts_current_decisions_and_every_reversal(self) -> None:
         self.assertEqual(build_view(self.folder, "internal")["cdr_summary"],
-                         {"open": 2, "due_soon": 1, "decided": 2, "reversals": 1, "outside": 1})
+                         {"open": 2, "due_soon": 1, "decided": 2, "revisions": 1, "reversals": 1, "outside": 1})
 
     def test_key_dates_show_their_slip_and_late_reviews(self) -> None:
         dates = build_view(self.folder, "internal")["key_dates"]

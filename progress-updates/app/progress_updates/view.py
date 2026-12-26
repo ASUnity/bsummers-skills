@@ -202,13 +202,14 @@ def _view(project: dict[str, Any], snapshots: list[tuple[str, dict[str, Any], Sn
     cdrs += sorted((ch for ch in chains if ch["current"]["status"] == "decided"),
                    key=lambda ch: ch["current"]["decided"], reverse=True)
     heads = [ch["current"] for ch in cdrs]
-    decided = {row["id"]: row["decision"] for row in records["cdrs"]}
+    # Only count versions this reader can see. The team sees the entire register.
+    prior_versions = [row for chain in cdrs for row in chain["history"]]
     cdr_summary = {
         "open": sum(row["status"] == "open" for row in heads),
         "due_soon": sum(row["due_soon"] for row in heads),
         "decided": sum(row["status"] == "decided" for row in heads),
-        # Only a change to something already decided: a new row that moves an open question's date reverses nothing.
-        "reversals": sum(bool(row["supersedes"] and decided[row["supersedes"]]) for row in records["cdrs"]),
+        "revisions": len(prior_versions),
+        "reversals": sum(bool(row["decision"]) for row in prior_versions),
         "outside": sum(row["status"] == "decided" and bool(row["outside_deciders"]) for row in heads),
     }
 
