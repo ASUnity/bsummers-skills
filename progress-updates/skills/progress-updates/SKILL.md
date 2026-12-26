@@ -51,8 +51,10 @@ after every edit. Never edit a file in `updates/published/`.
 - **Present to the client:** `build`, then open the client page. The internal page shows drafts and
   Linear links, so it is for the team only. Nothing is read or changed.
 - **Give someone the one-page plan.** Use the brief. Check all phase boxes, stage names, statuses,
-  counts and the short client list at 1440 × 900 and 1140 × 700, then press "Show every step". Check the
-  `--pdf` output fits one landscape A4 page.
+  counts and the short client list at 1440 × 900 and 1140 × 700, then open a stage, a phase and every step.
+  The details should scroll without changing the text size or column positions. Check the
+  `--pdf` output fits one landscape A4 page. If the recipient should only see the overview, use the
+  brief PDF with steps closed. The separate HTML includes step names even when collapsed.
 - **See an earlier week:** this week's client or internal page. **Past updates** in its header opens
   every week's presentation as it was given, so an old page is never rebuilt or sent again.
 - **Open for the team:** `build`, then open the internal page.
@@ -107,9 +109,11 @@ Notion, Folio) only for the sources and the upload that use them.
    the sources again and re-run `tick`. If last week's update was committed on a branch of its own, merge that branch
    first: two updates started from the same one cannot both be kept.
 2. **Read the sources** the project's `sources.md` names, as [references/sources.md](references/sources.md)
-   describes: the tracker, the code, and the meetings, emails and chats since the last update. Read
-   everything before asking anything. With no source to read, go straight to the grilling.
-3. **Read the records.** Fetch the client decision register (`docs/cdr/register.csv`), the key dates
+   describes: the tracker, the code, and the meetings, emails and chats since the last update. For
+   `ask`, get the information from the person running the update in the question round. Skip
+   `none`. If the list is missing or ambiguous, ask for the scope before looking outside the
+   progress folder. With no source to read, go straight to the grilling.
+3. **Read the records.** For the registers in scope, fetch the client decision register (`docs/cdr/register.csv`), the key dates
    register (`docs/cdr/key_dates.csv`) and the DDR register (`docs/ddr/register.csv`) from the
    branch that holds the project's records to files outside the folder, for example
    `git show origin/<branch>:docs/cdr/register.csv > <file>`, and run `records` with them. That is the
@@ -133,6 +137,11 @@ Notion, Folio) only for the sources and the upload that use them.
    and side of a blocker, and the words of a question, are required. Owners of deliverables are the
    exception: name the person wherever the sources or the user can, and ask for each one `check`
    lists as only an organisation.
+   - **First publication.** Confirm the reporting date, the plan's start and end dates and any
+     delivery already shown as early or late. Check the original date was agreed with the client.
+     Group open decisions without a named decider by subject and ask who can decide them. If this
+     is still unknown, make it clear that the page will ask the client. Refer register corrections
+     to the person maintaining the records.
    - **Ticks to confirm.** Every note `tick` printed, a sub-task whose issues disagree with each other
      or with its name, an item whose issues are all cancelled, a Linear state that looks stale.
    - **What moved outside Linear,** from the code and the meetings: access granted, approvals, work
@@ -207,8 +216,8 @@ Only after the user approves the draft they have seen:
 2. Put the pages online as [references/publishing.md](references/publishing.md) describes, each as a new
    version of the page it already has, so the client keeps one link for the whole project: the
    internal page for the team, then the client page (and the brief, if anyone is to have only that) into Unity OS, through its MCP when it is
-   connected and through the portal link otherwise. Anything sent to the client goes only on the
-   user's go.
+   connected and through the portal link otherwise. Before sharing with the client, confirm the service,
+   version and audience and get separate approval to share.
 3. If the folder is not in a repository, it is the only copy of the project's history: keep it in the team's shared,
    backed-up drive (SharePoint, OneDrive) and say where. If it is in one, commit it on a branch named `progress/<as_of>`, following the
    repository's own rules, once the page IDs are in `project.json`. If the pages do not go online in

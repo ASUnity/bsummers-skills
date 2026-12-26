@@ -102,6 +102,20 @@ class ProgressFolder:
                   if date.fromisoformat(m["date"]) <= as_of and draft["overrides"].get(m["id"], {}).get("status") != "completed"]
         if publications:
             notes += _moved_without_reason(publications[-1][1]["plan"], plan)
+        records = draft["records"]
+        prior_dates = publications[-1][1]["records"]["key_dates"] if publications else []
+        previous = {row["id"]: row["deliver_on"] for row in prior_dates}
+        for row in records["key_dates"]:
+            old = previous.get(row["id"])
+            current = row["deliver_on"]
+            if old and old != current:
+                notes.append(f"{row['deliverable']}: last time we said {old}, now {current}. Does the update say why?")
+            elif not old and current != row["planned_on"]:
+                notes.append(f"{row['deliverable']}: was {row['planned_on']} agreed with the client? "
+                             f"The page compares delivery on {current} to that date.")
+        missing = [row["id"] for row in records["cdrs"] if row["status"] == "open" and not json.loads(row["deciders"])]
+        if missing:
+            notes.append(f"Who decides {', '.join(missing)}? If still unknown, the page asks the client to name the deciders.")
         notes += [f"{items[key]['name']}: still {override['status'].replace('_', ' ')}? It was set by hand and has not been touched since the last update"
                  for key, override in draft["overrides"].items()
                  if override["status"] != "completed" and before.get(key) == override]

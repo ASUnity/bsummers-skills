@@ -1,7 +1,8 @@
 # Reading the sources
 
-Read every source the project has before the grilling. `sources.md` in the progress folder says which
-those are; Setup writes it. **None of them is required.** The grilling alone can fill an update: each
+Read only the sources listed in the project's `sources.md`, within the scope given there.
+For `ask`, ask the person running the update instead of searching. Skip `none` and unlisted sources.
+The examples below describe how to read a source once it is in scope. **None of them is required.** The grilling alone can fill an update: each
 source only means the person running it is asked less and reminded of more.
 
 | Source | Gives | Without it |
@@ -80,8 +81,8 @@ decisions:
 - **Notion meeting notes**, through Notion search, for meetings recorded there.
 
 Look for decisions the client made or deferred, actions either side took on, dates that moved, and
-anything blocking. Quote the line and the meeting when proposing it in the grilling, so the user can
-check it.
+anything blocking. Give the meeting and date with a short paraphrase so the user can check it.
+Keep private remarks and guest details out of the questions and the page.
 
 If meetings are not transcribed, or a transcript cannot be read, ask for any notes, and otherwise what
 was agreed since the last update. Never treat a meeting without a transcript as one where nothing was decided.

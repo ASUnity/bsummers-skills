@@ -2,9 +2,8 @@
 
 A project's steering committee update, kept as data in the project's own repository and built into
 pages: one for the client, a one-screen brief, and one for the team. Before each steering committee, someone asks
-the agent for the update. It reads Linear, the project's main branch and the meetings since the
-last update, works out where the agreed plan stands, grills the person running it on anything
-unclear and on how to present it, then builds the pages. Publishing freezes that week's update, so
+the agent for the update. It checks the sources agreed for that project, such as Linear, the code
+and meeting notes. It asks the person running it about gaps and how to present the work, then builds the pages. Publishing freezes that week's update, so
 the next one can show what moved.
 
 It replaces the local Progress Updates app, which ran on one laptop and showed one screen. The
@@ -36,8 +35,10 @@ Every status is written in words as well as its colour.
   status was set by hand are left out of the page and its data.
 - The **brief** is a one-page delivery plan. It is a file of its own, to send to someone who needs nothing else,
   and the client page's header has a **One-page version** button that opens the same page over the presentation. Each phase groups small boxes showing each stage's
-  name, status and completed step count. A box, a phase or the whole plan opens to its steps, made smaller so that
-  it still fits the window. It lists up to four client requests, and holds none of the presentation's other data.
+  name, status and completed step count. Opening a stage, a phase or every step keeps the same columns
+  and text size. Scroll for detail. Only the PDF scales to fit landscape A4. The brief lists up to four
+  client requests. Inside the presentation you can open the full list. The separate file contains only
+  the short list and the plan, including the steps. For just the overview, send the brief PDF with steps closed.
 - The **internal** page shows this week's draft, links every step to its Linear issues, and says why
   any status was set by hand.
 
@@ -76,7 +77,18 @@ progress-updates check │ start │ records │ tick │ moved │ build │ pu
 and emails are, proposes the plan for you to correct, and writes the project's folder. Nothing is filled in by hand.
 
 **Every week:** ask it to "prepare this week's progress update". It reads the project's sources, asks one round of
-questions, builds the pages and shows you a preview. Say yes, and it publishes, makes the PDFs and uploads them.
+questions, builds the pages and shows you a preview. Approving the draft freezes that week locally.
+Sharing with the client needs a separate go-ahead.
+
+**If someone has already set up the project**, keep their `docs/progress/` folder. Check `sources.md`
+before the first run. Name the places to read, use `ask` for anything you will supply yourself and
+`none` to leave a source out. These are instructions for the agent. They do not change connector permissions.
+
+> Prepare this week's progress update from the existing draft. Show me which sources you could
+> read, what changed and what still needs my decision. Stop at the preview.
+
+Check the reporting date, any dates described as having slipped and who owns each open decision.
+The first publication sets the dates later updates are measured against.
 
 No source is required. A project with no Linear, no code or no recorded meetings is simply asked more.
 

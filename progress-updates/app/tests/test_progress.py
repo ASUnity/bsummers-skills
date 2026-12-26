@@ -197,6 +197,33 @@ class CheckTest(FolderTest):
         self.edit("updates/draft.json", lambda d: d["overrides"].update({"release-1": reached}))
         self.assertNotIn("Release 1", " ".join(self.asked()))
 
+    def test_a_new_key_date_already_showing_a_slip_needs_confirmation(self) -> None:
+        self.edit("updates/draft.json", lambda d: d["records"]["key_dates"].append(
+            KEY_DATES[1] | {"id": "K4", "deliverable": "Second preview"}))
+        self.folder.check()
+        notes = [note for note in self.asked() if "agreed with the client" in note]
+        self.assertEqual(len(notes), 1)
+        self.assertIn("Second preview", notes[0])
+        self.assertIn("2027-02-12", notes[0])
+        self.assertIn("2027-02-26", notes[0])
+
+    def test_a_change_since_publication_asks_why_once(self) -> None:
+        self.assertIn("Answer engine prototype", " ".join(self.asked()))
+        self.edit("updates/draft.json", lambda d: d["records"]["key_dates"][1].update(deliver_on="2027-02-12"))
+        self.assertNotIn("Answer engine prototype", " ".join(self.asked()))
+
+    def test_open_decisions_without_deciders_are_one_question(self) -> None:
+        def unassigned(draft: dict[str, Any]) -> None:
+            for row in draft["records"]["cdrs"]:
+                if row["status"] == "open":
+                    row["deciders"] = "[]"
+        self.assertNotIn("Who decides", " ".join(self.asked()))
+        self.edit("updates/draft.json", unassigned)
+        self.folder.check()
+        notes = [note for note in self.asked() if "Who decides" in note]
+        self.assertEqual(len(notes), 1)
+        self.assertIn("C2, C3", notes[0])
+
     def test_a_draft_left_for_a_week_is_asked_about(self) -> None:
         self.assertNotIn("This update is dated", " ".join(self.asked()))
         self.assertIn("This update is dated 2027-02-05, 14 days ago", self.folder.to_confirm(date(2027, 2, 19))[0])
@@ -211,7 +238,7 @@ class CheckTest(FolderTest):
                           "Early testers named: moved from 2027-02-05 to 2027-03-05. Does the update say why?"])
 
     def test_a_status_nobody_has_looked_at_again_is_asked_about(self) -> None:
-        asked = [note.split(":")[0] for note in self.asked()]
+        asked = [note.split(":")[0] for note in self.asked() if "set by hand" in note]
         self.assertEqual(asked, ["First screen designs", "Test accounts for the booking system", "Early testers named"])
         fresh = {"status": "in_progress", "reason": "Two of three named", "since": "2027-02-04"}
         self.edit("updates/draft.json", lambda d: d["overrides"].update({"testers-named": fresh}))

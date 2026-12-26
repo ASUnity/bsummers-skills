@@ -93,9 +93,9 @@ alternatives.
 15. **The brief is a separate file, not a setting.** It is for a reader who should not open the rest.
     Hiding steps would leave everything readable in the page's source, so the brief is built with only
     the data it shows. Its own renderer follows the original delivery plan. Stage boxes show status
-    and counts, and open to their steps' names: one stage, a phase, or the whole plan. Fully open, each phase
-    is a column read from top to bottom, made smaller so that it still fits the window and one sheet. Phase headings sit beside the stages on dense plans
-    to leave room for the short client list and fit a single screen and landscape A4 sheet.
+    and counts, and open to their steps' names: one stage, a phase, or the whole plan. Opening details keeps the stage headings aligned,
+    the text at reading size and the client requests in place. Scroll for longer lists. Only on paper,
+    fully opened phases can run down columns so the plan fits on one landscape A4 sheet.
     The client page's header also opens it, over the whole window and apart from the steps, so whoever is
     presenting has it to hand. The link points one way: the separate file never leads to the presentation.
 

@@ -14,8 +14,8 @@ The client's link opens on where things stand now, and the page itself holds eve
 **Past updates** in its header opens any of them as it was given. So upload with the
 `page_id` in `project.json`, and never send a link made for one week.
 
-The brief has a link of its own. It is for someone who should see the headlines and nothing else; its
-data holds only what it shows.
+The brief has a link of its own. Its HTML includes step names and up to four requests. For someone
+who should see the overview without any step details, send the brief PDF with the steps closed.
 
 ## Upload a page
 
@@ -38,8 +38,9 @@ it.
 
 ## The client page
 
-**Through the Unity OS MCP, when it is connected.** Only after the user has seen this week's page and
-said yes. Use the MCP's tools for whatever they offer: attaching this week's Folio page to the
+**Through the Unity OS MCP, when it is connected.** Before sharing with the client, confirm
+the service, version and audience, including lead contacts, and get explicit approval to share.
+If access cannot be checked, stop at the team draft. Use the MCP's tools for whatever they offer: attaching this week's Folio page to the
 project's service as a deliverable, sharing it with the client, and setting the service's milestones
 and progress from this week's ticks. Read its tool list each time rather than assuming a step exists,
 and never report a change as made unless the MCP confirms Unity OS accepted it. Any step it cannot do
